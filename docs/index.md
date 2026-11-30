@@ -8,7 +8,8 @@ description: "A set of conventions and agent skills for building software with c
 <div class="home-hero-grid">
 <div class="home-hero-text">
 <h1 class="home-wordmark">seams<svg class="home-stitch" viewBox="0 0 220 12" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M-213 6 H 217" fill="none" stroke-linecap="round" stroke-width="3" stroke-dasharray="7 5"/></svg></h1>
-<p class="home-lede">A set of conventions and agent skills for building software with coding agents. Each kind of project information gets a home, and any agent that opens the project can tell which statements bind it.</p>
+<!-- <p class="home-lede">A set of conventions and agent skills for building software with coding agents to help you coordinate where project information lives so you and your agents can see and maintain the seams where decisions, plans, and code meet.</p> -->
+<p class="home-lede">A set of conventions and agent skills for building software with coding agents to help you coordinate where project information lives so you can see the seams between your ideas and what your agents are building.</p>
 <div class="home-actions">
 <a class="home-button-primary" href="guide.md">Read the guide</a>
 <button class="home-install" type="button" data-copy="npx @grrrck/seams init" aria-label="Copy the install command: npx @grrrck/seams init"><code>npx @grrrck/seams init</code><span class="home-install-hint" data-idle="copy" data-copied="copied">copy</span></button>
@@ -17,10 +18,10 @@ description: "A set of conventions and agent skills for building software with c
 <a class="home-ext" href="https://github.com/gadenbuie/seams" target="_blank" rel="noopener noreferrer" aria-label="seams on GitHub, opens in a new tab" title="GitHub"><svg class="home-ext-icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
 <a class="home-ext" href="https://www.npmjs.com/package/@grrrck/seams" target="_blank" rel="noopener noreferrer" aria-label="seams on npm, opens in a new tab" title="npm"><svg class="home-ext-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M1.763 0C.786 0 0 .786 0 1.763v20.474C0 23.214.786 24 1.763 24h20.474c.977 0 1.763-.786 1.763-1.763V1.763C24 .786 23.214 0 22.237 0zM5.13 5.323l13.837.019-.009 13.836h-3.464l.01-10.382h-3.456L12.04 19.17H5.113z"/></svg></a>
 </div>
-<p class="home-notline">Not an application, not an agent harness, not a work tracker. You keep your coding agent, your tracker, and your review tools.</p>
+<p class="home-notline">seams is opinionated about keeping different kinds of information apart, not about taking over your workflow. Follow the patterns provided by seams, but stitch them together however you like.</p>
 </div>
 <figure class="home-tree">
-<p class="home-tree-title"><code>your-project/ after seams-adopt</code></p>
+<p class="home-tree-title">your project, with seams</p>
 <div class="home-tree-body">
 <p class="home-tree-line"><i>your-project/</i></p>
 <p class="home-tree-line"><span class="home-tree-branch">├─ </span><i>AGENTS.md</i><span class="home-tree-note">tells agents where the seams are</span></p>
@@ -34,14 +35,14 @@ description: "A set of conventions and agent skills for building software with c
 <p class="home-tree-line"><span class="home-tree-branch">│&nbsp;&nbsp; └─ </span><i>plans/</i><span class="home-tree-note">implementation plans</span></p>
 <p class="home-tree-line"><span class="home-tree-branch">└─ </span><i>...</i><span class="home-tree-note">code and tests: what exists</span></p>
 </div>
-<figcaption class="home-tree-caption">seams adds no service and no build step. It adds files like these, and rules about what an agent may do with each of them.</figcaption>
+<figcaption class="home-tree-caption">Not an application, an agent harness, or a work tracker. Keep your coding agent, your tracker, and your review tools.</figcaption>
 </figure>
 </div>
 </section>
 <section class="home-section home-flow">
 <div class="home-section-head">
-<h2>Every hand-off leaves a record the next stage can read.</h2>
-<p class="home-section-intro">A proposal carries your decisions into planning, and work items carry the plan into implementation. As agents build, they move the lasting explanation into a design overview, so a fresh session picks the work up from the repository instead of another agent&rsquo;s memory.</p>
+<h2>Make each decision at the right level of detail.</h2>
+<p class="home-section-intro">A project&rsquo;s memory is organized in layers, from the high-level vision and rules you care about to the nitty gritty details of the code the agents write. You discuss ideas at the top, where an agent can test them against the project&rsquo;s priorities. Agents then work in the lower layers with the high-level shape already fixed. seams help surface the right level of detail needed for each stage.</p>
 </div>
 <ol class="home-loop">
 <li class="home-loop-step">
@@ -84,12 +85,12 @@ description: "A set of conventions and agent skills for building software with c
 </section>
 <section class="home-section home-model">
 <div class="home-section-head">
-<h2>Each kind of information carries its own permission.</h2>
-<p class="home-section-intro">An agent can read an abandoned plan and an accepted rule without knowing which one should guide its work. The seams separate them.</p>
+<h2>Each kind of information carries its own weight.</h2>
+<p class="home-section-intro">Like human memory, a project&rsquo;s memory has no single home. It lives at different levels, and seams gives those levels informal names. It also gives you conventions for where to put them, but you are free to make your own choices.</p>
 </div>
 <table class="home-perm">
 <thead>
-<tr><th scope="col">Kind</th><th scope="col">Where it lives</th><th scope="col">What an agent may do</th></tr>
+<tr><th scope="col">Kind</th><th scope="col">Where it lives</th><th scope="col">How you and your agents use it</th></tr>
 </thead>
 <tbody>
 <tr>
@@ -109,11 +110,12 @@ description: "A set of conventions and agent skills for building software with c
 </tr>
 </tbody>
 </table>
-<p class="home-footnote">These names are not software components. A project can use different paths when its agent instructions name them. Memory has no single shape or home, and keeping it clear takes deliberate maintenance.</p>
+<p class="home-footnote">An agent can read an abandoned plan and an accepted rule without knowing which should guide its work. When information is scattered through a codebase, nothing shows which lines matter more, especially for abstract ideas. What sits together carries the same authority, but keeping memory that way takes deliberate maintenance, so seams gives you and your agents skills for it.</p>
 </section>
 <section class="home-section home-proof">
 <div class="home-section-head">
 <h2>This repository runs on seams.</h2>
+<p class="home-section-intro">A real proposal from this repository, reproduced in full. It lays out the shape of the feature, the work to be done, and how both fit the project&rsquo;s vision, principles, and invariants. Any high-level decision about direction is called out, and so is any conflict with a principle or invariant. Its status sets it apart from the final product, which may end up looking entirely different, so ideas that aren&rsquo;t built stay separate from things that are.</p>
 </div>
 <figure class="home-excerpt">
 <p class="home-excerpt-path"><code>.agents/proposals/0001-unified-framework.md</code></p>
@@ -272,12 +274,11 @@ source:  a planning conversation between the operator and Claude</code></pre>
 <button class="home-excerpt-hide" type="button">Hide the full text</button>
 </div>
 </div>
-<figcaption class="home-excerpt-caption">A real proposal from this repository, reproduced in full. The record shows when it was written, who agreed, and that nothing it describes happened until the operator accepted it.</figcaption>
 </figure>
 </section>
 <section class="home-section home-start">
 <div class="home-section-head">
-<h2>Pick the path that matches your question.</h2>
+<h2>Learn more about the seams within seams.</h2>
 </div>
 <ul class="home-paths">
 <li class="home-path"><span class="home-path-want">Understand how seams works</span><a class="home-path-link" href="guide.md">The guide</a></li>
@@ -291,8 +292,8 @@ source:  a planning conversation between the operator and Claude</code></pre>
 <div class="home-install-text">
 <h2>Start a project</h2>
 <div class="home-install-prompt">
-<p class="home-install-cmd">Run <code>npx @grrrck/seams init</code> to set up seams in this project.</p>
-<button class="home-copy" type="button" data-copy="Run npx @grrrck/seams init to set up seams in this project." aria-label="Copy the prompt: Run npx @grrrck/seams init to set up seams in this project."><span class="home-install-hint" data-idle="copy" data-copied="copied">copy</span></button>
+<p class="home-install-cmd">Run <code>npx @grrrck/seams init</code> to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything.</p>
+<button class="home-copy" type="button" data-copy="Run npx @grrrck/seams init to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything." aria-label="Copy the prompt: Run npx @grrrck/seams init to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything."><span class="home-install-hint" data-idle="copy" data-copied="copied">copy</span></button>
 </div>
 <p>Paste the prompt into any agent that can reach your project. It installs the skills for the harnesses it detects, then hands the rest to the <code>seams-adopt</code> skill, which reads your existing files and asks before moving or rewriting anything.</p>
 <p class="home-install-note">The CLI is optional. Without it, copy or link the whole <code>skills/</code> folder into your agent&rsquo;s skill directory, because the skills refer to each other&rsquo;s files.</p>

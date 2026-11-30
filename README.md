@@ -1,7 +1,7 @@
 # seams
 
 seams is a set of conventions and agent skills for building software with coding agents.
-Each kind of project information gets a home, and any agent that opens the project can tell which statements bind it.
+It coordinates where project information lives so you and your agents can see and maintain the seams where decisions, plans, and code meet.
 You put the conventions in your repository and install the skills in your agent harness.
 You and your agents then invoke the skills when you discuss a feature, plan work, implement it, or review it.
 
@@ -64,7 +64,8 @@ your-project/
 ```
 
 seams adds no service and no build step.
-It adds files like these, and rules about what an agent may do with each of them.
+It is opinionated about keeping different kinds of information apart, not about taking over your workflow.
+This layout is one example, and you can put these files wherever they fit your project, though we recommend keeping each kind.
 
 ## Every hand-off leaves a record the next stage can read
 
