@@ -726,7 +726,7 @@ main .home-tree-caption {
     padding: 0.9rem 1rem 0.9rem 0;
     border-bottom: 1px dashed var(--home-border);
     font-size: 0.92rem;
-    vertical-align: top;
+    vertical-align: middle;
 }
 
 .home-perm-kind {
@@ -734,6 +734,7 @@ main .home-tree-caption {
     font-size: 1.15rem;
     font-weight: 600;
     text-align: left;
+    vertical-align: middle;
     padding: 0.9rem 1rem 0.9rem 0;
     border-bottom: 1px solid var(--home-border);
     color: var(--home-ink);

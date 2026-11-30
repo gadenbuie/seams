@@ -96,17 +96,17 @@ description: "A set of conventions and agent skills for building software with c
 <tr>
 <th scope="row" class="home-perm-kind home-perm-canon">canon</th>
 <td class="home-perm-where"><code>docs/design/</code></td>
-<td>Follow it. Only you can accept a change to it.</td>
+<td>You and your agents follow it. Only you can accept a change to it.</td>
 </tr>
 <tr>
 <th scope="row" class="home-perm-kind">memory</th>
 <td class="home-perm-where"><code>.agents/</code> · <code>docs/design/overviews/</code> · your tracker</td>
-<td>Use it for the work it describes. A proposal authorizes nothing until you accept it.</td>
+<td>You and your agents use it for the work it describes. A proposal authorizes nothing until you accept it.</td>
 </tr>
 <tr>
 <th scope="row" class="home-perm-kind">reality</th>
 <td class="home-perm-where">your repository and running services</td>
-<td>Use it as evidence of what is true today.</td>
+<td>You and your agents use it as evidence of what is true today.</td>
 </tr>
 </tbody>
 </table>
