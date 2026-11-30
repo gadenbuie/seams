@@ -411,6 +411,8 @@ body.no-sidebar .next-page {
     max-width: 40rem;
     color: var(--home-ink);
     margin: 1.6rem 0 0;
+    text-wrap: balance;
+    text-wrap: pretty;
 }
 
 .home-actions {
@@ -689,6 +691,7 @@ main .home-tree-caption {
     background: var(--home-terminal-caption-bg);
     padding: 0.9rem 1.2rem;
     border-top: 1px solid var(--home-terminal-border);
+    text-wrap: balance;
 }
 
 /* Selection inside the terminal follows the window, not the page. */
@@ -1322,6 +1325,31 @@ main .home-tree-caption {
 
 .home-path-link:hover::after {
     transform: translateX(3px);
+}
+
+.home-path > .home-path-link::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+}
+
+.home-path:has(> .home-path-link:hover) > .home-path-link {
+    color: var(--home-accent-strong);
+    text-decoration: underline;
+}
+
+.home-path:has(> .home-path-link:hover) > .home-path-link::after {
+    transform: translateX(3px);
+}
+
+.home-path > .home-path-link:focus-visible {
+    outline: none;
+}
+
+.home-path > .home-path-link:focus-visible::before {
+    outline: 2px solid var(--home-accent);
+    outline-offset: 2px;
 }
 
 /* ---------------------------------------------------------------------------
