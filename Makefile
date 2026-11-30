@@ -4,6 +4,8 @@ SKILLS_VALIDATE := uvx --from skills-ref==0.1.1 agentskills validate
 
 .PHONY: all check check-format check-links check-design check-skills check-cli format docs-install docs-build docs-dev help
 
+.DEFAULT_GOAL := help
+
 all: check help ## Run all checks, then show available commands
 
 check: check-format check-links check-design check-skills check-cli ## Run all checks
