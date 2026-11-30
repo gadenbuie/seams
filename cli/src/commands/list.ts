@@ -114,5 +114,14 @@ function run(ctx: CommandContext): number {
 
 export const listCommand: Command = {
   summary: "list the documents in the project's documentation homes",
+  usage: USAGE,
+  options: [
+    {
+      name: "type",
+      value: "<type>",
+      choices: ["canon", "overviews", "proposals", "plans", "notes"],
+      description: "List only documents of this type.",
+    },
+  ],
   run,
 };

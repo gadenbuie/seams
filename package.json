@@ -9,7 +9,8 @@
   "scripts": {
     "build": "npm run build --workspace cli",
     "test": "npm test --workspace cli",
-    "docs:build": "docmd build",
+    "docs:cli": "node cli/scripts/generate-docs.ts",
+    "docs:build": "npm run docs:cli && docmd build",
     "docs:dev": "docmd dev"
   },
   "devDependencies": {

@@ -108,6 +108,25 @@ const OPTIONS = {
 
 export const installCommand: Command = {
   summary: "install the bundled skills (today: exactly `seams skills install`)",
+  usage: USAGE,
+  options: [
+    {
+      name: "scope",
+      value: "<scope>",
+      choices: ["project", "global"],
+      default: "project",
+      description: "Install for this project or for the current user.",
+    },
+    {
+      name: "agent",
+      value: "<id>",
+      description: "Install for these harnesses instead of the detected ones, repeating the option for more than one.",
+    },
+    {
+      name: "dry-run",
+      description: "Run the preflight and write nothing.",
+    },
+  ],
   async run(ctx: CommandContext): Promise<number> {
     let values;
     try {

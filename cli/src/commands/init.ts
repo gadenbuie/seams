@@ -329,6 +329,23 @@ const OPTIONS = {
 
 export const initCommand: Command = {
   summary: "install the seams skills and hand adoption to the agent",
+  usage: USAGE,
+  options: [
+    {
+      name: "agent",
+      description: "Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent.",
+    },
+    {
+      name: "scope",
+      value: "<scope>",
+      choices: ["project", "global"],
+      description: "Install for this project or for the current user.",
+    },
+    {
+      name: "dry-run",
+      description: "Run the preflight and write nothing.",
+    },
+  ],
   async run(ctx: CommandContext): Promise<number> {
     let values;
     try {

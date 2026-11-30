@@ -4,8 +4,17 @@ import { schemaFilePath } from "../config.ts";
 import { jsonEnvelope, printJson, printText } from "../output.ts";
 import type { Command } from "./index.ts";
 
+const USAGE = "Usage: seams schema [--path]";
+
 export const schemaCommand: Command = {
   summary: "print the bundled manifest JSON Schema",
+  usage: USAGE,
+  options: [
+    {
+      name: "path",
+      description: "Print the path of the bundled schema file instead of the schema.",
+    },
+  ],
   run(ctx) {
     let values: { path?: boolean };
     try {
@@ -15,7 +24,7 @@ export const schemaCommand: Command = {
         allowPositionals: true,
       }));
     } catch {
-      process.stderr.write("Usage: seams schema [--path]\n");
+      process.stderr.write(`${USAGE}\n`);
       return 2;
     }
     if (ctx.json) {

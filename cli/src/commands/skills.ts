@@ -360,8 +360,18 @@ function subcommandMap(): Record<string, Subcommand> {
   };
 }
 
+/** The subcommands of `seams skills`, exported for the generated documentation. */
+export function skillsSubcommands(): Record<string, { summary: string }> {
+  return subcommandMap();
+}
+
 export const skillsCommand: Command = {
   summary: "inspect and install the bundled skills",
+  usage: USAGE,
+  options: [],
+  // The subcommands (list, get, install, check, update) carry their own options:
+  // scope, agent, skill, symlink, and dry-run. The generated docs describe them
+  // in prose from the subcommand summaries.
   run(ctx) {
     const [name, ...rest] = ctx.args;
     if (name === undefined || name.startsWith("-")) {

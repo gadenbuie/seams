@@ -363,5 +363,26 @@ function run(ctx: CommandContext): number {
 
 export const newCommand: Command = {
   summary: "create a new proposal, plan, or overview",
+  usage: USAGE,
+  options: [
+    {
+      name: "title",
+      value: "<t>",
+      description: "The title for the document's frontmatter, when it should differ from the slug.",
+    },
+    {
+      name: "description",
+      value: "<d>",
+      description: "The description for the document's frontmatter.",
+    },
+    {
+      name: "update-index",
+      description: "For an overview, also append one link line to the overviews index.",
+    },
+    {
+      name: "force",
+      description: "Create the document even when a similar open proposal already exists.",
+    },
+  ],
   run,
 };

@@ -247,5 +247,18 @@ function run(ctx: CommandContext): number {
 
 export const impactCommand: Command = {
   summary: "report documents that name or link to paths",
+  usage: USAGE,
+  options: [
+    {
+      name: "git-diff",
+      description: "Take the paths from the working tree's uncommitted changes, including untracked files, instead of from the arguments.",
+    },
+    {
+      name: "limit",
+      value: "<N>",
+      description: "The most references to report.",
+      default: "50",
+    },
+  ],
   run,
 };

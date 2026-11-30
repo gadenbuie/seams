@@ -85,5 +85,7 @@ function run(ctx: CommandContext): number {
 
 export const checkCommand: Command = {
   summary: "run the project's mechanical checks",
+  usage: USAGE,
+  options: [],
   run,
 };

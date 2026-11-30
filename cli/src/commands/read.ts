@@ -326,5 +326,18 @@ function run(ctx: CommandContext): number {
 
 export const readCommand: Command = {
   summary: "read a whole document, one section, or a line range",
+  usage: USAGE,
+  options: [
+    {
+      name: "section",
+      value: "<heading>",
+      description: "Print the section under one heading, instead of the whole document.",
+    },
+    {
+      name: "lines",
+      value: "<a-b>",
+      description: "Print the inclusive line range, instead of the whole document.",
+    },
+  ],
   run,
 };

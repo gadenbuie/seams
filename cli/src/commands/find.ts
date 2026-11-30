@@ -439,5 +439,33 @@ function run(ctx: CommandContext): number {
 
 export const findCommand: Command = {
   summary: "search the project's documents for text",
+  usage: USAGE,
+  options: [
+    {
+      name: "type",
+      value: "<type>",
+      choices: ["canon", "overviews", "proposals", "plans", "notes"],
+      description: "Search only documents of this type.",
+    },
+    {
+      name: "status",
+      value: "<status>",
+      description: "Search documents whose frontmatter status matches, such as `accepted` or `draft`.",
+    },
+    {
+      name: "include-all",
+      description: "Search documents of every status, including the statuses the search leaves out by default.",
+    },
+    {
+      name: "limit",
+      value: "<N>",
+      description: "The most results to report.",
+    },
+    {
+      name: "max-bytes",
+      value: "<N>",
+      description: "The most excerpt bytes the output may hold.",
+    },
+  ],
   run,
 };

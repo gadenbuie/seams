@@ -359,5 +359,7 @@ async function run(ctx: CommandContext): Promise<number> {
 
 export const doctorCommand: Command = {
   summary: "report the seams setup state of the project",
+  usage: USAGE,
+  options: [],
   run,
 };

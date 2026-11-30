@@ -577,5 +577,23 @@ function printFindings(section: Section<ManifestFinding>): void {
 
 export const reconcileCommand: Command = {
   summary: "collect bounded reconciliation evidence since a revision, without state changes",
+  usage: USAGE,
+  options: [
+    {
+      name: "since",
+      value: "<revision>",
+      description: "The revision to collect evidence from, which may be a commit, a tag, or `HEAD`.",
+    },
+    {
+      name: "limit",
+      value: "<N>",
+      description: "The most changed files to report.",
+    },
+    {
+      name: "manifest-out",
+      value: "<path>",
+      description: "Write the JSON manifest to this path instead of printing only the summary.",
+    },
+  ],
   run,
 };
