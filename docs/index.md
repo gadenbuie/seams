@@ -41,7 +41,7 @@ description: "A set of conventions and agent skills for building software with c
 </section>
 <section class="home-section home-flow">
 <div class="home-section-head">
-<h2>Make each decision at the right level of detail.</h2>
+<h2>Make decisions with the right level of detail.</h2>
 <p class="home-section-intro">A project&rsquo;s memory is organized in layers, from the high-level vision and rules you care about to the nitty gritty details of the code the agents write. You discuss ideas at the top, where an agent can test them against the project&rsquo;s priorities. Agents then work in the lower layers with the high-level shape already fixed. seams help surface the right level of detail needed for each stage.</p>
 </div>
 <ol class="home-loop">
@@ -85,7 +85,7 @@ description: "A set of conventions and agent skills for building software with c
 </section>
 <section class="home-section home-model">
 <div class="home-section-head">
-<h2>Each kind of information carries its own weight.</h2>
+<h2>Each kind of information carries its weight.</h2>
 <p class="home-section-intro">Like human memory, a project&rsquo;s memory has no single home. It lives at different levels, and seams gives those levels informal names. It also gives you conventions for where to put them, but you are free to make your own choices.</p>
 </div>
 <table class="home-perm">
