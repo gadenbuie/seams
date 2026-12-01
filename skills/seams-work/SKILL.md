@@ -5,6 +5,7 @@ metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
   invocation: agent
+  group: workflow
 ---
 
 # Do one unit of work

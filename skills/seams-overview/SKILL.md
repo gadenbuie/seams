@@ -5,6 +5,7 @@ metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "1.0"
   invocation: operator
+  group: docs
 ---
 
 # Create or refresh a design overview with the operator

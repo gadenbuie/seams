@@ -5,6 +5,7 @@ metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "1.0"
   invocation: any
+  group: foundation
 ---
 
 # Get oriented
