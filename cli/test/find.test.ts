@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { copyFixture } from "./helpers.ts";
@@ -282,22 +282,57 @@ describe("seams find", () => {
     );
   });
 
-  it("prints one result line and an excerpt line per match in text output", () => {
+  it("groups text output by type and document with line-numbered fenced excerpts", () => {
     const cwd = copyFixture("find-project");
     const result = run(["find", "authority"], cwd);
     assert.equal(result.status, 0);
     const lines = result.stdout.split("\n");
-    const first = lines.indexOf("docs/design/authority.md:5 · canon · Authority");
-    assert.ok(first !== -1, `missing result line in:\n${result.stdout}`);
-    assert.match(lines[first + 1] ?? "", /^  .+authority/i);
-    assert.ok(lines.includes("Excluded by status: 2 results."));
+    assert.equal(lines[0], "# Canon");
+    assert.equal(lines.some((line) => line.startsWith("Authority:")), false);
+    const first = lines.indexOf("## `docs/design/authority.md`");
+    assert.ok(first !== -1, `missing document heading in:\n${result.stdout}`);
+    assert.equal(lines[first + 2], "```");
+    assert.match(lines[first + 3] ?? "", /^5\|.+authority/i);
+    assert.equal(lines[first + 4], "```");
+    assert.equal(lines.some((line) => line.startsWith("- `")), false);
+    assert.equal(lines.includes("Excluded by status: 2 results."), true);
+  });
+
+  it("uses one block with gapped line numbers for multiple matches in one document", () => {
+    const cwd = copyFixture("find-project");
+    const result = run(["find", "authority", "--type", "plans"], cwd);
+    assert.equal(result.status, 0);
+    const lines = result.stdout.split("\n");
+    const group = lines.indexOf("## `.agents/plans/plan-done.md`");
+    assert.ok(group !== -1, `missing plan group in:\n${result.stdout}`);
+    assert.equal(lines[group + 2], "```");
+    assert.match(lines[group + 3] ?? "", /^7\|.+authority/i);
+    assert.match(lines[group + 4] ?? "", /^11\|.+authority/i);
+    assert.equal(lines[group + 5], "```");
+    assert.equal(lines.filter((line) => line === "```").length, 2);
+  });
+
+  it("omits authority advice from text output", () => {
+    const cwd = copyFixture("find-project");
+    const result = run(["find", "authority", "--include-all"], cwd);
+    assert.equal(result.status, 0);
+    const lines = result.stdout.split("\n");
+    assert.equal(lines[0], "# Canon");
+    assert.equal(lines[2], "## `docs/design/authority.md`");
+    assert.equal(lines.some((line) => line.startsWith("Authority:")), false);
   });
 
   it("says in text output when results were omitted", () => {
     const cwd = copyFixture("find-project");
     const result = run(["find", "authority", "--limit", "1"], cwd);
     assert.equal(result.status, 0);
-    assert.ok(result.stdout.includes("Showing 1 of 6 results."), result.stdout);
+    // A blank line separates the notices from the list, so they render as
+    // their own paragraphs instead of continuations of the last bullet.
+    assert.match(
+      result.stdout,
+      /\n\nExcluded by status: 2 results\.\nShowing 1 of 6 results\./,
+      result.stdout,
+    );
   });
 
   it("exits 2 on usage errors", () => {
@@ -341,12 +376,16 @@ describe("seams find, notes", () => {
     const result = run(["find", "wobbly", "--type", "notes"], cwd);
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
-    const [first, ...rest] = result.stdout.split("\n");
-    assert.equal(rest.filter((line) => line.length > 0).length, 1);
-    assert.match(rest[0], /wobbly experiment/);
-    // The section match sits in the Scratch pad section, whose heading line
-    // belongs to the section, so the anchor is the line the match starts on.
-    assert.match(first, /_dev\/notes\/scratch\.md:3 · note \(not authorization\) · Scratch pad/);
+    const lines = result.stdout.split("\n");
+    assert.equal(lines[0], "# Notes");
+    assert.equal(lines[2], "## `_dev/notes/scratch.md`");
+    assert.equal(lines[4], "```");
+    // The section match starts on line 3. The excerpt can quote the note's
+    // leading heading without an escape because it is literal fence content.
+    assert.match(lines[5] ?? "", /^3\|# Scratch pad .+wobbly experiment/);
+    assert.equal(lines[5]?.includes("\\#"), false);
+    assert.equal(lines[6], "```");
+    assert.equal(lines.some((line) => line.startsWith("Authority:")), false);
 
     const { json } = findJson(["wobbly", "--type", "notes"], cwd);
     assert.deepEqual(json.warnings, []);
@@ -355,6 +394,73 @@ describe("seams find, notes", () => {
       [["_dev/notes/scratch.md", "note (not authorization)", 3]],
     );
     assert.match(json.results[0].excerpt, /wobbly experiment/);
+  });
+
+  it("quotes backticks in a longer fence without escaping them", () => {
+    const cwd = copyFixture("notes-project");
+    const notes = path.join(cwd, "_dev", "notes");
+    writeFileSync(
+      path.join(notes, "backtick-fence.md"),
+      "```text\nbacktickneedle early in a backtick fence\n```\n",
+    );
+
+    const result = run(["find", "backtickneedle", "--type", "notes"], cwd);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+    const lines = result.stdout.split("\n");
+    assert.equal(lines[4], "````");
+    assert.match(lines[5] ?? "", /^2\|```text backtickneedle early in a backtick fence ```$/);
+    assert.equal(lines[5]?.includes("\\```"), false);
+    assert.equal(lines[6], "````");
+
+    const { json } = findJson(["backtickneedle", "--type", "notes"], cwd);
+    assert.equal(json.results.length, 1);
+    assert.equal(json.results[0].excerpt.startsWith("\\"), false);
+    assert.match(json.results[0].excerpt, /^```text /);
+  });
+
+  it("quotes a leading HTML tag as literal text without an escape", () => {
+    const cwd = copyFixture("notes-project");
+    const notes = path.join(cwd, "_dev", "notes");
+    writeFileSync(
+      path.join(notes, "html-block.md"),
+      "<div> htmlneedle sits inside an html block and the block is short </div>\n",
+    );
+
+    const result = run(["find", "htmlneedle", "--type", "notes"], cwd);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+    const lines = result.stdout.split("\n");
+    assert.equal(lines[4], "```");
+    assert.equal(
+      lines[5],
+      "1|<div> htmlneedle sits inside an html block and the block is short </div>",
+    );
+    assert.equal(lines[6], "```");
+
+    const { json } = findJson(["htmlneedle", "--type", "notes"], cwd);
+    assert.equal(json.results[0].excerpt.startsWith("<div>"), true);
+  });
+
+  it("keeps clipped excerpts on one bounded line with ellipses", () => {
+    const cwd = copyFixture("notes-project");
+    const notes = path.join(cwd, "_dev", "notes");
+    writeFileSync(
+      path.join(notes, "clipped.md"),
+      `${"before ".repeat(30)}clippedneedle ${"after ".repeat(40)}\n`,
+    );
+
+    const { json } = findJson(["clippedneedle", "--type", "notes"], cwd);
+    const excerpt = json.results[0].excerpt;
+    assert.ok(excerpt.startsWith("…"), excerpt);
+    assert.ok(excerpt.endsWith("…"), excerpt);
+    assert.ok(excerpt.length <= 200, excerpt);
+
+    const result = run(["find", "clippedneedle", "--type", "notes"], cwd);
+    assert.equal(result.status, 0);
+    const lines = result.stdout.split("\n");
+    assert.equal(lines[5], `1|${excerpt}`);
+    assert.equal(lines[6], "```");
   });
 
   it("finds a note through its optional frontmatter", () => {

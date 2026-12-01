@@ -55,6 +55,7 @@ describe("discoverDocuments", () => {
         ".agents/proposals/0003-broken.md",
         ".agents/proposals/0004-unlabeled.md",
         ".agents/proposals/0005-multiline.md",
+        ".agents/proposals/0006-newline-status.md",
         ".agents/plans/no-status.md",
         ".agents/plans/notes.md",
         ".agents/plans/plan-alpha.md",

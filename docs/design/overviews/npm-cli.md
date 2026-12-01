@@ -9,7 +9,7 @@ description: Read when maintaining the seams commands, or when deciding what a c
 
 The audience is the maintainer of `cli/` and any agent deciding what a `seams` command may do.
 This overview covers the design that is hard to recover from code: the information boundary, the authority labels, where each command gets its data, the project manifest, skill installation, and the refusals that keep the tool out of the work.
-It leaves everyday usage to `README.md` and `docs/guide.md`, command syntax and implementation to `cli/src/`, the accepted direction to the canon in `docs/design/`, and the history of these choices to `.agents/proposals/0003-npm-cli.md`.
+It leaves everyday usage to `README.md` and `docs/guide.md`, command syntax and implementation to `cli/src/`, the accepted direction to the canon in `docs/design/`, and the history of these choices to `.agents/proposals/0003-npm-cli.md` and `.agents/proposals/0007-markdown-cli-output.md`.
 The claims here are memory, not canon: each one names the code or test that supports it, and a reader verifies against them.
 
 ## What the CLI is
@@ -20,8 +20,23 @@ Its TypeScript sources live in `cli/src/`, compiled with `tsc` to `cli/dist/`, a
 The executable is `cli/src/cli.ts`: it parses the global flags with `parseArgs`, dispatches to one command in the registry in `cli/src/commands/index.ts`, and returns the exit code.
 The exit codes are 0 for success, 1 for findings or a runtime error, and 2 for a usage error.
 Every `--json` output is one envelope from `jsonEnvelope` in `cli/src/output.ts`: `schemaVersion` 1, the command name, then the payload.
+The JSON envelope is unchanged by the text format and keeps its own contract.
 The CLI only navigates, creates, checks, and installs.
 It never decides how work gets done.
+
+## Plain-text output is Markdown
+
+Plain text follows the principle *Format plain-text output as Markdown*: wherever reasonable, a command prints its results as Markdown, and a reader parses the output the same way they parse any seams document.
+The shape comes from shared helpers in `cli/src/output.ts`, covered by `cli/test/output.test.ts`: `markdownHeading` prints a `##` group heading with a fixed label from the code, so document text cannot inject structure, `markdownBullet` prints one list item that begins with its backticked path or `path:line`, `referenceGroupLines` prints the grouped reference report `impact` and `reconcile` share with at most two bullet levels, and a table helper covers the truly rectangular data such as the install report's target list.
+
+`find` prints a `#` heading for each result type and a `##` heading for each document with matches.
+All of a document's excerpts share one fenced code block, and each excerpt starts with its source line number and `|`.
+The excerpts keep their clipped windows and ellipses, and the fence is one backtick longer than the longest backtick run they contain, so quoted text cannot close the block or inject Markdown structure (`cli/src/commands/find.ts`, covered by `cli/test/find.test.ts`).
+
+`list` states a shared label in the group's `##` heading for the types whose label is fixed text from the code, canon, overviews, and notes.
+A proposal's or plan's label embeds its frontmatter status, which is document text, so `list` names only the type in the heading and keeps the authority on each row, even when the whole group shares one status.
+A `list` group with mixed labels keeps the label on each row.
+What stays plain: single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim.
 
 ## The information boundary
 
@@ -35,13 +50,13 @@ Noninteractive calls never open a prompt: `init` runs its interactive setup only
 
 ## Authority labels, and why retrieval is not verification
 
-Every result from `list`, `find`, and `read` carries an authority label computed by `authorityOf` in `cli/src/docs/discover.ts`.
+`list` and `read` show the authority label computed by `authorityOf` in `cli/src/docs/discover.ts`. `find` computes the same label for its JSON results and leaves it out of its text output.
 The labels are `canon`, `memory (verify against code)`, `<status> proposal (not authorization)`, `<status> plan`, and `note (not authorization)`.
 The label reports what a document is, never whether it is true.
 Only the operator accepts a proposal, and the CLI does not know that: it reports the `status` the document's frontmatter records.
 Retrieval is not verification.
 A command finds and prints text, and a reader who needs to know whether that text describes the current system follows it to code and tests.
-The overview label says that requirement on the face of every result.
+The overview label states that requirement wherever the label appears.
 
 ## Data comes from frontmatter, not indexes
 

@@ -17,8 +17,8 @@ The CLI only reads; it never decides what the work needs.
    With the CLI, `seams list` catalogs those homes from each document's frontmatter, with its type, title, and authority label; read the index files themselves either way.
 1. Read the user documentation and design overviews affected by the unit.
    Reading an index is preparation, not a substitute for reading the relevant document.
-   With the CLI, `seams find "<words>"` reports the section each match sits in, `seams read outline <document>` prints a document's headings with their line ranges, and `seams read <document> --section "<heading>"` reads one section.
-   Copy the heading text exactly as the outline prints it.
+   With the CLI, `seams find "<words>"` reports matching excerpts with their paths and source line numbers, `seams read outline <document>` prints a document's headings with their line ranges, and `seams read <document> --lines <a-b>` reads a line range.
+   Use `seams read <document> --section "<heading>"` to read one section, copying the heading text exactly as the outline prints it.
    These replace opening the whole file only when the task needs a passage; read the whole document when the task needs the argument.
 1. Follow the document's code references and tests when current behavior matters.
    Treat the code, tests, and runtime evidence as reality.

@@ -21,7 +21,7 @@ import path from "node:path";
 import { findRoot, loadProject, type Project } from "../config.ts";
 import { discoverDocuments, type DocType, type DocumentMeta } from "../docs/discover.ts";
 import { outline, type DocLine, type Heading } from "../docs/outline.ts";
-import { jsonEnvelope, printJson, printText } from "../output.ts";
+import { jsonEnvelope, printJson, printText, squashWhitespace } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const TYPE_FLAGS = ["canon", "overviews", "proposals", "plans", "notes"] as const;
@@ -32,6 +32,15 @@ const FLAG_TO_TYPE: Record<(typeof TYPE_FLAGS)[number], DocType> = {
   proposals: "proposal",
   plans: "plan",
   notes: "note",
+};
+
+/** The `#` heading label each document type shows in grouped text output. */
+const TYPE_HEADINGS: Record<DocType, string> = {
+  canon: "Canon",
+  overview: "Overviews",
+  proposal: "Proposals",
+  plan: "Plans",
+  note: "Notes",
 };
 
 const DEFAULT_LIMIT = 10;
@@ -66,6 +75,8 @@ interface FindResult {
 
 /** A result before the output caps are applied, with its ranking data. */
 interface Candidate extends FindResult {
+  /** The document's type, used only to group text output. */
+  type: DocType;
   /** Query-word occurrences inside this result's section. */
   occurrences: number;
   excerptBytes: number;
@@ -167,11 +178,6 @@ function buildSection(
   return section;
 }
 
-/** Collapse internal whitespace so one excerpt stays on one text line. */
-function squashWhitespace(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
-
 /**
  * An excerpt of at most EXCERPT_CHARS characters around `offset`, with
  * context kept before the match and an ellipsis on each clipped side.
@@ -212,6 +218,7 @@ function documentCandidates(
     const excerpt = excerptAround(text, section.first.offset);
     candidates.push({
       path: doc.path,
+      type: doc.type,
       heading: section.heading,
       line: section.first.line,
       excerpt,
@@ -237,6 +244,7 @@ function documentCandidates(
     );
     candidates.push({
       path: doc.path,
+      type: doc.type,
       heading: headings.length > 0 ? headings[0].title : null,
       line,
       excerpt,
@@ -423,14 +431,51 @@ function run(ctx: CommandContext): number {
   if (emitted.length === 0 && candidates.length === 0 && excluded === 0) {
     printText(`No matches for '${query}'.`);
   }
+  // Types and documents appear in ranked order. Authority stays in JSON and
+  // in commands such as list; find's text output omits the repeated advice.
+  const lines: string[] = [];
+  const typeGroups = new Map<DocType, Candidate[]>();
   for (const result of emitted) {
-    printText(
-      `${result.path}:${result.line} · ${result.authority} · ${result.heading ?? "(no heading)"}`,
-    );
-    printText(`  ${result.excerpt}`);
+    const group = typeGroups.get(result.type);
+    if (group === undefined) typeGroups.set(result.type, [result]);
+    else group.push(result);
   }
-  if (excluded > 0) printText(`Excluded by status: ${excluded} results.`);
-  if (omitted > 0) printText(`Showing ${emitted.length} of ${candidates.length} results.`);
+
+  for (const [type, typeResults] of typeGroups) {
+    if (lines.length > 0) lines.push("");
+    lines.push(`# ${TYPE_HEADINGS[type]}`, "");
+
+    const documentGroups = new Map<string, Candidate[]>();
+    for (const result of typeResults) {
+      const group = documentGroups.get(result.path);
+      if (group === undefined) documentGroups.set(result.path, [result]);
+      else group.push(result);
+    }
+    let documentIndex = 0;
+    for (const [documentPath, results] of documentGroups) {
+      if (documentIndex > 0) lines.push("");
+      lines.push(`## \`${documentPath}\``, "");
+
+      // A fence longer than every backtick run in its excerpts keeps all
+      // quoted document text literal, however a Markdown renderer reads it.
+      let longestBacktickRun = 0;
+      for (const result of results) {
+        for (const match of result.excerpt.matchAll(/`+/g)) {
+          longestBacktickRun = Math.max(longestBacktickRun, match[0].length);
+        }
+      }
+      const fence = "`".repeat(Math.max(3, longestBacktickRun + 1));
+      lines.push(fence);
+      for (const result of results) lines.push(`${result.line}|${result.excerpt}`);
+      lines.push(fence);
+      documentIndex++;
+    }
+  }
+
+  if (emitted.length > 0 && (excluded > 0 || omitted > 0)) lines.push("");
+  if (excluded > 0) lines.push(`Excluded by status: ${excluded} results.`);
+  if (omitted > 0) lines.push(`Showing ${emitted.length} of ${candidates.length} results.`);
+  if (lines.length > 0) printText(lines.join("\n"));
   for (const warning of warnings) {
     process.stderr.write(`warning: ${warning}\n`);
   }

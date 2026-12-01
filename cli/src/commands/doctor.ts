@@ -3,6 +3,10 @@
  * directory, in five areas, each report line ok, warning, or error with a fix
  * hint.
  *
+ * Text output is Markdown: a `##` heading per area, one bullet per report
+ * line with its status and message, and the fix hint as a second-level
+ * bullet. The areas are not a table: the rows are not rectangular.
+ *
  * Doctor reports; it does not reimplement. It reuses project discovery for
  * the root and the homes, the manifest check for manifest problems and
  * missing homes, and the skills check for installation state in both scopes,
@@ -32,7 +36,14 @@ import {
 import { checkSkills } from "../skills/check.ts";
 import type { CheckState } from "../skills/check.ts";
 import type { Scope } from "../skills/install.ts";
-import { jsonEnvelope, printJson, printText } from "../output.ts";
+import {
+  jsonEnvelope,
+  markdownBullet,
+  markdownHeading,
+  printJson,
+  printText,
+  squashWhitespace,
+} from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const USAGE = "Usage: seams doctor [--json]";
@@ -346,12 +357,21 @@ async function run(ctx: CommandContext): Promise<number> {
     printJson(jsonEnvelope("doctor", { root, areas, errors, warnings, note: NOTE }));
   } else {
     for (const a of areas) {
-      printText(`${AREA_LABELS[a.area]}: ${a.status}`);
+      // The heading is the area's fixed label; each bullet states its own
+      // line's status, so the heading does not repeat the worst one.
+      printText(markdownHeading(AREA_LABELS[a.area]));
       for (const line of a.lines) {
-        printText(`  [${line.status}] ${line.message}`);
-        if (line.hint !== undefined) printText(`    fix: ${line.hint}`);
+        // The status is fixed code text, so the squashed message cannot
+        // begin the bullet or change the list structure.
+        printText(markdownBullet(`[${line.status}] ${squashWhitespace(line.message)}`));
+        if (line.hint !== undefined) {
+          printText(`  ${markdownBullet(`fix: ${squashWhitespace(line.hint)}`)}`);
+        }
       }
     }
+    // The NOTE follows the list, so a blank line keeps it its own paragraph
+    // instead of a lazy continuation of the last bullet.
+    printText("");
     printText(NOTE);
   }
   return errors > 0 ? 1 : 0;

@@ -151,18 +151,34 @@ describe("seams impact", () => {
     assert.deepEqual(groupEntries(json, "Canon"), [["docs/design/canon.md", [7, 9]]]);
   });
 
-  it("ends its text output with the candidates note", () => {
+  it("prints Markdown group headings, bullets, and reference lines", () => {
     const cwd = copyFixture("impact-project");
     const result = run(["impact", "src/a/b.ts"], cwd);
     assert.equal(result.status, 0);
-    const lines = result.stdout.trimEnd().split("\n");
-    assert.equal(lines.at(-1), "These are candidates for review, not proof that a document is stale.");
-    const text = lines.join("\n");
-    for (const label of ["Canon:", "Overviews:", "Accepted proposals:", "Other proposals:", "Plans:"]) {
-      assert.ok(text.includes(label), `expected ${label} in text output`);
-    }
-    assert.ok(text.includes("docs/design/canon.md · canon"));
-    assert.ok(text.includes("    9: The parser lives at src/a/b.ts"));
+    assert.equal(result.stdout.trimEnd(), [
+      "## Canon",
+      "- `docs/design/canon.md`",
+      "  - `9` — The parser lives at src/a/b.ts and runs through src/a/b.ts:12.",
+      "## Overviews — memory (verify against code)",
+      "- `docs/design/overviews/system.md`",
+      "  - `7` — See [the parser](../../../src/a/b.ts) for the details.",
+      "  - `9` — Also `src/a/b.ts` in a code span, and src/a/b.ts#anchor with an anchor.",
+      "## Accepted proposals — accepted proposal",
+      "- `.agents/proposals/0001-accepted.md`",
+      "  - `9` — The parser [module][parser] is affected by this change.",
+      "  - `11` — [parser]: ../../src/a/b.ts",
+      "## Other proposals — draft proposal (not authorization)",
+      "- `.agents/proposals/0002-draft.md`",
+      "  - `9` — A draft that names src/a/b.ts in passing.",
+      "## Plans — accepted plan",
+      "- `.agents/plans/plan-done.md`",
+      "  - `9` — Step one changes src/a/b.ts and the Makefile.",
+      "## Navigation",
+      "- `docs/design/index.md`",
+      "  - `9` — The parser lives at src/a/b.ts.",
+      "",
+      "These are candidates for review, not proof that a document is stale.",
+    ].join("\n"));
   });
 
   it("limits references and reports the omitted count", () => {
@@ -180,6 +196,9 @@ describe("seams impact", () => {
 
     const text = run(["impact", "src/a/b.ts", "--limit", "3"], cwd);
     assert.ok(text.stdout.includes("Showing 3 of 8 references."));
+    // A blank line separates the notice from the list above it, so it renders
+    // as its own paragraph instead of a continuation of the last bullet.
+    assert.match(text.stdout, /\n\nShowing 3 of 8 references\./);
     assert.ok(text.stdout.trimEnd().endsWith("These are candidates for review, not proof that a document is stale."));
   });
 
@@ -309,6 +328,9 @@ describe("seams impact, notes", () => {
       "No references found for: src/only-note.ts",
       "These are candidates for review, not proof that a document is stale.",
     ]);
+    // The note follows the no-references line after a blank line, so the
+    // two sentences render as their own paragraphs, not one.
+    assert.match(result.stdout, /No references found for[^\n]*\n\nThese are candidates/);
 
     const { status, json } = impactJson(["src/only-note.ts"], cwd);
     assert.equal(status, 0);

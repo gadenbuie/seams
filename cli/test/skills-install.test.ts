@@ -428,9 +428,10 @@ describe("seams skills list installation state", () => {
     rmSync(path.join(env.project, ".agents", "skills", "seams-orient"), { recursive: true });
     assert.equal(stateOf(list([]), "seams-orient"), "missing");
 
-    // Text output shows the state too.
+    // Text output shows the state too: the states mix here, so each row
+    // keeps its own instead of hoisting one above the list.
     const text = run(env, ["skills", "list"]).stdout;
-    assert.match(text, /seams-orient · .* · missing/);
+    assert.match(text, /^- `seams-orient` — .* · missing$/m);
   });
 });
 

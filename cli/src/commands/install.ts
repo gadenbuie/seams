@@ -16,7 +16,7 @@
 import { parseArgs } from "node:util";
 import { installSkills, UnsupportedAgentError } from "../skills/install.ts";
 import type { AgentId, InstallReport, Scope } from "../skills/install.ts";
-import { jsonEnvelope, printJson, printText } from "../output.ts";
+import { jsonEnvelope, markdownTable, printJson, printText } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const USAGE =
@@ -39,15 +39,31 @@ export function parseScopeValue(
   return "invalid";
 }
 
-/** Text lines for an install report: detection, one line per target, and the outcome. */
+/**
+ * Text lines for an install report: detection, the target list as a Markdown
+ * table (truly rectangular: skill, agent, action, path), and the outcome.
+ * The detection and outcome lines are plain sentences, and blank lines keep
+ * the table its own block instead of a lazy continuation of a sentence.
+ */
 export function installReportLines(report: InstallReport): string[] {
   const lines: string[] = [];
   if (report.detected && report.agents.length > 0) {
     lines.push(`Agents detected: ${report.agents.join(", ")}`);
   }
-  for (const target of report.targets) {
-    const detail = target.reason === undefined ? "" : ` (${target.reason})`;
-    lines.push(`  ${target.skill} → ${target.agent}: ${target.action} ${target.path}${detail}`);
+  if (report.targets.length > 0) {
+    if (lines.length > 0) lines.push("");
+    lines.push(
+      ...markdownTable(
+        ["Skill", "Agent", "Action", "Path"],
+        report.targets.map((target) => [
+          target.skill,
+          target.agent,
+          target.reason === undefined ? target.action : `${target.action} (${target.reason})`,
+          target.path,
+        ]),
+      ),
+    );
+    lines.push("");
   }
   if (report.dryRun) {
     lines.push("Dry run: nothing written.");
