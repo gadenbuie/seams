@@ -131,19 +131,30 @@ describe("seams check", () => {
     const out = lines(result.stdout);
     assert.equal(out[out.length - 1], "6 errors, 2 warnings.");
 
-    const headers = out.filter((line) => line.endsWith(":"));
+    // The heading text is the backticked path, one heading per file.
+    const headers = out.filter((line) => line.startsWith("## "));
     assert.deepEqual(headers, [
-      ".agents/plans/0001-plan.md:",
-      ".agents/proposals/0001-first.md:",
-      ".agents/proposals/0002-second.md:",
-      ".agents/proposals/notes.md:",
-      "docs/design/no-description.md:",
-      "docs/design/no-title.md:",
-      "docs/design/overviews/system.md:",
+      "## `.agents/plans/0001-plan.md`",
+      "## `.agents/proposals/0001-first.md`",
+      "## `.agents/proposals/0002-second.md`",
+      "## `.agents/proposals/notes.md`",
+      "## `docs/design/no-description.md`",
+      "## `docs/design/no-title.md`",
+      "## `docs/design/overviews/system.md`",
     ]);
 
-    const plan = out.findIndex((line) => line.endsWith(".agents/plans/0001-plan.md:"));
-    assert.match(out[plan + 1], /4: \[error\] status: unknown status 'paused'/);
+    // One flat bullet per finding: the line, the severity, the id, the
+    // message. The path stays in the heading, not on the row.
+    const plan = out.findIndex((line) => line.includes(".agents/plans/0001-plan.md"));
+    assert.match(out[plan + 1], /^- `4` \[error\] status: unknown status 'paused'/);
+
+    // A finding without a line has no location on its bullet.
+    const notes = out.findIndex((line) => line.includes(".agents/proposals/notes.md"));
+    assert.match(out[notes + 1], /^- \[error\] numbering: /);
+
+    // The summary is a plain sentence after the list; the blank line before
+    // it keeps it its own paragraph instead of a lazy continuation.
+    assert.match(result.stdout, /\n\n6 errors, 2 warnings\.\n$/);
   });
 
   it("warns, but exits 0, when a configured home does not exist yet", () => {

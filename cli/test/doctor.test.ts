@@ -232,23 +232,28 @@ describe("seams doctor", () => {
     assert.equal(result.stderr, "");
     const out = lines(result.stdout);
     assert.equal(out[out.length - 1], NOTE);
+    // One `##` heading per area, one bullet per report line with its status
+    // and message; the areas are not a table.
     assert.deepEqual(out.slice(0, 8), [
-      "Manifest: ok",
-      "  [ok] the manifest at .agents/seams.json is valid",
-      "Paths: ok",
-      "  [ok] every documentation home exists",
-      "AGENTS.md: ok",
-      "  [ok] AGENTS.md points at the manifest (.agents/seams.json)",
-      "Runtime: ok",
-      `  [ok] node ${process.version} meets the required ${MINIMUM_NODE} or newer`,
+      "## Manifest",
+      "- [ok] the manifest at .agents/seams.json is valid",
+      "## Paths",
+      "- [ok] every documentation home exists",
+      "## AGENTS.md",
+      "- [ok] AGENTS.md points at the manifest (.agents/seams.json)",
+      "## Runtime",
+      `- [ok] node ${process.version} meets the required ${MINIMUM_NODE} or newer`,
     ]);
-    assert.match(out[8], /^\s+\[ok\] git is available \(git version/);
+    assert.match(out[8], /^- \[ok\] git is available \(git version/);
     assert.deepEqual(out.slice(9), [
-      "Skills: ok",
-      "  [ok] no seams skills are recorded or present in the project scope",
-      "  [ok] no seams skills are recorded or present in the global scope",
+      "## Skills",
+      "- [ok] no seams skills are recorded or present in the project scope",
+      "- [ok] no seams skills are recorded or present in the global scope",
       NOTE,
     ]);
+    // The NOTE follows the list, so the blank line before it keeps it its
+    // own paragraph instead of a lazy continuation of the last bullet.
+    assert.match(result.stdout, /\n\nDoctor reports setup state/);
   });
 
   it("reports an invalid manifest as errors and the homes as unknown, exiting 1", () => {
@@ -298,9 +303,10 @@ describe("seams doctor", () => {
     const text = run(cwd, env, ["doctor"]);
     assert.equal(text.status, 1);
     const out = lines(text.stdout);
-    assert.equal(out[0], "Manifest: error");
-    assert.match(out[1], /^\s+\[error\]/);
-    assert.match(out[2], /^\s+fix: /);
+    assert.equal(out[0], "## Manifest");
+    assert.match(out[1], /^- \[error\]/);
+    // The fix hint is a second-level bullet under its line.
+    assert.match(out[2], /^  - fix: /);
     assert.equal(out[out.length - 1], NOTE);
   });
 
