@@ -428,10 +428,15 @@ describe("the installed tarball", () => {
     cpSync(fixtureDir("list-project"), docs, { recursive: true });
     const result = runSeams(docs, ["list"], { cli: installedCli(project) });
     assert.equal(result.status, 0, result.stderr);
-    const headers = result.stdout
+    const headings = result.stdout
       .split("\n")
-      .filter((line) => line.endsWith(":"));
-    assert.deepEqual(headers, ["canon:", "overviews:", "proposals:", "plans:"]);
+      .filter((line) => line.startsWith("## "));
+    assert.deepEqual(headings, [
+      "## Canon",
+      "## Overviews — memory (verify against code)",
+      "## Proposals",
+      "## Plans",
+    ]);
     assert.ok(result.stdout.includes("docs/design/vision.md"), "no line for docs/design/vision.md");
   });
 
@@ -455,7 +460,12 @@ describe("the installed tarball", () => {
 
     const notes = runSeams(docs, ["list", "--type", "notes"], { cli: installedCli(project) });
     assert.equal(notes.status, 0, notes.stderr);
-    assert.match(notes.stdout, /_dev\/notes\/scratch\.md · Scratch pad · \d+ bytes · note \(not authorization\)/);
+    // The note authority is stated once in the heading, not on every row.
+    assert.match(notes.stdout, /^## Notes — note \(not authorization\)$/m);
+    assert.match(
+      notes.stdout,
+      /^- `_dev\/notes\/scratch\.md` — Scratch pad \(\d+(\.\d+)? B\)$/m,
+    );
   });
 
   it("init --agent --scope project --dry-run reports the plan and writes nothing", () => {
