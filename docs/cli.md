@@ -184,6 +184,6 @@ Subcommands:
 
 - `seams skills check`: classify every installed skill copy against the running package.
 - `seams skills get`: print a bundled skill and its references and assets.
-- `seams skills install`: install the bundled skills for agent(s).
+- `seams skills install`: install the complete collection, selected groups, or explicit skills for agent(s).
 - `seams skills list`: list the bundled skills with their groups and invocation.
-- `seams skills update`: refresh outdated and missing copies from the running package.
+- `seams skills update`: refresh recorded copies and backfill the required seams-document skill.
