@@ -83,7 +83,8 @@ Right-size the work before choosing a tree.
 **Escape hatch:** skip the plan document and read-back when one session can carry the work, it leaves no consequential decision open, and it needs no canon change or coordination across several areas.
 Confirm the approach and sizing with the operator in one exchange.
 Then create one leaf from `assets/templates.md`, with a tier, **Verify:**, and **Done when**, and apply the leaf checks in step 4.
-End without a read-back comment or router, and offer `/seams-work` on the item.
+End without a read-back comment or router, and offer `/seams-work` on the item when it is installed.
+When `seams-work` is not installed, leave the ready item for the project's existing implementation process.
 Let the operator choose the hand-off; when running autonomously, hand off yourself.
 
 Otherwise, choose the smallest tree that carries the work:
@@ -255,4 +256,7 @@ A single-unit item created through the escape hatch skips this section; its hand
 Comment on the root with the outline, the tier per leaf, sequencing and parallel groups, what was deferred and where, decisions taken, the target branch, and the confirmed read-back.
 Leave the root and all leaves unclaimed.
 Tell the operator the root reference with the outline.
-Next, they hand it to a router: `/seams-route <root ref>`.
+When `seams-route` is installed, they hand it to a router next: `/seams-route <root ref>`.
+When it is not installed, name the ready tracker items and leave them to the project's existing implementation process.
+Inspect the installed skills or the adoption record in the project's `AGENTS.md` to see whether a skill is installed.
+Do not infer installation from memory.
