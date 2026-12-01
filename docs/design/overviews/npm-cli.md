@@ -28,7 +28,7 @@ It never decides how work gets done.
 
 Plain text follows the principle *Format plain-text output as Markdown*: wherever reasonable, a command prints its results as Markdown, and a reader parses the output the same way they parse any seams document.
 The shape comes from shared helpers in `cli/src/output.ts`, covered by `cli/test/output.test.ts`: `markdownHeading` prints a `##` group heading with a fixed label from the code, so document text cannot inject structure, `markdownBullet` prints one list item that begins with its backticked path or `path:line`, `referenceGroupLines` prints the grouped reference report `impact` and `reconcile` share with at most two bullet levels, and a table helper covers the truly rectangular data such as the install report's target list.
-When every row in a group shares one value, e.g., the authority label in `list` and `find`, the heading states it once and the rows leave it out; a group with mixed labels keeps the label on each row.
+When every row in a group shares one value, e.g., the authority label in `list` and `find`, the group states it once, in a `##` heading for `list` and an `Authority:` line for `find`, and the rows leave it out; a group with mixed labels keeps the label on each row.
 What stays plain: single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim.
 
 ## The information boundary

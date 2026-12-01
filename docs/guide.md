@@ -312,12 +312,12 @@ A project with a custom home always needs the manifest, because otherwise the to
 
 The reading commands help an agent start work without reading everything:
 
-| Command                         | What it shows                                                                                                                                                |
-| :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `seams list`                    | The documents in the documentation homes, one bullet each with its path, title, size, and description, grouped under a heading for their type and authority. |
-| `seams find "<text>"`           | The places the text appears, one bullet each with the document, heading, and authority, and the excerpt under it.                                            |
-| `seams read <document>`         | A whole document, one section with `--section <heading>`, or a line range with `--lines <a-b>`.                                                              |
-| `seams read outline <document>` | The document's headings with their line ranges and sizes in a table, so the agent can choose what to read.                                                   |
+| Command                         | What it shows                                                                                                                                                                   |
+| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `seams list`                    | The documents in the documentation homes, one bullet each with its path, title, size, and description, grouped under a heading for their type and authority.                    |
+| `seams find "<text>"`           | The places the text appears, one bullet each with the document and heading and the excerpt under it, with the authority stated once above the list when every result shares it. |
+| `seams read <document>`         | A whole document, one section with `--section <heading>`, or a line range with `--lines <a-b>`.                                                                                 |
+| `seams read outline <document>` | The document's headings with their line ranges and sizes in a table, so the agent can choose what to read.                                                                      |
 
 The commands print their results as Markdown, so an agent reads the output the same way it reads a seams document.
 
