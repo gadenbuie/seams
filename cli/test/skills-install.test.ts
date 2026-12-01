@@ -28,11 +28,14 @@ import {
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
+import { checkSkills } from "../src/skills/check.ts";
 import { bundledSkillsDir, listBundledSkills } from "../src/skills/bundled.ts";
 import { skillFolderHash } from "../src/skills/hash.ts";
 import { installSkills } from "../src/skills/install.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
+const FIXTURE_V1 = path.join(import.meta.dirname, "fixtures", "skills-v1");
+const FIXTURE_V2 = path.join(import.meta.dirname, "fixtures", "skills-v2");
 
 /** Every bundled skill is an install target, so the count follows the source. */
 const SKILL_COUNT = listBundledSkills().length;
@@ -506,6 +509,59 @@ describe("install layer internals", () => {
       for (const target of report.targets) {
         assert.ok(existsSync(path.join(target.path, "SKILL.md")), target.path);
       }
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("does not adopt an identical copy while the record holds an older hash", async () => {
+    // The record holds one hash per skill: pi's copy is recorded at v1 while
+    // claude's stray matches the v2 bundle. Recording claude at the v2 hash
+    // would relabel pi's copy as modified and take away its repair path, so
+    // the identical copy stays adoptable for `skills update` instead.
+    const project = mkdtempSync(path.join(tmpdir(), "seams-adopt-"));
+    try {
+      await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "copy",
+        agents: ["pi"],
+        skills: ["seams-orient"],
+        sourceDir: FIXTURE_V1,
+      });
+      const stray = path.join(project, ".claude", "skills", "seams-orient");
+      mkdirSync(path.dirname(stray), { recursive: true });
+      cpSync(path.join(FIXTURE_V2, "seams-orient"), stray, { recursive: true });
+
+      const report = await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "copy",
+        agents: ["claude-code"],
+        skills: ["seams-orient"],
+        sourceDir: FIXTURE_V2,
+      });
+      // The preflight calls the byte-identical copy unchanged, but the
+      // record keeps pi's hash and claude is not recorded.
+      assert.deepEqual(
+        report.targets.map((t) => [t.agent, t.action]),
+        [["claude-code", "unchanged"]],
+      );
+      const meta = JSON.parse(
+        readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"),
+      );
+      assert.equal(
+        meta.skills["seams-orient"].hash,
+        skillFolderHash(path.join(FIXTURE_V1, "seams-orient")),
+      );
+      assert.deepEqual(meta.skills["seams-orient"].agents, ["pi"]);
+      // Check still sees pi's copy as outdated (repairable, not modified) and
+      // claude's copy as adoptable, never as manual reconciliation.
+      const check = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.deepEqual(
+        check.entries.map((e) => [e.agent, e.state]),
+        [["claude-code", "adoptable"], ["pi", "outdated"]],
+      );
     } finally {
       rmSync(project, { recursive: true, force: true });
     }

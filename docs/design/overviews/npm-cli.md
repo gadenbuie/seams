@@ -102,14 +102,17 @@ Everything it cannot do safely is seams' own preflight in `cli/src/skills/instal
   A modified copy is never passed to the library, because the library would silently overwrite it.
   Install reports it as `skipped (modified)`, and update leaves it for manual reconciliation.
   A byte-identical copy is `unchanged`.
+  A byte-identical copy that was never recorded is adopted: install and update record its destination in the metadata and write no file.
+  Adoption waits while the skill is recorded at an older hash, because the record holds one hash for all of a skill's destinations and adopting at the bundled hash would relabel the recorded copies as modified (`cli/src/skills/install.ts`, `cli/src/skills/check.ts`).
 - The library is only called with an explicit `agents` array from the supported allowlist in `SUPPORTED_AGENTS`, because with none detected it targets every supported agent and creates their directories.
   Telemetry is disabled with `DISABLE_TELEMETRY` before the lazy library import in `library()`.
 - Dry run is the preflight alone: it prints what would be written and changes nothing.
 - The metadata is written only after the library resolves, so an interrupted write never looks like a successful install: `skills check` reports the destination as `missing` when the copy is absent, or as `modified` when a partial copy differs from the record. `skills update` repairs the `missing` copies.
   A `modified` copy needs manual reconciliation, because update cannot tell a partial copy from a user's edit.
 
-`skills check` classifies every recorded destination through an explicit table in `cli/src/skills/check.ts`: `ok`, `modified`, `missing`, `unmanaged`, `outdated`, or `divergent`. `skills update` replaces only `outdated` and `missing` copies, exactly the ones that are absent or still byte-identical to what seams last wrote, so no user edit can be lost.
-It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-check.test.ts` cover modified copies, dry runs, interrupted writes, and updates between package versions.
+`skills check` classifies every recorded destination through an explicit table in `cli/src/skills/check.ts`: `ok`, `modified`, `missing`, `unmanaged`, `adoptable`, `outdated`, or `divergent`.
+An unmanaged copy splits in two against the running bundle: a copy byte-identical to the bundled copy of the same name is `adoptable`, check reports it as its own state and never counts it in doctor's manual-reconciliation warning, and install and update adopt it by recording its destination in the metadata without writing files; a copy that differs keeps the manual reconciliation path, with the note that the hash cannot distinguish an older version from a local edit. `skills update` replaces only `outdated` and `missing` copies, exactly the ones that are absent or still byte-identical to what seams last wrote, so no user edit can be lost.
+It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-check.test.ts` cover modified copies, adoption, dry runs, interrupted writes, and updates between package versions.
 
 ## What each command refuses to do
 

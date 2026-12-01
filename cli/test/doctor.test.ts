@@ -587,7 +587,7 @@ describe("seams doctor runtime lines", () => {
 });
 
 describe("seams doctor scope lines", () => {
-  type State = "ok" | "modified" | "missing" | "unmanaged" | "outdated" | "divergent";
+  type State = "ok" | "modified" | "missing" | "unmanaged" | "adoptable" | "outdated" | "divergent";
 
   /** A minimal entry, for summary-only assertions. */
   function entry(state: State): { state: State } {
@@ -613,6 +613,35 @@ describe("seams doctor scope lines", () => {
     assert.equal(
       line.hint,
       "run `seams skills update --scope project` to refresh the outdated and missing copies",
+    );
+  });
+
+  it("counts adoptable copies separately and never as manual reconciliation", () => {
+    const line = scopeLine("project", [entry("ok"), entry("adoptable")]);
+    assert.equal(line.status, "warning");
+    assert.deepEqual(line.counts, { adoptable: 1, ok: 1 });
+    assert.equal(
+      line.hint,
+      "run `seams skills update --scope project` to adopt the identical ones",
+    );
+  });
+
+  it("extends the update hint when outdated and adoptable copies appear together", () => {
+    const line = scopeLine("project", [entry("outdated"), entry("adoptable")]);
+    assert.deepEqual(line.counts, { adoptable: 1, outdated: 1 });
+    assert.equal(
+      line.hint,
+      "run `seams skills update --scope project` to refresh the outdated and missing copies and adopt the identical ones",
+    );
+  });
+
+  it("keeps the manual-reconciliation hint for differing copies next to adoption", () => {
+    const line = scopeLine("global", [entry("adoptable"), entry("modified"), entry("missing")]);
+    assert.deepEqual(line.counts, { adoptable: 1, modified: 1, missing: 1 });
+    assert.equal(
+      line.hint,
+      "run `seams skills update --scope global` to refresh the outdated and missing copies and adopt the identical ones; " +
+        "the modified, unmanaged, or divergent copies need manual reconciliation (`seams skills check --scope global` shows both versions)",
     );
   });
 
