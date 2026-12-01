@@ -149,16 +149,21 @@ describe("seams skills list", () => {
     }
   });
 
-  it("prints each skill as a Markdown bullet with its installation state", () => {
+  it("prints each skill as a name bullet with its description nested under it", () => {
     const result = run(["skills", "list"], { cwd: dir });
     assert.equal(result.status, 0);
-    // Every copy is absent in a fresh directory, so the shared state is
-    // stated once above the list instead of on every row.
-    assert.match(result.stdout, /^State: not installed$/m);
+    // The tracking state stays out of the text list entirely; `skills check`
+    // and the JSON envelope report it.
+    assert.equal(result.stdout.includes("State: "), false);
+    assert.equal(result.stdout.includes("not installed"), false);
     for (const name of SKILL_NAMES) {
-      assert.match(result.stdout, new RegExp("^- `" + name + "` — ", "m"));
+      assert.match(result.stdout, new RegExp("^- `" + name + "`$", "m"));
     }
-    assert.equal(result.stdout.includes("· not installed"), false);
+    // Each description sits on its own sub-bullet line.
+    assert.match(
+      result.stdout,
+      /^  - Set up seams in a new project, or move an existing project's documentation and work tracking to seams:/m,
+    );
   });
 });
 

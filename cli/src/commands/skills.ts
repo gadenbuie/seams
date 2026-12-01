@@ -2,8 +2,9 @@
  * `seams skills`: inspect, install, and update the skills bundled with the
  * running package.
  *
- * `skills list` names each bundled skill with its installation state in a
- * scope (installed, missing, modified, untracked, or not installed).
+ * `skills list` names each bundled skill in a scope, with its description
+ * nested under its name; the installation state stays with `skills check`
+ * and the JSON output.
  * `skills get <name>` prints one skill and its bundled references and assets,
  * or returns their contents and paths in JSON, without installing anything.
  * `skills install` installs the bundled skills through the `skills` library,
@@ -97,24 +98,14 @@ function runList(ctx: CommandContext, args: string[]): number | Promise<number> 
         );
         return 0;
       }
-      const states = new Map<string, string>();
       for (const skill of skills) {
-        const status = statuses.get(skill.name);
-        // The JSON state is `not-installed`; text reads it as two words.
-        const state = status === undefined ? "not installed" : status.state.replace("not-installed", "not installed");
-        states.set(skill.name, state);
-      }
-      // The one state every skill shares, or undefined when they mix. A
-      // shared state is stated once above the list instead of on every row.
-      const shared = skills.length > 0 && new Set(states.values()).size === 1
-        ? states.values().next().value
-        : undefined;
-      if (shared !== undefined) printText(`State: ${shared}`);
-      for (const skill of skills) {
-        let row = `\`${skill.name}\` — ${squashWhitespace(skill.description)}`;
-        const state = states.get(skill.name);
-        if (shared === undefined && state !== undefined) row += ` · ${state}`;
-        printText(markdownBullet(row));
+        // The name anchors the row and the description nests under it; the
+        // tracking state stays out of the text list, so `skills check` and
+        // the JSON envelope are the only places it appears.
+        printText(markdownBullet(`\`${skill.name}\``));
+        if (skill.description !== "") {
+          printText(`  ${markdownBullet(squashWhitespace(skill.description))}`);
+        }
       }
       return 0;
     })
@@ -391,7 +382,7 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
 
 function subcommandMap(): Record<string, Subcommand> {
   return {
-    list: { summary: "list the bundled skills and their installation state", run: runList },
+    list: { summary: "list the bundled skills", run: runList },
     get: { summary: "print a bundled skill and its references and assets", run: runGet },
     install: { summary: "install the bundled skills for agent(s)", run: runInstall },
     check: { summary: "classify every installed skill copy against the running package", run: runCheck },
