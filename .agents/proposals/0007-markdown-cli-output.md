@@ -9,6 +9,7 @@ source: Operator request in session, 2026-12-01
 # Proposal: Markdown CLI output
 
 Accepted on 2026-12-01.
+Amended on 2026-12-01: the amendment at the end of this proposal changes how `find` quotes excerpts.
 The canon change is applied when the proposal's work lands, not at acceptance.
 
 - **Related:** [0003-npm-cli.md](0003-npm-cli.md) (the CLI and its output today), the principle *Keep tools focused on information* in `docs/design/principles.md`
@@ -27,10 +28,10 @@ It uses ad hoc conventions: fields joined with `·` on one line, indentation for
 
 Verified from the code:
 
-- `list` prints one line per document: `  <path> · <bytes>B · <authority> · <title>` under a type heading (`cli/src/commands/list.ts`).
+- `list` prints one line per document: ` <path> · <bytes>B · <authority> · <title>` under a type heading (`cli/src/commands/list.ts`).
 - `find` prints `<path>:<line> · <authority> · <heading>` with an indented excerpt line under each result (`cli/src/commands/find.ts`).
 - `impact` and `reconcile` print group labels, then indented `path · authority · status` entries, with reference lines nested a further level (`cli/src/commands/impact.ts`, `cli/src/commands/reconcile.ts`).
-- `read` prints a summary line and outline lines like `  <start>-<end> · <bytes> bytes · #### Title` (`cli/src/commands/read.ts`).
+- `read` prints a summary line and outline lines like ` <start>-<end> · <bytes> bytes · #### Title` (`cli/src/commands/read.ts`).
 - `check` and `doctor` print indented `[severity] id: message` lines; `skills` prints `·`-joined lines and arrow lines (`cli/src/commands/check.ts`, `cli/src/commands/doctor.ts`, `cli/src/commands/skills.ts`).
 
 The audience for plain text includes agents reading CLI output as part of navigation.
@@ -86,3 +87,44 @@ Accepting this proposal selects one outcome: the plain-text output of every `sea
 
 Documentation affected: the design overview `docs/design/overviews/npm-cli.md` describes output conventions and is updated with the work; `README.md` and `docs/guide.md` show command output examples and are updated where their examples change.
 A planned overview becomes current only as implementation makes its claims true.
+
+## Amendment 2026-12-01: find quotes excerpts in fenced code blocks
+
+Accepted on 2026-12-01, in session with the operator.
+
+After the conversion landed, reviews of the output found that an excerpt quoting document text could open a Markdown block of its own inside its bullet.
+A leading code fence did it (seams#znrx), then a leading HTML tag and the other html_block openers such as comments and processing instructions (seams#mqmf).
+Each case needed another escape, and the list kept growing.
+The lesson is about ownership.
+The Markdown output is a convenience.
+The project does not own rendering, and it is not the output's job to control or worry about how a renderer treats every construct a document may contain.
+Text quoted from a document should sit where it cannot change the structure of the output at all.
+
+Agreed in this amendment:
+
+- `seams find` groups results by document.
+  A `##` heading names the file, and the matched lines appear inside a fenced code block with leading line numbers:
+
+  ````
+  # Notes
+
+  ## `_dev/notes/html-block-demo.md`
+
+  ```
+  2|<div> needle sits inside an html block and the block is short </div>
+  ```
+  ````
+
+- A heading of a matched section may be listed with its line number next to the group.
+
+- The fence is long enough that excerpt text cannot close it early.
+
+- The escaping from seams#znrx and seams#mqmf is removed with this work.
+  Inside a fence, excerpt text is literal, so `escapeLeadingBlockMarker` has nothing left to do.
+
+Canon: the principle *Format plain-text output as Markdown* in `docs/design/principles.md` gains two sentences, applied when this work lands:
+
+> Text quoted from a project document goes somewhere it cannot inject structure, such as a fenced code block.
+> Markdown output is a convenience, not a contract: the tools do not own rendering and do not try to control how a renderer treats what a document contains.
+
+Choices the amendment leaves to the implementer: where the hoisted authority line goes in the new shape, one code block per document or one per match when a document has several matches, whether excerpts stay squashed windows or become whole source lines now that line numbers anchor them, and whether groups keep a separator.
