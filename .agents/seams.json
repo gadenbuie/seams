@@ -6,7 +6,7 @@
     "design": "docs/design",
     "overviews": "docs/design/overviews",
     "proposals": ".agents/proposals",
-    "plans": ".agents/plans",
+    "plans": null,
     "notes": "_dev/notes"
   },
   "reconcile": {
