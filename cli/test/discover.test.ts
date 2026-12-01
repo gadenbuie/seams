@@ -347,9 +347,15 @@ describe("discoverDocuments folder documents", () => {
 
   it("does not treat canon or overview folders as folder documents", () => {
     const { documents } = discoverFixture("folder-project");
-    // The homes that keep their flat shape list no index.md from a child folder.
+    // A child folder with an index.md in the canon home is not a canon
+    // document, and a nested overviews index stays a skipped navigation page:
+    // neither appears in the catalog as any type.
     assert.equal(
-      documents.some((doc) => doc.path === "docs/design/overviews/index.md" && doc.type === "overview"),
+      documents.some((doc) => doc.path === "docs/design/parts/index.md"),
+      false,
+    );
+    assert.equal(
+      documents.some((doc) => doc.path === "docs/design/overviews/nested/index.md"),
       false,
     );
   });

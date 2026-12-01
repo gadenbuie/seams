@@ -422,3 +422,42 @@ describe("seams new --folder", () => {
     assert.equal(existsSync(path.join(cwd, "docs/design/overviews/alpha.md")), false);
   });
 });
+
+describe("seams new folder-form review fixes", () => {
+  it("strips the number from a file proposal's slug words and fallback title", () => {
+    const cwd = copyFixture("new-project");
+    writeFileSync(
+      path.join(cwd, ".agents/proposals/0004-quiet-sync.md"),
+      "---\nstatus: draft\n---\n\n# Untitled\n",
+    );
+    const result = run(["new", "proposal", "quiet-sync"], cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /0004-quiet-sync\.md — quiet-sync/);
+    assert.ok(!/— 0004-quiet-sync/.test(result.stderr));
+  });
+
+  it("refuses a file-form proposal when a same-named folder exists", () => {
+    const cwd = copyFixture("new-project");
+    // A folder without an index.md reserves nothing in the numbering, so the
+    // next number would land on its name; the refusal keeps one slug to one form.
+    mkdirSync(path.join(cwd, ".agents/proposals/0004-try-it"));
+    const result = run(["new", "proposal", "try-it"], cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Refusing to overwrite an existing folder/);
+    assert.equal(existsSync(path.join(cwd, ".agents/proposals/0004-try-it.md")), false);
+  });
+
+  it("refuses a file-form plan when a folder of the same slug exists", () => {
+    const cwd = copyFixture("new-project");
+    for (const name of readdirSync(path.join(cwd, ".agents/plans"))) {
+      rmSync(path.join(cwd, ".agents/plans", name));
+    }
+    mkdirSync(path.join(cwd, ".agents/plans/my-plan"));
+    writeFileSync(path.join(cwd, ".agents/plans/my-plan/index.md"), "# kept\n");
+    const result = run(["new", "plan", "my-plan"], cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Refusing to overwrite an existing folder/);
+    assert.equal(existsSync(path.join(cwd, ".agents/plans/my-plan.md")), false);
+    assert.equal(readFileSync(path.join(cwd, ".agents/plans/my-plan/index.md"), "utf8"), "# kept\n");
+  });
+});

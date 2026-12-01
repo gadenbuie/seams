@@ -165,9 +165,10 @@ function openProposals(dir: string, project: Project): OpenProposal[] {
   for (const entry of topLevelMarkdownEntries(dir, { folderIndexes: true })) {
     const { data } = parseFrontmatter(readFileSync(entry.file, "utf8"));
     if (data.status !== "draft" && data.status !== "accepted") continue;
-    const slugPart = entry.folder
-      ? path.basename(entry.folder).replace(/^\d+-/, "")
-      : path.basename(entry.file).replace(/\.md$/, "");
+    const slugPart = path
+      .basename(entry.folder ?? entry.file)
+      .replace(/\.md$/, "")
+      .replace(/^\d+-/, "");
     const title = typeof data.title === "string" ? data.title : slugPart;
     open.push({
       path: path.relative(project.root, entry.file).split(path.sep).join("/"),
@@ -261,10 +262,10 @@ function create(
     const number = nextNumber(dir);
     const name = `${paddedNumber(number)}-${slug}`;
     const target = options.folder ? path.join(dir, name, "index.md") : path.join(dir, `${name}.md`);
-    if (options.folder) {
-      refuseExisting(project, path.join(dir, name), "folder");
-      refuseExisting(project, path.join(dir, `${name}.md`));
-    }
+    // Either form refuses the other form of the same name, so a slug never
+    // exists as both a file and a folder.
+    refuseExisting(project, path.join(dir, name), "folder");
+    refuseExisting(project, path.join(dir, `${name}.md`));
     refuseExisting(project, target);
     const similar = similarOpenProposals(slug, dir, project);
     if (similar.length > 0 && !options.force) {
@@ -286,10 +287,10 @@ function create(
     const number = numbered ? nextNumber(dir) : undefined;
     const name = number !== undefined ? `${paddedNumber(number)}-${slug}` : slug;
     const target = options.folder ? path.join(dir, name, "index.md") : path.join(dir, `${name}.md`);
-    if (options.folder) {
-      refuseExisting(project, path.join(dir, name), "folder");
-      refuseExisting(project, path.join(dir, `${name}.md`));
-    }
+    // Either form refuses the other form of the same name, so a slug never
+    // exists as both a file and a folder.
+    refuseExisting(project, path.join(dir, name), "folder");
+    refuseExisting(project, path.join(dir, `${name}.md`));
     refuseExisting(project, target);
     writeDocument(project, target, fillTemplate(readTemplate("plan"), templateFields), options.folder);
     return { path: relativePath(project, target), number };
