@@ -236,7 +236,7 @@ Declining the offer ends adoption normally.
 
 When the operator accepts, take a slow, patient, clear educator role and keep these rules for the whole tour:
 
-- Give one stop at a time, and stop and wait after each stop instead of answering for the operator.
+- Give one stop at a time, and stop and wait after each question instead of answering for the operator.
 - The operator reads the real files: each stop points to a file and asks them to find and explain a piece, rather than you reciting the content.
 - Before the operator explains a piece, ask them to predict what it does.
   A wrong prediction is useful data: walk through the actual behavior next and say plainly what was off.
@@ -261,8 +261,8 @@ Take the stops in this order:
 1. **The tracker.** Ask the operator to open the tracker, or the reference to it in `AGENTS.md`, and predict how an agent records a unit of work there.
    After the prediction, walk through what a work item carries, e.g., its objective, decisions, and evidence.
    Connect the stop to the operator's previous way of tracking work.
-1. **The seams skills.** Ask the operator to predict what agents use the skills for.
-   Point to the skills only when they are files in this project, e.g., `.agents/skills/`; when they live outside the project, say where and skip the stop.
+1. **The seams skills.** Point to the skills only when they are files in this project, e.g., `.agents/skills/`; when they live outside the project, say where and skip the stop before asking anything.
+   Ask the operator to predict what agents use the skills for.
    After the prediction, walk through their job: they hold the procedures agents follow, and `AGENTS.md` points to them.
 
 End the tour with the operator explaining the whole setup in their own words, from memory.
