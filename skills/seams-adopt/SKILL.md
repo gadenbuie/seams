@@ -206,9 +206,10 @@ One document often mixes several types.
 
 Present the sorted list to the operator before moving anything.
 In a workflow-only adoption, the proposal and plan rows point at the project's existing homes, and the homes keep their names and formats.
+A workflow-only project with no proposal or plan homes keeps never-accepted plans and ideas where they already are, or moves them to the tracker as backlog items through `seams-track`.
 When two documents contradict each other, ask the operator which holds.
 Do not pick the longest or newest one by default.
-Nothing becomes canon without the operator's acceptance, so present the proposed canon files to them as a proposal (`seams-propose`) or as a reviewed change.
+Nothing becomes canon without the operator's acceptance, so present the proposed canon files to them as a proposal (`seams-propose`) when it is installed, and as a reviewed change in a workflow-only adoption.
 
 ### 3. Choose or keep the tracker
 
