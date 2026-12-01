@@ -223,6 +223,10 @@ describe("seams reconcile", () => {
       ?.entries.find((entry) => entry.path === "docs/design/canon.md");
     assert.ok(canon, "expected canon.md among the referencing documents");
     assert.deepEqual(canon.lines.map((line) => line.line), [7]);
+
+    // The text output prints the rename as one bullet with both paths.
+    const text = run(["reconcile", "--since", "HEAD~1"], cwd);
+    assert.ok(text.stdout.includes("- R100 `Makefile` -> `makefile.mk`"), text.stdout);
   });
 
   it("references are grouped by authority like impact", () => {
@@ -393,8 +397,8 @@ describe("seams reconcile", () => {
     commitMore(cwd, "fix link");
     const result = run(["reconcile", "--since", "HEAD~1"], cwd);
     assert.equal(result.status, 0);
-    assert.ok(result.stdout.includes("Broken links:"));
-    assert.ok(result.stdout.includes("  none"));
+    assert.ok(result.stdout.includes("## Broken links"));
+    assert.ok(result.stdout.includes("none"));
   });
 
   it("has the documented manifest shape", () => {
@@ -488,6 +492,56 @@ describe("seams reconcile", () => {
     assert.ok(JSON.parse(readFileSync(manifestFile, "utf8")).reconcile.lastReconciledRevision === null);
   });
 
+  it("prints Markdown sections, bullets, and nested reference lines", () => {
+    const cwd = gitRepo();
+    const result = run(["reconcile", "--since", "HEAD~1"], cwd);
+    assert.equal(result.status, 1);
+    const lines = result.stdout.split("\n");
+    assert.ok(lines[0]?.startsWith("Reconcile evidence from HEAD~1 ("), result.stdout);
+    assert.equal(lines[1], "## Committed changes");
+    assert.equal(lines[2], "- M `src/a/b.ts`");
+    assert.equal(lines[3], "## Uncommitted changes");
+    assert.equal(lines[4], "- M `Makefile`");
+    assert.equal(lines[5], "- ? `src/untracked.ts`");
+    assert.equal(lines[6], "## References");
+    // The reference groups sit under the References heading, so their own
+    // headings nest one level deeper than impact's.
+    assert.equal(lines[7], "### Canon");
+    assert.equal(lines[8], "- `docs/design/canon.md`");
+    assert.match(lines[9] ?? "", /^  - `7` — The build starts at/);
+    // A group whose entries share one authority states it once at the group
+    // heading; the canon label equals the heading, so it is omitted there.
+    assert.ok(lines.includes("### Overviews — memory (verify against code)"), result.stdout);
+    // A mixed group keeps the label on each row; here the single active plan
+    // shares its label trivially, so it hoists.
+    assert.ok(lines.includes("### Plans — active plan"), result.stdout);
+    assert.ok(lines.includes("- `.agents/plans/0001-active.md`"), result.stdout);
+    // Broken links are flat bullets in find's row shape.
+    assert.ok(
+      lines.includes(
+        "- `docs/design/overviews/system.md:9` — [error] link target does not exist: ../gone.md",
+      ),
+      result.stdout,
+    );
+    // An empty section prints the plain none line under its heading.
+    const coverage = lines.indexOf("## Index coverage");
+    assert.equal(lines[coverage + 1], "none");
+    // Candidates keep their authority label per row, with the reason and the
+    // first reference line as second-level bullets.
+    assert.ok(
+      lines.includes("- `.agents/plans/0001-active.md` — active plan"),
+      result.stdout,
+    );
+    assert.ok(
+      lines.includes("  - plan status 'active' is not terminal and it names changed files"),
+      result.stdout,
+    );
+    assert.ok(lines.includes("  - (1 more reference line)"), result.stdout);
+    // The closing notes follow the lists after a blank line, so they render
+    // as their own paragraphs instead of continuations of the last bullet.
+    assert.match(result.stdout, /\n\nNo state was changed: /);
+  });
+
   it("ends its text output with the state note and the skill pointer", () => {
     const cwd = gitRepo();
     const result = run(["reconcile", "--since", "HEAD~1"], cwd);
@@ -502,12 +556,12 @@ describe("seams reconcile", () => {
     );
     const text = lines.join("\n");
     const order = [
-      "Committed changes since HEAD~1:",
-      "Uncommitted changes:",
-      "References:",
-      "Broken links:",
-      "Index coverage:",
-      "Candidates for review:",
+      "## Committed changes",
+      "## Uncommitted changes",
+      "## References",
+      "## Broken links",
+      "## Index coverage",
+      "## Candidates for review",
     ];
     let at = -1;
     for (const label of order) {
@@ -515,6 +569,29 @@ describe("seams reconcile", () => {
       assert.ok(found > at, `expected ${label} after the previous section`);
       at = found;
     }
+  });
+
+  it("separates the closing notes from the empty sections on a clean tree", () => {
+    const cwd = gitRepo();
+    const git = (args: string[]): void => {
+      const result = spawnSync(
+        "git",
+        ["-c", "user.email=t@example.com", "-c", "user.name=t", ...args],
+        { cwd, encoding: "utf8" },
+      );
+      assert.equal(result.status, 0, `git ${args.join(" ")} failed: ${result.stderr}`);
+    };
+    // Commit the working tree's changes so every evidence section is empty.
+    // The fixture's broken link stays an error finding, so the exit stays 1.
+    git(["add", "-A"]);
+    git(["commit", "-m", "settle"]);
+    const result = run(["reconcile", "--since", "HEAD"], cwd);
+    assert.equal(result.status, 1);
+    // The empty sections print the plain none line, and the closing notes
+    // are their own paragraphs, not a continuation of the last none line.
+    // Broken links keeps its one finding bullet, so none appears five times.
+    assert.equal(result.stdout.split("none").length, 6);
+    assert.match(result.stdout, /\nnone\n\nNo state was changed: /);
   });
 
   it("excludes notes from the reference report", () => {
