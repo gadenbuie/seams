@@ -102,7 +102,7 @@ Group membership lives in each skill's `metadata.group` frontmatter, not in a se
 The `docs` closure contains `foundation`, `docs`, and `handoff`; the `workflow` closure contains `foundation`, `handoff`, and `workflow`.
 Both flags or neither select the complete collection. `installSkills` combines group selections with explicit skill names by union and deduplicates them, while an explicit-skill-only selection remains custom (`cli/test/skills-install.test.ts`). `seams init` and `seams install` expose the two group flags, and `seams skills install` also accepts repeated `--skill` options.
 
-- The bundled skills come from the repository's `skills/` directory, copied at build and pack time by `scripts/bundle-skills.mjs` (see `cli/src/skills/bundled.ts`).
+- The bundled skills come from the repository's `skills/` directory, copied at build and pack time by `cli/scripts/bundle-skills.mjs` (see `cli/src/skills/bundled.ts`).
   A CLI running from a source checkout reads the repository copy, so hand edits show up without a rebuild.
 
 - Seams keeps its own record in `.agents/seams-skills.json` for a project or `~/.agents/seams-skills.json` for the global scope (`cli/src/skills/meta.ts`): for each skill the content hash from `skillFolderHash` in `cli/src/skills/hash.ts`, the skill's own version, the target agents, and the install mode.
