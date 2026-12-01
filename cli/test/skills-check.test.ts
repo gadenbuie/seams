@@ -1,7 +1,8 @@
 /**
- * Tests for `seams skills check` and `seams skills update`: the six-way
- * classification, the update selection (outdated and missing only), dry run,
- * failure isolation, metadata rewriting, and the command's exit codes.
+ * Tests for `seams skills check` and `seams skills update`: the seven-way
+ * classification, the update selection (outdated, missing, and adoptable),
+ * adoption without writing files, dry run, failure isolation, metadata
+ * rewriting, and the command's exit codes.
  *
  * Every CLI run uses a temporary HOME and a temporary project directory, with
  * CLAUDE_CONFIG_DIR, CODEX_HOME, and XDG_STATE_HOME pointed into the
