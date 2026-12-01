@@ -22,6 +22,26 @@ Your session may have started with `npx @grrrck/seams init`, which installs the 
 Continue with the steps below.
 The CLI is optional: every step also works with ordinary file edits.
 
+## Determine the installation mode
+
+Adoption follows the skills the project installed, so determine the installation mode before you set anything up.
+The mode is one of three values:
+
+- **documentation-only**: the shared foundation, the documentation and planning skills, and the shared shaping and hand-off skills are installed, and ready work goes to the project's existing implementation process;
+- **workflow-only**: the shared foundation, the shared shaping and hand-off skills, and the implementation workflow skills are installed, and ready work comes from the project's existing decision and planning process;
+- **complete**: every group is installed, and the connected path from an idea through planning to implementation holds.
+
+Determine the mode from the evidence, in this order:
+
+1. When this session began with `seams init`, use the installed skill selection and the adoption mode its instructions name.
+1. Otherwise, read the installed skills: the project's `.agents/skills/` folder, the harness's skills directory, or the `groups` record in `.agents/seams-skills.json`.
+   The documentation and planning group is present when `seams-propose` or `seams-plan` is installed, and the implementation workflow group is present when `seams-route` or `seams-work` is installed.
+1. When the evidence cannot distinguish the mode, e.g., a custom selection of explicit skills or no installed skills at all, ask the operator which mode the project uses instead of guessing.
+
+Do not add a mode file or a manifest entry for the mode.
+The init selection metadata and the resulting `AGENTS.md` are the records.
+Name the mode in the adoption report, and let it guide every step below.
+
 ## Choose the design root
 
 1. Keep a useful existing home for the same kind of documentation.
@@ -71,10 +91,17 @@ Don't create an overview for every file, feature, or unit of work.
 If the project already keeps these things under other names, keep its names and record where each type lives in `AGENTS.md`.
 The types and their limits matter, and the file names do not.
 
+The layout above is the complete mode.
+Documentation-only adoption keeps every home shown.
+Workflow-only adoption keeps the canon, overviews, notes, and tracker homes, and adds the proposal and plan homes only when the project already has them, as "The project manifest" says.
+Do not create empty proposal or plan homes for a workflow-only project that has none.
+
 ## The project manifest
 
 After the operator chooses the documentation homes, write `.agents/seams.json` as the machine-readable record of where each type lives, and record it in `AGENTS.md`.
 Follow `<skills>/seams-adopt/references/manifest.md` for the manifest shape and validation, and for migrating frontmatter in an existing project.
+In a workflow-only adoption, record the project's existing proposal and plan homes when it uses them, and write `null` for the homes it does not use, as the manifest reference describes.
+Do not create a home only to fill its manifest entry.
 
 ## The notes home
 
@@ -115,13 +142,18 @@ Include:
 - one or two sentences on what the project is;
 - where canon lives, and the rule that only the operator changes it;
 - where design overviews and user documentation live;
-- where proposals and plans live, and that they authorize nothing until accepted;
 - the local notes home, described as a scratch pad for short-lived work;
 - the rule that documents in ignored locations stay uncommitted;
 - the manifest `.agents/seams.json` as the machine-readable record of the documentation homes;
 - the tracker, and the `seams-track` reference to use;
 - setup and check commands;
 - safety limits, e.g., what agents must never run or touch.
+
+The work hand-off lines follow the installation mode:
+
+- documentation-only: where proposals and plans live, that they authorize nothing until accepted, and that ready tracker items go to the project's existing implementation process;
+- workflow-only: where ready work comes from, how the project's existing decision process receives unresolved direction, and that implementation goes through `seams-route` or `seams-work`;
+- complete: where proposals and plans live, and that they authorize nothing until accepted.
 
 Leave out feature lists, architecture essays, and anything already in canon.
 
@@ -138,11 +170,14 @@ Leave out feature lists, architecture essays, and anything already in canon.
    An existing tracker wins over introducing a second one.
 1. Write `AGENTS.md`.
 1. Write `.agents/seams.json` as `<skills>/seams-adopt/references/manifest.md` says.
-1. Create `.agents/proposals/` and `.agents/plans/`.
+1. Create `.agents/proposals/` and `.agents/plans/` in documentation-only and complete adoption.
+   A workflow-only project creates only the proposal and plan homes its manifest names.
 1. Choose the notes home with the operator following the rules above, and record it in the manifest and `AGENTS.md`.
 1. Hold the commit conversation with the operator as "Choosing which documents to commit" says.
 1. Pick the first piece of work with the operator.
-   Use `seams-propose` if it needs discussion, or `seams-work` if it is a clear change.
+   Documentation-only adoption uses `seams-propose` when the work needs discussion, or `seams-plan` for a clear change, and hands the ready item to the project's existing implementation process.
+   Workflow-only adoption takes the first ready item from the project's existing decision and planning process and carries it with `seams-work`, or with `seams-route` when the work should be split.
+   Complete adoption uses `seams-propose` if it needs discussion, or `seams-work` if it is a clear change.
 
 ## Existing project
 
@@ -151,6 +186,7 @@ Leave out feature lists, architecture essays, and anything already in canon.
 Identify what the operator wants moved, the documents and trackers involved, the active work, and the current revision.
 Record what must not change.
 Do not rewrite product commitments to fit seams.
+The mode bounds the move: preserve useful existing documents and active work in every mode, and a workflow-only adoption leaves the project's existing decision and planning documents where they are, recording their homes instead of moving or relabeling them.
 
 ### 2. Sort statements by type
 
@@ -169,6 +205,7 @@ One document often mixes several types.
 | A description of current behavior or system structure | Check it against the code and tests, then keep it in its owning user document or design overview. Fix or remove prose that misstates it. |
 
 Present the sorted list to the operator before moving anything.
+In a workflow-only adoption, the proposal and plan rows point at the project's existing homes, and the homes keep their names and formats.
 When two documents contradict each other, ask the operator which holds.
 Do not pick the longest or newest one by default.
 Nothing becomes canon without the operator's acceptance, so present the proposed canon files to them as a proposal (`seams-propose`) or as a reviewed change.
@@ -206,7 +243,8 @@ Report unresolved conflicts and any check you could not run.
 ## Choosing which documents to commit
 
 Hold one conversation with the operator about which documents to commit, after the homes and the tracker are settled and before the final report.
-It runs once, and it covers the seams homes: canon, accepted proposals, plans, and notes.
+It runs once, and it covers the seams homes the project has: canon, accepted proposals, plans, and notes.
+A workflow-only project commits canon and the documents in the proposal and plan homes it kept, when those homes exist.
 
 First look for an existing pattern.
 Read `.gitignore` and the project's commit history for a convention on these homes.
@@ -226,7 +264,8 @@ Documents in ignored locations stay uncommitted, and the ignore rules let future
 
 ## Output
 
-Report the tracker, the design root, the manifest, the canon files and overview index created, what was moved and where, what the project commits, the cutover point, the paths you checked, and the decisions still waiting for the operator.
+Report the installation mode, the tracker, the design root, the manifest, the canon files and overview index created, what was moved and where, what the project commits, the cutover point, the paths you checked, and the decisions still waiting for the operator.
+Describe only the installed path and its real hand-off, so the report never points at a skill the project did not install.
 Installing the seams skills in an agent harness is a separate step from adopting the conventions.
 End the report by offering the guided tour as the "Orientation" section says.
 
@@ -244,6 +283,7 @@ When the operator accepts, take a slow, patient, clear educator role and keep th
   A wrong prediction is useful data: walk through the actual behavior next and say plainly what was off.
 - Pointers start precise, e.g., a named file and section, and loosen as the operator shows familiarity.
 - Keep the escapes open: the operator can skip a stop or end the tour at any point.
+- Describe only the installed path and its real hand-off: a documentation-only tour points ready work at the project's existing implementation process, and a workflow-only tour takes ready work from the project's existing decision and planning process.
 - Connect each stop to the operator's previous workflow, as far as adoption has learned it, e.g., the old roadmap that became the vision file.
 
 The tour reads only files the adopted project already has, and it never creates documents to tour.
