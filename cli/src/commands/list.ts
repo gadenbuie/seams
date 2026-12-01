@@ -38,6 +38,18 @@ const TYPE_HEADINGS: Record<DocType, string> = {
   note: "Notes",
 };
 
+/**
+ * The document types whose authority label is fixed text from the code. Only
+ * these hoist the label to the group heading: a proposal's or plan's label
+ * embeds its frontmatter status, which is document text, so it stays on the
+ * row and the heading text remains fixed code labels.
+ */
+const HOISTED_TYPES: ReadonlySet<DocType> = new Set<DocType>([
+  "canon",
+  "overview",
+  "note",
+]);
+
 const USAGE = "Usage: seams list [--type canon|overviews|proposals|plans|notes]";
 
 function usageError(message: string): number {
@@ -73,7 +85,9 @@ function docRow(
   showAuthority: boolean,
 ): string {
   let row = `\`${doc.path}\` — ${squashWhitespace(doc.title)} (${formatBytes(doc.bytes)})`;
-  if (showAuthority) row += ` · ${doc.authority}`;
+  // Every dynamic value is squashed to one line, so one document stays one
+  // bullet and cannot change the list structure.
+  if (showAuthority) row += ` · ${squashWhitespace(doc.authority)}`;
   if (doc.description !== null) row += ` · ${squashWhitespace(doc.description)}`;
   if (doc.problems.length > 0) {
     row += ` [problems: ${doc.problems.join("; ")}]`;
@@ -126,7 +140,7 @@ function run(ctx: CommandContext): number {
   for (const type of TYPE_ORDER) {
     const group = selected.filter((doc) => doc.type === type);
     if (group.length === 0) continue;
-    const hoisted = sharedAuthority(group);
+    const hoisted = HOISTED_TYPES.has(type) ? sharedAuthority(group) : undefined;
     printText(markdownHeading(TYPE_HEADINGS[type], hoisted));
     for (const doc of group) {
       printText(markdownBullet(docRow(doc, hoisted === undefined)));

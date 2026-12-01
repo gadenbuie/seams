@@ -31,17 +31,20 @@ export function printText(text: string): void {
 
 /**
  * A `##` Markdown group heading with a fixed label from the code, never
- * document text, so heading text cannot inject structure.
+ * document text, so the label cannot inject structure.
  *
  * `hoisted` states a value once for the whole group instead of on every row,
- * e.g. the authority every document in the group shares. It is left out when
- * it says the same thing as the label: `markdownHeading("Canon", "canon")`
- * is just `## Canon`, because the heading already states the value.
+ * e.g. the authority every document in the group shares. A hoisted value can
+ * be document text, so it is collapsed to one line and cannot add structure;
+ * it is left out when it says the same thing as the label:
+ * `markdownHeading("Canon", "canon")` is just `## Canon`, because the heading
+ * already states the value.
  */
 export function markdownHeading(label: string, hoisted?: string): string {
+  const collapsed = hoisted?.replace(/\s+/g, " ").trim();
   const suffix =
-    hoisted !== undefined && hoisted.toLowerCase() !== label.toLowerCase()
-      ? ` — ${hoisted}`
+    collapsed !== undefined && collapsed !== "" && collapsed.toLowerCase() !== label.toLowerCase()
+      ? ` — ${collapsed}`
       : "";
   return `## ${label}${suffix}`;
 }

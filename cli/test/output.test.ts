@@ -25,6 +25,13 @@ describe("markdownHeading", () => {
       "## Notes — note (not authorization)",
     );
   });
+
+  it("collapses a hoisted value to one line so it cannot add structure", () => {
+    assert.equal(
+      markdownHeading("Proposals", "draft\n## Fake proposal"),
+      "## Proposals — draft ## Fake proposal",
+    );
+  });
 });
 
 describe("markdownBullet", () => {

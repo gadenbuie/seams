@@ -93,6 +93,23 @@ describe("seams list", () => {
     );
   });
 
+  it("cannot inject structure through a dynamic status or description", () => {
+    const cwd = copyFixture("list-project");
+    const result = run(["list"], cwd);
+    assert.equal(result.status, 0);
+    // The quoted status of 0006 embeds a line break; squashed to one line it
+    // stays inside the document's bullet and adds no heading of its own.
+    const newline = row(result.stdout, ".agents/proposals/0006-newline-status.md");
+    assert.match(
+      newline ?? "",
+      /^- `\.agents\/proposals\/0006-newline-status\.md` — Newline status \(\d+(\.\d+)? B\) · draft ## Fake heading proposal \(not authorization\) · A proposal whose quoted status embeds a line break\.$/,
+    );
+    assert.equal(
+      lines(result.stdout).some((line) => line.startsWith("## Fake")),
+      false,
+    );
+  });
+
   it("shows title fallbacks and problems on the document row", () => {
     const cwd = copyFixture("list-project");
     const result = run(["list"], cwd);
@@ -202,12 +219,18 @@ describe("seams list, notes", () => {
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
     assert.equal(result.stdout.includes("_dev/notes"), false);
-    assert.deepEqual(headingLabels(result.stdout), [
-      "Canon",
-      "Overviews",
-      "Proposals",
-      "Plans",
-    ]);
+    // Status-bearing labels never hoist, even when a group holds one document
+    // with one status: the proposal and plan headings stay plain.
+    assert.deepEqual(
+      lines(result.stdout).filter((line) => line.startsWith("## ")),
+      [
+        "## Canon",
+        "## Overviews — memory (verify against code)",
+        "## Proposals",
+        "## Plans",
+      ],
+    );
+    assert.match(result.stdout, /^- `\.agents\/proposals\/0001-notes\.md` — Keep local notes \(\d+(\.\d+)? B\) · accepted proposal · Read before deciding where scratch work belongs\.$/m);
 
     const json = JSON.parse(run(["list", "--json"], cwd).stdout);
     assert.equal(json.documents.some((doc) => doc.type === "note"), false);
