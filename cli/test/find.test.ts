@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { copyFixture } from "./helpers.ts";
@@ -382,6 +382,65 @@ describe("seams find, notes", () => {
       [["_dev/notes/scratch.md", "note (not authorization)", 3]],
     );
     assert.match(json.results[0].excerpt, /wobbly experiment/);
+  });
+
+  it("escapes a leading fence marker in a note excerpt", () => {
+    const cwd = copyFixture("notes-project");
+    const notes = path.join(cwd, "_dev", "notes");
+    writeFileSync(
+      path.join(notes, "backtick-fence.md"),
+      "```text\nbacktickneedle early in a backtick fence\n```\n",
+    );
+    writeFileSync(
+      path.join(notes, "tilde-fence.md"),
+      "~~~text\ntildeneedle early in a tilde fence\n~~~\n",
+    );
+    writeFileSync(
+      path.join(notes, "clipped-fence.md"),
+      "~~~text\nclippedneedle early in a long tilde fence\n~~~\n" +
+        "After the fence this note keeps going with plain text, so the excerpt " +
+        "window ends before the document does and the ellipsis marks the clip.\n",
+    );
+
+    // A note that begins with a fence has an excerpt that begins with the
+    // same fence, which would otherwise parse as a fenced code block inside
+    // the excerpt bullet and hide the excerpt text. The backslash escape
+    // keeps the marker as literal text; the JSON excerpt keeps the raw text.
+    const cases = [
+      {
+        needle: "backtickneedle",
+        excerpt: /^  - \\```text backtickneedle early in a backtick fence ```$/,
+        clipped: false,
+      },
+      {
+        needle: "tildeneedle",
+        excerpt: /^  - \\~~~text tildeneedle early in a tilde fence ~~~$/,
+        clipped: false,
+      },
+      {
+        needle: "clippedneedle",
+        // The clip ends the excerpt mid-document, so the excerpt keeps its
+        // leading fence and gains a trailing ellipsis.
+        excerpt: /^  - \\~~~text clippedneedle early in a long tilde fence/,
+        clipped: true,
+      },
+    ];
+    for (const { needle, excerpt, clipped } of cases) {
+      const result = run(["find", needle, "--type", "notes"], cwd);
+      assert.equal(result.status, 0);
+      assert.equal(result.stderr, "");
+      const lines = result.stdout.split("\n");
+      const excerptLine = lines.find((line) => line.startsWith("  - "));
+      assert.ok(excerptLine !== undefined, `expected an excerpt bullet for ${needle}`);
+      assert.match(excerptLine, excerpt);
+      assert.equal(excerptLine!.endsWith("…"), clipped);
+
+      const { json } = findJson([needle, "--type", "notes"], cwd);
+      assert.equal(json.results.length, 1);
+      assert.equal(json.results[0].excerpt.startsWith("\\"), false);
+      assert.match(json.results[0].excerpt, /^[`~]{3}text /);
+      if (clipped) assert.ok(json.results[0].excerpt.endsWith("…"));
+    }
   });
 
   it("finds a note through its optional frontmatter", () => {

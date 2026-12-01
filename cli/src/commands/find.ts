@@ -189,11 +189,13 @@ function excerptAround(text: string, offset: number): string {
 
 /**
  * Escape a leading Markdown block marker with a backslash, so an excerpt
- * cannot open a heading, quote, or list of its own inside its bullet. The
- * excerpt in JSON output keeps the raw text.
+ * cannot open a heading, quote, list, or fenced code block of its own inside
+ * its bullet. The excerpt in JSON output keeps the raw text.
  */
 function escapeLeadingBlockMarker(excerpt: string): string {
-  if (/^[#+>\-*]/.test(excerpt)) return `\\${excerpt}`;
+  // Three or more backticks or tildes open a fenced code block, so they need
+  // the same escape; one or two stay literal text.
+  if (/^[#+>\-*]/.test(excerpt) || /^[`~]{3,}/.test(excerpt)) return `\\${excerpt}`;
   return excerpt.replace(/^(\d+)([.)])(?= |$)/, "$1\\$2");
 }
 
