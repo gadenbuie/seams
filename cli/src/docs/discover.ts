@@ -70,13 +70,32 @@ interface Home {
   skipIndex: boolean;
   /** An optional home contributes no documents and no warning when it is missing. */
   optional?: boolean;
+  /**
+   * The home also accepts the folder form: a direct child folder holding an
+   * `index.md` is a document of the home. Only proposals and plans use it.
+   */
+  folderIndexes?: boolean;
 }
 
 const HOMES: readonly Home[] = [
   { label: "canon", pathKey: "design", type: "canon", recursive: false, skipIndex: true },
   { label: "overviews", pathKey: "overviews", type: "overview", recursive: true, skipIndex: true },
-  { label: "proposals", pathKey: "proposals", type: "proposal", recursive: false, skipIndex: false },
-  { label: "plans", pathKey: "plans", type: "plan", recursive: false, skipIndex: false },
+  {
+    label: "proposals",
+    pathKey: "proposals",
+    type: "proposal",
+    recursive: false,
+    skipIndex: false,
+    folderIndexes: true,
+  },
+  {
+    label: "plans",
+    pathKey: "plans",
+    type: "plan",
+    recursive: false,
+    skipIndex: false,
+    folderIndexes: true,
+  },
   { label: "notes", pathKey: "notes", type: "note", recursive: true, skipIndex: false, optional: true },
 ];
 
@@ -112,12 +131,47 @@ function isMarkdown(name: string): boolean {
   return name.endsWith(".md");
 }
 
+/** One Markdown document directly inside a home that lists its top level. */
+export interface TopLevelMarkdownEntry {
+  /** The document's path: the file itself, or the folder's `index.md`. */
+  file: string;
+  /** The folder's path when the document is a folder's `index.md`. */
+  folder?: string;
+}
+
+/**
+ * The Markdown documents directly inside `dir`: each top-level Markdown file,
+ * and when `folderIndexes` is true, each direct child folder that contains an
+ * `index.md` contributes that `index.md` as the document. Subfolders are never
+ * walked, so a folder's supporting files are never documents, and a folder
+ * without an `index.md` is not a document and produces no warning. Entries are
+ * in stable document-path order.
+ */
+export function topLevelMarkdownEntries(
+  dir: string,
+  options: { folderIndexes?: boolean } = {},
+): TopLevelMarkdownEntry[] {
+  const entries: TopLevelMarkdownEntry[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isFile() && isMarkdown(entry.name)) {
+      entries.push({ file: path.join(dir, entry.name) });
+    } else if (options.folderIndexes === true && entry.isDirectory()) {
+      const index = path.join(dir, entry.name, "index.md");
+      try {
+        if (statSync(index).isFile()) {
+          entries.push({ file: index, folder: path.join(dir, entry.name) });
+        }
+      } catch {
+        // No index.md here: the folder is not a document and stays silent.
+      }
+    }
+  }
+  return entries.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+}
+
 /** Markdown files directly inside `dir`, in stable name order. */
 export function topLevelMarkdownFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && isMarkdown(entry.name))
-    .map((entry) => path.join(dir, entry.name))
-    .sort();
+  return topLevelMarkdownEntries(dir).map((entry) => entry.file);
 }
 
 /** Markdown files inside `dir` and its subfolders, depth first. */
@@ -257,8 +311,11 @@ export function discoverDocuments(
       continue;
     }
 
-    const files = home.recursive ? walkMarkdownFiles(dir) : topLevelMarkdownFiles(dir);
-    for (const file of files) {
+    const entries = home.recursive
+      ? walkMarkdownFiles(dir).map((file) => ({ file }))
+      : topLevelMarkdownEntries(dir, { folderIndexes: home.folderIndexes === true });
+    for (const entry of entries) {
+      const file = entry.file;
       if (home.skipIndex && path.basename(file) === "index.md") {
         if (options.includeIndexes === true) {
           const doc = readDocument(project, file, home.type);

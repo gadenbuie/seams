@@ -5,15 +5,18 @@
  * draft` and today's local date. The proposal number is the next unused one in
  * the proposals home, and a proposal whose slug shares more than half of its
  * words with an open proposal's slug or title stops the command unless
- * `--force` is given. Nothing here creates or edits canon, and no existing
- * file is ever overwritten. With `--update-index` a new overview also appends
- * one link line to the overviews index; that index line is the only file this
- * command may touch besides the document it creates.
+ * `--force` is given. With `--folder` a proposal or plan is created as a
+ * folder holding `index.md` instead of a single file, under the same rules:
+ * nothing here creates or edits canon, and no existing file or folder is ever
+ * overwritten. With `--update-index` a new overview also appends one link line
+ * to the overviews index; that index line is the only file this command may
+ * touch besides the document it creates.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import path from "node:path";
 import { findRoot, loadProject, type Project } from "../config.ts";
+import { topLevelMarkdownEntries } from "../docs/discover.ts";
 import { parseFrontmatter } from "../docs/frontmatter.ts";
 import { bundledSkillsDir } from "../skills/bundled.ts";
 import { jsonEnvelope, printJson, printText } from "../output.ts";
@@ -32,7 +35,7 @@ const TEMPLATE_PATHS: Record<Exclude<NewType, "overview">, string[]> = {
 
 const USAGE =
   "Usage: seams new <proposal|plan|overview> <slug> " +
-  "[--title <t>] [--description <d>] [--update-index] [--force]";
+  "[--title <t>] [--description <d>] [--folder] [--update-index] [--force]";
 
 /** Words too common to make two documents similar on their own. */
 const STOP_WORDS = new Set([
@@ -95,17 +98,17 @@ function yamlStringRound(value: string): boolean {
 }
 
 /**
- * The highest numeric `NNNN-` prefix among a home's files, so the next is 1 + it.
- * Only the four-digit convention counts: a date-prefixed name such as
- * `2026-11-24-auth.md` is not a sequence number.
+ * The highest numeric `NNNN-` name among a home's Markdown files and its
+ * folder documents, so the next is 1 + it. Only the four-digit convention
+ * counts: a date-prefixed name such as `2026-11-24-auth.md` is not a sequence
+ * number. Folder documents count by the folder's own name.
  */
 const NUMBERED_NAME = /^\d{4}-(?!\d{2}-)/;
 
 function nextNumber(dir: string): number {
   let max = 0;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    const match = NUMBERED_NAME.exec(entry.name);
+  for (const entry of topLevelMarkdownEntries(dir, { folderIndexes: true })) {
+    const match = NUMBERED_NAME.exec(path.basename(entry.folder ?? entry.file));
     if (match) max = Math.max(max, Number(match[0].slice(0, 4)));
   }
   return max + 1;
@@ -115,10 +118,10 @@ function paddedNumber(number: number): string {
   return String(number).padStart(4, "0");
 }
 
-/** Whether any file in `dir` already follows the `NNNN-` naming convention. */
+/** Whether any Markdown file or folder document in `dir` follows `NNNN-`. */
 function usesNumbering(dir: string): boolean {
-  return readdirSync(dir, { withFileTypes: true }).some(
-    (entry) => entry.isFile() && NUMBERED_NAME.test(entry.name),
+  return topLevelMarkdownEntries(dir, { folderIndexes: true }).some((entry) =>
+    NUMBERED_NAME.test(path.basename(entry.folder ?? entry.file)),
   );
 }
 
@@ -156,18 +159,18 @@ interface OpenProposal {
   words: Set<string>;
 }
 
-/** The proposals in `dir` whose status is draft or accepted. */
+/** The proposals in `dir`, as files or as folders' `index.md`, whose status is draft or accepted. */
 function openProposals(dir: string, project: Project): OpenProposal[] {
   const open: OpenProposal[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-    const file = path.join(dir, entry.name);
-    const { data } = parseFrontmatter(readFileSync(file, "utf8"));
+  for (const entry of topLevelMarkdownEntries(dir, { folderIndexes: true })) {
+    const { data } = parseFrontmatter(readFileSync(entry.file, "utf8"));
     if (data.status !== "draft" && data.status !== "accepted") continue;
-    const slugPart = entry.name.replace(/^\d+-/, "").replace(/\.md$/, "");
+    const slugPart = entry.folder
+      ? path.basename(entry.folder).replace(/^\d+-/, "")
+      : path.basename(entry.file).replace(/\.md$/, "");
     const title = typeof data.title === "string" ? data.title : slugPart;
     open.push({
-      path: path.relative(project.root, file).split(path.sep).join("/"),
+      path: path.relative(project.root, entry.file).split(path.sep).join("/"),
       title,
       words: new Set([...words(slugPart), ...words(title)]),
     });
@@ -204,9 +207,11 @@ function relativePath(project: Project, file: string): string {
   return path.relative(project.root, file).split(path.sep).join("/");
 }
 
-function refuseExisting(project: Project, file: string): void {
+function refuseExisting(project: Project, file: string, kind: "file" | "folder" = "file"): void {
   if (!existsSync(file)) return;
-  throw new CreationError(`Refusing to overwrite an existing file: ${relativePath(project, file)}`);
+  throw new CreationError(
+    `Refusing to overwrite an existing ${kind}: ${relativePath(project, file)}`,
+  );
 }
 
 /**
@@ -225,6 +230,12 @@ function writeNewFile(project: Project, file: string, content: string): void {
   }
 }
 
+/** Write the document, creating its folder first for the folder form. */
+function writeDocument(project: Project, target: string, content: string, folder: boolean): void {
+  if (folder) mkdirSync(path.dirname(target), { recursive: true });
+  writeNewFile(project, target, content);
+}
+
 function readTemplate(type: Exclude<NewType, "overview">): string {
   return readFileSync(path.join(bundledSkillsDir(), ...TEMPLATE_PATHS[type]), "utf8");
 }
@@ -240,7 +251,7 @@ function create(
   slug: string,
   fields: { title: string; description: string },
   project: Project,
-  options: { updateIndex: boolean; force: boolean },
+  options: { updateIndex: boolean; force: boolean; folder: boolean },
 ): Created {
   const templateFields = { ...fields, created: localDate() };
 
@@ -248,8 +259,13 @@ function create(
     const dir = project.paths.proposals;
     mkdirSync(dir, { recursive: true });
     const number = nextNumber(dir);
-    const file = path.join(dir, `${paddedNumber(number)}-${slug}.md`);
-    refuseExisting(project, file);
+    const name = `${paddedNumber(number)}-${slug}`;
+    const target = options.folder ? path.join(dir, name, "index.md") : path.join(dir, `${name}.md`);
+    if (options.folder) {
+      refuseExisting(project, path.join(dir, name), "folder");
+      refuseExisting(project, path.join(dir, `${name}.md`));
+    }
+    refuseExisting(project, target);
     const similar = similarOpenProposals(slug, dir, project);
     if (similar.length > 0 && !options.force) {
       let message = "Similar open proposals already exist:";
@@ -259,8 +275,8 @@ function create(
       message += "\nUse --force to create the proposal anyway.";
       throw new CreationError(message);
     }
-    writeNewFile(project, file, fillTemplate(readTemplate("proposal"), templateFields));
-    return { path: relativePath(project, file), number };
+    writeDocument(project, target, fillTemplate(readTemplate("proposal"), templateFields), options.folder);
+    return { path: relativePath(project, target), number };
   }
 
   if (type === "plan") {
@@ -268,11 +284,15 @@ function create(
     mkdirSync(dir, { recursive: true });
     const numbered = usesNumbering(dir);
     const number = numbered ? nextNumber(dir) : undefined;
-    const fileName = number !== undefined ? `${paddedNumber(number)}-${slug}.md` : `${slug}.md`;
-    const file = path.join(dir, fileName);
-    refuseExisting(project, file);
-    writeNewFile(project, file, fillTemplate(readTemplate("plan"), templateFields));
-    return { path: relativePath(project, file), number };
+    const name = number !== undefined ? `${paddedNumber(number)}-${slug}` : slug;
+    const target = options.folder ? path.join(dir, name, "index.md") : path.join(dir, `${name}.md`);
+    if (options.folder) {
+      refuseExisting(project, path.join(dir, name), "folder");
+      refuseExisting(project, path.join(dir, `${name}.md`));
+    }
+    refuseExisting(project, target);
+    writeDocument(project, target, fillTemplate(readTemplate("plan"), templateFields), options.folder);
+    return { path: relativePath(project, target), number };
   }
 
   const dir = project.paths.overviews;
@@ -297,6 +317,7 @@ function run(ctx: CommandContext): number {
     description?: string;
     "update-index"?: boolean;
     force?: boolean;
+    folder?: boolean;
   };
   let positionals: string[];
   try {
@@ -307,6 +328,7 @@ function run(ctx: CommandContext): number {
         description: { type: "string" },
         "update-index": { type: "boolean" },
         force: { type: "boolean" },
+        folder: { type: "boolean" },
       },
       allowPositionals: true,
     }));
@@ -330,6 +352,9 @@ function run(ctx: CommandContext): number {
   if (type === "overview" && slug === "index") {
     return usageError("The slug 'index' is reserved for the overviews navigation index.");
   }
+  if (type === "overview" && values.folder === true) {
+    return usageError("--folder applies to proposals and plans only.");
+  }
 
   const project = loadProject(findRoot(process.cwd()));
   const fields = {
@@ -342,6 +367,7 @@ function run(ctx: CommandContext): number {
     created = create(type, slug, fields, project, {
       updateIndex: values["update-index"] === true,
       force: values.force === true,
+      folder: values.folder === true,
     });
   } catch (error) {
     if (error instanceof CreationError) {
@@ -378,6 +404,10 @@ export const newCommand: Command = {
     {
       name: "update-index",
       description: "For an overview, also append one link line to the overviews index.",
+    },
+    {
+      name: "folder",
+      description: "Create the document as a folder `name/index.md` instead of a single file. Proposals and plans only.",
     },
     {
       name: "force",
