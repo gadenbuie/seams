@@ -33,7 +33,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
-import { readBundledSkill, listBundledSkills } from "../src/skills/bundled.ts";
+import { listBundledSkills, readBundledSkill } from "../src/skills/bundled.ts";
 import {
   agentInstructions,
   chooseInitMode,
@@ -47,6 +47,8 @@ import {
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
 
+/** Every bundled skill is an install target, so the count follows the source. */
+const SKILL_COUNT = listBundledSkills().length;
 /** Every bundled skill name, in sorted order. */
 const allSkills = listBundledSkills().map((skill) => skill.name).sort();
 /** What a project-scope init installs: every bundled skill except seams-adopt. */
