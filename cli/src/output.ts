@@ -109,7 +109,7 @@ export function referenceGroupLines(
     }
   }
   const hashes = "#".repeat(headingLevel);
-  const collapsed = shared?.replace(/\s+/g, " ").trim();
+  const collapsed = shared !== undefined ? squashWhitespace(shared) : undefined;
   const suffix =
     collapsed !== undefined && collapsed !== "" && collapsed.toLowerCase() !== label.toLowerCase()
       ? ` — ${collapsed}`
