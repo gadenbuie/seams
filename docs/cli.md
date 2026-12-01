@@ -66,7 +66,7 @@ seams init [--agent] [--scope project|global] [--dry-run]
 Options:
 
 - `--agent`: Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent.
-- `--scope <scope>`: Install for this project or for the current user.
+- `--scope <scope>`: Install for this project or for the current user; a project install leaves the single-use `seams-adopt` skill out and hands its text to the agent, and a global install keeps the skill because one home install serves many projects.
   The value is one of project, global.
 - `--dry-run`: Run the preflight and write nothing.
 
@@ -114,6 +114,14 @@ Options:
 - `--update-index`: For an overview, also append one link line to the overviews index.
 - `--folder`: Create the document as a folder `name/index.md` instead of a single file, for proposals and plans only.
 - `--force`: Create the document even when a similar open proposal already exists.
+
+## `seams quickstart`
+
+Print the quickstart with the project's document homes.
+
+```sh
+seams quickstart [--json]
+```
 
 ## `seams read`
 
