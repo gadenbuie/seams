@@ -9,8 +9,10 @@
  *
  * The report is a candidate list, never a verdict: it says which documents
  * reference the paths, and the reader judges whether those documents are
- * stale. Output is bounded by `--limit` references, and both output modes
- * report what was omitted.
+ * stale. Text output is Markdown: a `##` heading per authority group, one
+ * bullet per document beginning with its backticked path, and referencing
+ * lines as second-level bullets. Output is bounded by `--limit` references,
+ * and both output modes report what was omitted.
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { parseArgs } from "node:util";
@@ -18,7 +20,12 @@ import path from "node:path";
 import { findRoot, loadProject, type Project } from "../config.ts";
 import { GROUP_ORDER, groupOf } from "../docs/groups.ts";
 import { findReferences, type DocumentReferences } from "../docs/references.ts";
-import { jsonEnvelope, printJson, printText } from "../output.ts";
+import {
+  jsonEnvelope,
+  printJson,
+  printText,
+  referenceGroupLines,
+} from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const DEFAULT_LIMIT = 50;
@@ -229,14 +236,13 @@ function run(ctx: CommandContext): number {
     );
   }
   for (const group of groups) {
-    printText(`${group.label}:`);
-    for (const entry of group.entries) {
-      printText(`  ${entry.path} · ${entry.authority}${entry.status ? ` · ${entry.status}` : ""}`);
-      for (const line of entry.lines) {
-        printText(`    ${line.line}: ${line.text}`);
-      }
+    for (const line of referenceGroupLines(group.label, group.entries)) {
+      printText(line);
     }
   }
+  // The notices follow the list, so a blank line keeps them their own
+  // paragraphs instead of lazy continuations of the last bullet.
+  if (groups.length > 0) printText("");
   if (omitted > 0) printText(`Showing ${shown} of ${total} references.`);
   for (const warning of warnings) {
     process.stderr.write(`warning: ${warning}\n`);

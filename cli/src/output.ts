@@ -69,3 +69,49 @@ export function formatBytes(bytes: number): string {
 export function squashWhitespace(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
+
+/** One document in a grouped reference report, in the shape `impact` and
+ *  `reconcile` share. */
+export interface ReferenceGroupEntry {
+  /** Repo-relative path with forward slashes. */
+  path: string;
+  /** The authority label the document's type and status give it. */
+  authority: string;
+  /** The document's referencing lines, in line order. */
+  lines: ReadonlyArray<{ line: number; text: string }>;
+}
+
+/**
+ * The lines of one grouped reference report: a `##` heading from the fixed
+ * group label, one bullet per document beginning with its backticked path,
+ * and each document's referencing lines as second-level bullets. Nothing
+ * nests deeper.
+ *
+ * When every entry shares one authority label, the heading states it once
+ * (`hoisted`); a group that mixes labels keeps ` — <authority>` on each row.
+ * The hoisted value can embed document text, so markdownHeading collapses it
+ * to one line and it cannot add structure.
+ */
+export function referenceGroupLines(
+  label: string,
+  entries: ReadonlyArray<ReferenceGroupEntry>,
+): string[] {
+  let shared: string | undefined = undefined;
+  for (const entry of entries) {
+    if (shared === undefined) shared = entry.authority;
+    else if (entry.authority !== shared) {
+      shared = undefined;
+      break;
+    }
+  }
+  const lines = [markdownHeading(label, shared)];
+  for (const entry of entries) {
+    let row = `\`${entry.path}\``;
+    if (shared === undefined) row += ` — ${squashWhitespace(entry.authority)}`;
+    lines.push(markdownBullet(row));
+    for (const reference of entry.lines) {
+      lines.push(`  ${markdownBullet(`\`${reference.line}\` — ${reference.text}`)}`);
+    }
+  }
+  return lines;
+}
