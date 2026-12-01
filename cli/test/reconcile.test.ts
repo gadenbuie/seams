@@ -573,18 +573,9 @@ describe("seams reconcile", () => {
 
   it("separates the closing notes from the empty sections on a clean tree", () => {
     const cwd = gitRepo();
-    const git = (args: string[]): void => {
-      const result = spawnSync(
-        "git",
-        ["-c", "user.email=t@example.com", "-c", "user.name=t", ...args],
-        { cwd, encoding: "utf8" },
-      );
-      assert.equal(result.status, 0, `git ${args.join(" ")} failed: ${result.stderr}`);
-    };
     // Commit the working tree's changes so every evidence section is empty.
     // The fixture's broken link stays an error finding, so the exit stays 1.
-    git(["add", "-A"]);
-    git(["commit", "-m", "settle"]);
+    commitMore(cwd, "settle");
     const result = run(["reconcile", "--since", "HEAD"], cwd);
     assert.equal(result.status, 1);
     // The empty sections print the plain none line, and the closing notes
