@@ -16,11 +16,12 @@
 import { parseArgs } from "node:util";
 import { installSkills, UnsupportedAgentError } from "../skills/install.ts";
 import type { AgentId, InstallReport, Scope } from "../skills/install.ts";
+import { skillGroupFlags } from "../skills/skillGroups.ts";
 import { jsonEnvelope, markdownTable, printJson, printText } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const USAGE =
-  "Usage: seams install [--scope project|global] [--agent <id>...] [--dry-run]";
+  "Usage: seams install [--scope project|global] [--docs] [--workflow] [--agent <id>...] [--dry-run]";
 
 function usageError(message: string): number {
   process.stderr.write([message, USAGE, ""].join("\n"));
@@ -118,6 +119,8 @@ export const INSTALL_SAYS_SO =
 
 const OPTIONS = {
   scope: { type: "string" },
+  docs: { type: "boolean" },
+  workflow: { type: "boolean" },
   agent: { type: "string", multiple: true },
   "dry-run": { type: "boolean" },
 } as const;
@@ -132,6 +135,16 @@ export const installCommand: Command = {
       choices: ["project", "global"],
       default: "project",
       description: "Install for this project or for the current user.",
+    },
+    {
+      name: "docs",
+      description:
+        "Select the shared foundation, documentation and planning, and shared shaping and hand-off skills. Giving both flags, or neither, selects the complete collection.",
+    },
+    {
+      name: "workflow",
+      description:
+        "Select the shared foundation, shared shaping and hand-off, and implementation workflow skills. Giving both flags, or neither, selects the complete collection.",
     },
     {
       name: "agent",
@@ -160,6 +173,7 @@ export const installCommand: Command = {
       report = await installSkills({
         scope: scope ?? "project",
         mode: "copy",
+        groups: skillGroupFlags(values.docs === true, values.workflow === true),
         agents: values.agent === undefined ? undefined : (values.agent as AgentId[]),
         dryRun: values["dry-run"] === true,
       });
