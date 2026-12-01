@@ -364,7 +364,7 @@ export const initCommand: Command = {
       value: "<scope>",
       choices: ["project", "global"],
       description:
-        "Install for this project or for the current user. A project install leaves the single-use `seams-adopt` skill out; its text reaches the agent in the handoff. A global install keeps the skill, because one home install serves many projects.",
+        "Install for this project or for the current user; a project install leaves the single-use `seams-adopt` skill out and hands its text to the agent, and a global install keeps the skill because one home install serves many projects.",
     },
     {
       name: "dry-run",
