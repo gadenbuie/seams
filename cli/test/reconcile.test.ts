@@ -397,8 +397,11 @@ describe("seams reconcile", () => {
     commitMore(cwd, "fix link");
     const result = run(["reconcile", "--since", "HEAD~1"], cwd);
     assert.equal(result.status, 0);
-    assert.ok(result.stdout.includes("## Broken links"));
-    assert.ok(result.stdout.includes("none"));
+    // The broken-links section is empty, so it is dropped entirely.
+    assert.ok(!result.stdout.includes("## Broken links"));
+    assert.ok(!result.stdout.includes("none"));
+    // The fix itself is reported as a committed change.
+    assert.ok(result.stdout.includes("## Committed changes"));
   });
 
   it("has the documented manifest shape", () => {
@@ -500,15 +503,17 @@ describe("seams reconcile", () => {
     assert.ok(lines[0]?.startsWith("Reconcile evidence from HEAD~1 ("), result.stdout);
     assert.equal(lines[1], "## Committed changes");
     assert.equal(lines[2], "- M `src/a/b.ts`");
-    assert.equal(lines[3], "## Uncommitted changes");
-    assert.equal(lines[4], "- M `Makefile`");
-    assert.equal(lines[5], "- ? `src/untracked.ts`");
-    assert.equal(lines[6], "## References");
+    assert.equal(lines[3], "");
+    assert.equal(lines[4], "## Uncommitted changes");
+    assert.equal(lines[5], "- M `Makefile`");
+    assert.equal(lines[6], "- ? `src/untracked.ts`");
+    assert.equal(lines[7], "");
+    assert.equal(lines[8], "## References");
     // The reference groups sit under the References heading, so their own
     // headings nest one level deeper than impact's.
-    assert.equal(lines[7], "### Canon");
-    assert.equal(lines[8], "- `docs/design/canon.md`");
-    assert.match(lines[9] ?? "", /^  - `7` — The build starts at/);
+    assert.equal(lines[9], "### Canon");
+    assert.equal(lines[10], "- `docs/design/canon.md`");
+    assert.match(lines[11] ?? "", /^  - `7` — The build starts at/);
     // A group whose entries share one authority states it once at the group
     // heading; the canon label equals the heading, so it is omitted there.
     assert.ok(lines.includes("### Overviews — memory (verify against code)"), result.stdout);
@@ -523,9 +528,9 @@ describe("seams reconcile", () => {
       ),
       result.stdout,
     );
-    // An empty section prints the plain none line under its heading.
-    const coverage = lines.indexOf("## Index coverage");
-    assert.equal(lines[coverage + 1], "none");
+    // An empty section is dropped entirely; its absence says what a `none`
+    // row would have.
+    assert.ok(!lines.includes("## Index coverage"), result.stdout);
     // Candidates keep their authority label per row, with the reason and the
     // first reference line as second-level bullets.
     assert.ok(
@@ -566,9 +571,13 @@ describe("seams reconcile", () => {
     let at = -1;
     for (const label of order) {
       const found = text.indexOf(label);
+      // An empty section is dropped, so a label may be absent; the ones that
+      // print keep their order.
+      if (found === -1) continue;
       assert.ok(found > at, `expected ${label} after the previous section`);
       at = found;
     }
+    assert.ok(text.includes("## Committed changes"));
   });
 
   it("separates the closing notes from the empty sections on a clean tree", () => {
@@ -578,11 +587,10 @@ describe("seams reconcile", () => {
     commitMore(cwd, "settle");
     const result = run(["reconcile", "--since", "HEAD"], cwd);
     assert.equal(result.status, 1);
-    // The empty sections print the plain none line, and the closing notes
-    // are their own paragraphs, not a continuation of the last none line.
-    // Broken links keeps its one finding bullet, so none appears five times.
-    assert.equal(result.stdout.split("none").length, 6);
-    assert.match(result.stdout, /\nnone\n\nNo state was changed: /);
+    // The empty sections are dropped entirely, so no `none` row appears; the
+    // closing notes are their own paragraphs after the broken-links bullet.
+    assert.ok(!result.stdout.includes("none"));
+    assert.match(result.stdout, /\n\nNo state was changed: /);
   });
 
   it("excludes notes from the reference report", () => {

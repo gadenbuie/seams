@@ -434,13 +434,10 @@ describe("the installed tarball", () => {
     const headings = result.stdout
       .split("\n")
       .filter((line) => line.startsWith("## "));
-    assert.deepEqual(headings, [
-      "## Canon",
-      "## Overviews — memory (verify against code)",
-      "## Proposals",
-      "## Plans",
-    ]);
-    assert.ok(result.stdout.includes("docs/design/vision.md"), "no line for docs/design/vision.md");
+    assert.deepEqual(headings, ["## Canon", "## Overviews", "## Proposals", "## Plans"]);
+    assert.ok(result.stdout.includes("Note: verify important claims against code."));
+    assert.ok(result.stdout.includes("Base path: `docs/design/`"));
+    assert.ok(result.stdout.includes("`vision.md`"), "no line for docs/design/vision.md");
   });
 
   it("supports notes with the shipped schema and CLI", () => {
@@ -463,11 +460,17 @@ describe("the installed tarball", () => {
 
     const notes = runSeams(docs, ["list", "--type", "notes"], { cli: installedCli(project) });
     assert.equal(notes.status, 0, notes.stderr);
-    // The note authority is stated once in the heading, not on every row.
-    assert.match(notes.stdout, /^## Notes — note \(not authorization\)$/m);
+    // The note authority and scratch-pad caveat are stated once in the note
+    // line under the heading, not on every row.
+    assert.match(notes.stdout, /^## Notes$/m);
     assert.match(
       notes.stdout,
-      /^- `_dev\/notes\/scratch\.md` — Scratch pad \(\d+(\.\d+)? B\)$/m,
+      /^Note: notes are local working notes kept for a limited time; they authorize nothing\.$/m,
+    );
+    assert.match(notes.stdout, /^Base path: `_dev\/notes\/`$/m);
+    assert.match(
+      notes.stdout,
+      /^- `scratch\.md` \(\d+(\.\d+)? B\) — Scratch pad$/m,
     );
   });
 
@@ -508,8 +511,8 @@ describe("the installed tarball", () => {
   it("doctor reports the setup state of the installed skills", () => {
     const result = runSeams(project, ["doctor"]);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^## Runtime$/m);
-    assert.match(result.stdout, /^- \[ok\] node /m);
+    // Plain status lines: the runtime line states its own status.
+    assert.match(result.stdout, /^\[ok\] node /m);
     assert.match(result.stdout, new RegExp(`project: ${INIT_SKILL_COUNT} ok`));
     assert.match(result.stdout, /Doctor reports setup state/);
   });
@@ -666,7 +669,7 @@ describe("skills update across two package versions", () => {
     assert.equal(result.status, 1, "the kept modified copy should make update exit 1");
     assert.match(result.stdout, /\| seams-orient \| pi \| updated \(outdated\) \|/);
     assert.match(result.stdout, /Left for manual reconciliation:/);
-    assert.match(result.stdout, /- `seams-work` — pi: modified/);
+    assert.match(result.stdout, /^  \[modified\] pi — seams-work: /m);
     assert.match(result.stdout, /Updated 1, skipped 0, failed 0, kept 1 for manual reconciliation\./);
 
     // The modified copy was never touched.
@@ -701,8 +704,8 @@ describe("skills update across two package versions", () => {
     // A check from the newer package finds only the modified copy.
     const check = runSeams(project, ["skills", "check"], { cli: installedCli(project) });
     assert.equal(check.status, 1);
-    assert.match(check.stdout, /- `seams-orient` — pi: ok/);
-    assert.match(check.stdout, /- `seams-work` — pi: modified/);
+    assert.match(check.stdout, /^seams-orient\n  \[ok\] pi$/m);
+    assert.match(check.stdout, /^seams-work\n  \[modified\] pi: /m);
     assert.match(check.stdout, new RegExp(`Checked ${INIT_SKILL_COUNT} copies: 1 modified, ${INIT_SKILL_COUNT - 1} ok\\.`));
   });
 });

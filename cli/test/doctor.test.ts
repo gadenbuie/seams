@@ -218,7 +218,7 @@ describe("seams doctor", () => {
     assert.equal(json.warnings, 0);
   });
 
-  it("prints the areas and the closing note in text mode", () => {
+  it("prints plain status lines and the closing note in text mode", () => {
     const env = makeEnv();
     const cwd = fixtureProject(env, "check-good");
     writeManifest(cwd);
@@ -232,28 +232,22 @@ describe("seams doctor", () => {
     assert.equal(result.stderr, "");
     const out = lines(result.stdout);
     assert.equal(out[out.length - 1], NOTE);
-    // One `##` heading per area, one bullet per report line with its status
-    // and message; the areas are not a table.
-    assert.deepEqual(out.slice(0, 8), [
-      "## Manifest",
-      "- [ok] the manifest at .agents/seams.json is valid",
-      "## Paths",
-      "- [ok] every documentation home exists",
-      "## AGENTS.md",
-      "- [ok] AGENTS.md points at the manifest (.agents/seams.json)",
-      "## Runtime",
-      `- [ok] node ${process.version} meets the required ${MINIMUM_NODE} or newer`,
+    // Plain `[status] message` lines, no headings and no bullets; a blank
+    // line sets each area off from the one before it.
+    assert.deepEqual(out.slice(0, 4), [
+      "[ok] the manifest at .agents/seams.json is valid",
+      "[ok] every documentation home exists",
+      "[ok] AGENTS.md points at the manifest (.agents/seams.json)",
+      `[ok] node ${process.version} meets the required ${MINIMUM_NODE} or newer`,
     ]);
-    assert.match(out[8], /^- \[ok\] git is available \(git version/);
-    assert.deepEqual(out.slice(9), [
-      "## Skills",
-      "- [ok] no seams skills are recorded or present in the project scope",
-      "- [ok] no seams skills are recorded or present in the global scope",
-      NOTE,
+    assert.match(out[4], /^\[ok\] git is available \(git version/);
+    assert.deepEqual(out.slice(5, 7), [
+      "[ok] no seams skills are recorded or present in the project scope",
+      "[ok] no seams skills are recorded or present in the global scope",
     ]);
-    // The NOTE follows the list, so the blank line before it keeps it its
-    // own paragraph instead of a lazy continuation of the last bullet.
-    assert.match(result.stdout, /\n\nDoctor reports setup state/);
+    assert.match(result.stdout, /\n\n\[ok\] AGENTS\.md points at the manifest/);
+    assert.match(result.stdout, /\n\n\[ok\] node /);
+    assert.match(result.stdout, /\n\n\[ok\] no seams skills are recorded or present in the project scope/);
   });
 
   it("reports an invalid manifest as errors and the homes as unknown, exiting 1", () => {
@@ -303,10 +297,10 @@ describe("seams doctor", () => {
     const text = run(cwd, env, ["doctor"]);
     assert.equal(text.status, 1);
     const out = lines(text.stdout);
-    assert.equal(out[0], "## Manifest");
-    assert.match(out[1], /^- \[error\]/);
-    // The fix hint is a second-level bullet under its line.
-    assert.match(out[2], /^  - fix: /);
+    // Plain status lines: the severity tag leads the row and the fix hint
+    // sits indented under it.
+    assert.match(out[0], /^\[error\] /);
+    assert.match(out[1], /^  fix: /);
     assert.equal(out[out.length - 1], NOTE);
   });
 
@@ -593,7 +587,7 @@ describe("seams doctor runtime lines", () => {
 });
 
 describe("seams doctor scope lines", () => {
-  type State = "ok" | "modified" | "missing" | "untracked" | "outdated" | "divergent";
+  type State = "ok" | "modified" | "missing" | "unmanaged" | "outdated" | "divergent";
 
   /** A minimal entry, for summary-only assertions. */
   function entry(state: State): { state: State } {
@@ -622,10 +616,10 @@ describe("seams doctor scope lines", () => {
     );
   });
 
-  it("hints at manual reconciliation for modified, untracked, and divergent copies", () => {
-    const line = scopeLine("global", [entry("modified"), entry("untracked"), entry("divergent")]);
+  it("hints at manual reconciliation for modified, unmanaged, and divergent copies", () => {
+    const line = scopeLine("global", [entry("modified"), entry("unmanaged"), entry("divergent")]);
     assert.equal(line.status, "warning");
-    assert.deepEqual(line.counts, { divergent: 1, modified: 1, untracked: 1 });
+    assert.deepEqual(line.counts, { divergent: 1, modified: 1, unmanaged: 1 });
     assert.match(line.hint ?? "", /manual reconciliation/);
     assert.match(line.hint ?? "", /seams skills check --scope global/);
   });

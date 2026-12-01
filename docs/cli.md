@@ -5,7 +5,7 @@
 The `seams` command navigates and checks a seams project.
 This page documents version 0.1.0 of the `@grrrck/seams` package.
 
-Every command accepts the global flags `--json` to print the result as one JSON document, `--help` to print usage, and `--version` to print the version.
+Every command accepts the global flags `--agent` to mark the caller as a coding agent, `--json` to print the result as one JSON document, `--help` to print usage, and `--version` to print the version.
 Commands that take options report usage on stderr and exit 2 when they are given an option they do not know.
 
 ## `seams check`
@@ -60,12 +60,12 @@ Options:
 Install the seams skills and hand adoption to the agent.
 
 ```sh
-seams init [--agent] [--scope project|global] [--dry-run]
+seams init [--scope project|global] [--dry-run] [--agent]
 ```
 
 Options:
 
-- `--agent`: Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent.
+- `--agent`: Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent. Also available as a global flag before the command name.
 - `--scope <scope>`: Install for this project or for the current user.
   The value is one of project, global.
 - `--dry-run`: Run the preflight and write nothing.
@@ -176,5 +176,5 @@ Subcommands:
 - `seams skills check`: classify every installed skill copy against the running package.
 - `seams skills get`: print a bundled skill and its references and assets.
 - `seams skills install`: install the bundled skills for agent(s).
-- `seams skills list`: list the bundled skills and their installation state.
+- `seams skills list`: list the bundled skills.
 - `seams skills update`: refresh outdated and missing copies from the running package.

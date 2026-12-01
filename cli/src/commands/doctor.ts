@@ -37,12 +37,13 @@ import { checkSkills } from "../skills/check.ts";
 import type { CheckState } from "../skills/check.ts";
 import type { Scope } from "../skills/install.ts";
 import {
+  colorEnabled,
+  colorText,
   jsonEnvelope,
-  markdownBullet,
-  markdownHeading,
   printJson,
   printText,
   squashWhitespace,
+  statusTag,
 } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
@@ -77,14 +78,6 @@ export interface DoctorArea {
 }
 
 const STATUS_RANK: Record<DoctorStatus, number> = { ok: 0, warning: 1, error: 2 };
-
-const AREA_LABELS: Record<DoctorAreaName, string> = {
-  "manifest": "Manifest",
-  "paths": "Paths",
-  "agents-md": "AGENTS.md",
-  "runtime": "Runtime",
-  "skills": "Skills",
-};
 
 /** Collect lines into an area, carrying the worst line's status. */
 function makeArea(area: DoctorAreaName, lines: DoctorLine[]): DoctorArea {
@@ -294,9 +287,9 @@ export function scopeLine(scope: Scope, entries: readonly { state: CheckState }[
   if (notOk.some((entry) => entry.state === "missing" || entry.state === "outdated")) {
     parts.push(`run \`seams skills update --scope ${scope}\` to refresh the outdated and missing copies`);
   }
-  if (notOk.some((entry) => entry.state === "modified" || entry.state === "untracked" || entry.state === "divergent")) {
+  if (notOk.some((entry) => entry.state === "modified" || entry.state === "unmanaged" || entry.state === "divergent")) {
     parts.push(
-      "the modified, untracked, or divergent copies need manual reconciliation" +
+      "the modified, unmanaged, or divergent copies need manual reconciliation" +
         ` (\`seams skills check --scope ${scope}\` shows both versions)`,
     );
   }
@@ -370,22 +363,28 @@ async function run(ctx: CommandContext): Promise<number> {
   if (ctx.json) {
     printJson(jsonEnvelope("doctor", { root, areas, errors, warnings, note: NOTE }));
   } else {
+    // Plain status lines, not Markdown: each line states its own status in a
+    // colorized tag, a hint sits indented under its line, and a blank line
+    // sets each area off from the one before it. The area labels stay in the
+    // JSON output.
+    const color = colorEnabled(ctx.agent);
+    let printedArea = false;
     for (const a of areas) {
-      // The heading is the area's fixed label; each bullet states its own
-      // line's status, so the heading does not repeat the worst one.
-      printText(markdownHeading(AREA_LABELS[a.area]));
+      if (a.lines.length === 0) continue;
+      if (printedArea) printText("");
+      printedArea = true;
       for (const line of a.lines) {
-        // The status is fixed code text, so the squashed message cannot
-        // begin the bullet or change the list structure.
-        printText(markdownBullet(`[${line.status}] ${squashWhitespace(line.message)}`));
+        // The status tag is fixed code text, so the squashed message cannot
+        // change what the tag says.
+        printText(`${statusTag(color, line.status)} ${squashWhitespace(line.message)}`);
         if (line.hint !== undefined) {
-          printText(`  ${markdownBullet(`fix: ${squashWhitespace(line.hint)}`)}`);
+          printText(`  ${colorText(color, 36, "fix:")} ${squashWhitespace(line.hint)}`);
         }
       }
     }
     // The NOTE follows the list, so a blank line keeps it its own paragraph
-    // instead of a lazy continuation of the last bullet.
-    printText("");
+    // instead of a lazy continuation of the line above it.
+    if (printedArea) printText("");
     printText(NOTE);
   }
   return errors > 0 ? 1 : 0;

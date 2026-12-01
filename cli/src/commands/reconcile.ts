@@ -510,59 +510,91 @@ function run(ctx: CommandContext): number {
 
   // The section headings are fixed labels from the code. The summary line
   // above already states the revision range once, so the committed-changes
-  // heading does not repeat the requested revision.
-  printChangedFiles(markdownHeading("Committed changes"), manifest.changedFiles.committed);
-  printChangedFiles(markdownHeading("Uncommitted changes"), manifest.changedFiles.uncommitted);
+  // heading does not repeat the requested revision. An empty section is
+  // dropped: its absence says what a `none` row would.
+  let printedSection = false;
+  const printSection = (heading: string, empty: boolean, body: () => void): void => {
+    if (empty) return;
+    if (printedSection) printText("");
+    printedSection = true;
+    printText(heading);
+    body();
+  };
+  const changedEmpty = (section: { items: unknown[]; omitted: number }): boolean =>
+    section.items.length === 0 && section.omitted === 0;
+  printSection(
+    markdownHeading("Committed changes"),
+    changedEmpty(manifest.changedFiles.committed),
+    () => printChangedFiles(manifest.changedFiles.committed),
+  );
+  printSection(
+    markdownHeading("Uncommitted changes"),
+    changedEmpty(manifest.changedFiles.uncommitted),
+    () => printChangedFiles(manifest.changedFiles.uncommitted),
+  );
 
-  printText(markdownHeading("References"));
-  if (grouped.groups.length === 0) printText("none");
-  for (const group of grouped.groups) {
-    // The groups sit under the References heading, so their own headings
-    // nest one level deeper than impact's.
-    for (const line of referenceGroupLines(group.label, group.entries, 3)) {
-      printText(line);
-    }
-  }
-  if (grouped.total - grouped.shown > 0) {
-    // The notice follows the list, so a blank line keeps it its own
-    // paragraph instead of a lazy continuation of the last bullet.
-    printText("");
-    printText(`Showing ${grouped.shown} of ${grouped.total} references.`);
-  }
+  printSection(
+    markdownHeading("References"),
+    grouped.groups.length === 0,
+    () => {
+      let firstGroup = true;
+      for (const group of grouped.groups) {
+        // A blank line sets each group off from the one before it. The
+        // groups sit under the References heading, so their own headings
+        // nest one level deeper than impact's.
+        if (!firstGroup) printText("");
+        firstGroup = false;
+        for (const line of referenceGroupLines(group.label, group.entries, 3)) {
+          printText(line);
+        }
+      }
+      if (grouped.total - grouped.shown > 0) {
+        // The notice follows the list, so a blank line keeps it its own
+        // paragraph instead of a lazy continuation of the last bullet.
+        printText("");
+        printText(`Showing ${grouped.shown} of ${grouped.total} references.`);
+      }
+    },
+  );
 
-  printText(markdownHeading("Broken links"));
-  printFindings(brokenLinks);
-  printText(markdownHeading("Index coverage"));
-  printFindings(indexCoverage);
+  printSection(markdownHeading("Broken links"), changedEmpty(brokenLinks), () =>
+    printFindings(brokenLinks),
+  );
+  printSection(markdownHeading("Index coverage"), changedEmpty(indexCoverage), () =>
+    printFindings(indexCoverage),
+  );
 
-  printText(markdownHeading("Candidates for review"));
-  if (manifest.candidates.items.length === 0) printText("none");
-  for (const candidate of manifest.candidates.items) {
-    // Candidates are a flat list of proposals and plans whose statuses vary,
-    // so every row keeps its authority label.
-    printText(markdownBullet(`\`${candidate.path}\` — ${squashWhitespace(candidate.authority)}`));
-    printText(`  ${markdownBullet(squashWhitespace(candidate.reason))}`);
-    for (const line of candidate.lines) {
-      printText(`  ${markdownBullet(`\`${line.line}\` — ${line.text}`)}`);
-    }
-    if (candidate.linesOmitted > 0) {
-      printText(
-        `  ${markdownBullet(
-          `(${candidate.linesOmitted} more reference line${candidate.linesOmitted === 1 ? "" : "s"})`,
-        )}`,
-      );
-    }
-  }
-  if (manifest.candidates.omitted > 0) {
-    printText("");
-    printText(`(${manifest.candidates.omitted} more omitted)`);
-  }
+  printSection(
+    markdownHeading("Candidates for review"),
+    manifest.candidates.items.length === 0 && manifest.candidates.omitted === 0,
+    () => {
+      for (const candidate of manifest.candidates.items) {
+        // Candidates are a flat list of proposals and plans whose statuses vary,
+        // so every row keeps its authority label.
+        printText(markdownBullet(`\`${candidate.path}\` — ${squashWhitespace(candidate.authority)}`));
+        printText(`  ${markdownBullet(squashWhitespace(candidate.reason))}`);
+        for (const line of candidate.lines) {
+          printText(`  ${markdownBullet(`\`${line.line}\` — ${line.text}`)}`);
+        }
+        if (candidate.linesOmitted > 0) {
+          printText(
+            `  ${markdownBullet(
+              `(${candidate.linesOmitted} more reference line${candidate.linesOmitted === 1 ? "" : "s"})`,
+            )}`,
+          );
+        }
+      }
+      if (manifest.candidates.omitted > 0) {
+        printText("");
+        printText(`(${manifest.candidates.omitted} more omitted)`);
+      }
+    },
+  );
 
-  // The closing notices follow the Candidates section, which always prints
-  // something (its bullets or the plain none line), so a blank line keeps
-  // them their own paragraphs instead of lazy continuations of the line
-  // above them.
-  printText("");
+  // The closing notices follow whatever sections printed, so a blank line
+  // keeps them their own paragraphs instead of lazy continuations of the
+  // line above them.
+  if (printedSection) printText("");
   if (values["manifest-out"] !== undefined) {
     printText(`Manifest written to ${path.resolve(process.cwd(), values["manifest-out"])}.`);
   }
@@ -581,14 +613,9 @@ function changedFileRow(file: ChangedFile): string {
 }
 
 /** One section's changed files as bullets, or the plain none line. */
-function printChangedFiles(heading: string, section: Section<ChangedFile>): void {
-  printText(heading);
-  if (section.items.length === 0) {
-    printText("none");
-  } else {
-    for (const file of section.items) {
-      printText(markdownBullet(changedFileRow(file)));
-    }
+function printChangedFiles(section: Section<ChangedFile>): void {
+  for (const file of section.items) {
+    printText(markdownBullet(changedFileRow(file)));
   }
   if (section.omitted > 0) {
     // The notice follows the list, so a blank line keeps it its own
@@ -607,12 +634,8 @@ function findingRow(finding: ManifestFinding): string {
 
 /** Print one bounded findings section as flat bullets, or the plain none line. */
 function printFindings(section: Section<ManifestFinding>): void {
-  if (section.items.length === 0) {
-    printText("none");
-  } else {
-    for (const finding of section.items) {
-      printText(markdownBullet(findingRow(finding)));
-    }
+  for (const finding of section.items) {
+    printText(markdownBullet(findingRow(finding)));
   }
   if (section.omitted > 0) {
     printText("");

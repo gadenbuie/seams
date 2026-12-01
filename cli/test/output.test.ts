@@ -1,42 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  colorEnabled,
+  colorText,
   formatBytes,
   markdownBullet,
   markdownHeading,
   markdownTable,
   referenceGroupLines,
+  statusTag,
 } from "../src/output.ts";
 
 describe("markdownHeading", () => {
   it("makes a level-2 heading from a fixed label", () => {
     assert.equal(markdownHeading("Proposals"), "## Proposals");
-  });
-
-  it("states a hoisted value once in the heading", () => {
-    assert.equal(
-      markdownHeading("Overviews", "memory (verify against code)"),
-      "## Overviews — memory (verify against code)",
-    );
-  });
-
-  it("omits a hoisted value that repeats the heading label", () => {
-    assert.equal(markdownHeading("Canon", "canon"), "## Canon");
-    assert.equal(markdownHeading("Notes", "notes"), "## Notes");
-  });
-
-  it("keeps a hoisted value that only resembles the heading label", () => {
-    assert.equal(
-      markdownHeading("Notes", "note (not authorization)"),
-      "## Notes — note (not authorization)",
-    );
-  });
-
-  it("collapses a hoisted value to one line so it cannot add structure", () => {
-    assert.equal(
-      markdownHeading("Proposals", "draft\n## Fake proposal"),
-      "## Proposals — draft ## Fake proposal",
-    );
   });
 });
 
@@ -131,5 +108,42 @@ describe("referenceGroupLines", () => {
       "## Proposals — draft ## Fake",
       "- `x.md`",
     ]);
+  });
+});
+
+describe("status color", () => {
+  it("colorizes status tags and the fix prefix when enabled", () => {
+    assert.equal(statusTag(true, "ok"), "\x1b[32m[ok]\x1b[0m");
+    assert.equal(statusTag(true, "warning"), "\x1b[33m[warning]\x1b[0m");
+    assert.equal(statusTag(true, "error"), "\x1b[31m[error]\x1b[0m");
+    assert.equal(statusTag(true, "info"), "\x1b[36m[info]\x1b[0m");
+    assert.equal(colorText(true, 36, "fix:"), "\x1b[36mfix:\x1b[0m");
+  });
+
+  it("leaves the tags plain when disabled", () => {
+    assert.equal(statusTag(false, "ok"), "[ok]");
+    assert.equal(statusTag(false, "error"), "[error]");
+    assert.equal(colorText(false, 36, "fix:"), "fix:");
+  });
+
+  it("gates color on agent mode, NO_COLOR, and a terminal", () => {
+    const noColor = process.env.NO_COLOR;
+    const isTTY = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
+    try {
+      delete process.env.NO_COLOR;
+      Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true });
+      assert.equal(colorEnabled(true), false, "agent mode never colors");
+      assert.equal(colorEnabled(false), true);
+      process.env.NO_COLOR = "1";
+      assert.equal(colorEnabled(false), false, "NO_COLOR always wins");
+      Object.defineProperty(process.stdout, "isTTY", { value: false, configurable: true });
+      delete process.env.NO_COLOR;
+      assert.equal(colorEnabled(false), false, "piped output stays plain");
+    } finally {
+      if (noColor === undefined) delete process.env.NO_COLOR;
+      else process.env.NO_COLOR = noColor;
+      if (isTTY) Object.defineProperty(process.stdout, "isTTY", isTTY);
+      else delete (process.stdout as { isTTY?: boolean }).isTTY;
+    }
   });
 });

@@ -14,7 +14,7 @@
  * - `ok`: installed hash == recorded hash == bundled hash.
  * - `modified`: installed hash differs from the recorded one.
  * - `missing`: recorded, but the destination is absent.
- * - `untracked`: a seams-named directory sits in an agent's skills dir at a
+ * - `unmanaged`: a seams-named directory sits in an agent's skills dir at a
  *   path seams' metadata does not track (a hand copy, or a copy from a lost
  *   metadata file).
  * - `outdated`: installed == recorded, but the running package bundles a
@@ -31,7 +31,7 @@
  *
  * Update replaces only `outdated` and `missing` copies: those destinations
  * are exactly the ones that are absent or still byte-identical to what seams
- * last wrote, so no user edit can be lost. `modified`, `untracked`, and
+ * last wrote, so no user edit can be lost. `modified`, `unmanaged`, and
  * `divergent` copies are never passed to the library (it would silently
  * overwrite them; spike-verified); they are reported for manual
  * reconciliation with the paths of both versions. Update never deletes
@@ -66,7 +66,7 @@ export type CheckState =
   | "ok"
   | "modified"
   | "missing"
-  | "untracked"
+  | "unmanaged"
   | "outdated"
   | "divergent";
 
@@ -384,9 +384,9 @@ async function classifySkills(options: CheckOptions): Promise<Classification> {
   // Untracked: a seams-named directory in a considered agent's skills dir at
   // a path the metadata does not track. Tracked paths come from every
   // recorded agent, not just the selected ones, so filtering agents never
-  // turns a tracked copy into a false untracked finding.
+  // turns a tracked copy into a false unmanaged finding.
   // Tracked real paths across every recorded skill and agent: a location
-  // seams' metadata covers never appears as untracked, whatever the
+  // seams' metadata covers never appears as unmanaged, whatever the
   // SKILL.md frontmatter inside it claims its name is (the library's listing
   // names skills by frontmatter, the directory scan by folder name).
   const trackedRealPaths = new Set<string>();
@@ -415,7 +415,7 @@ async function classifySkills(options: CheckOptions): Promise<Classification> {
     entries.push({
       skill: name,
       agent,
-      state: "untracked",
+      state: "unmanaged",
       path: at,
       installedHash: hashSafe(at),
       bundledHash: bundledFacts?.hash,
@@ -518,7 +518,7 @@ export interface UpdateReport {
   targets: UpdateTarget[];
   /**
    * The copies update left alone, with the paths of both versions:
-   * modified, untracked, and divergent copies, and missing ones the running
+   * modified, unmanaged, and divergent copies, and missing ones the running
    * package cannot repair.
    */
   kept: CheckEntry[];
@@ -533,7 +533,7 @@ export interface UpdateReport {
 
 /**
  * `skills update`: bring `outdated` and `missing` copies up to date with the
- * skills bundled in the running package. Modified, untracked, and divergent
+ * skills bundled in the running package. Modified, unmanaged, and divergent
  * copies are left alone and listed for manual reconciliation. Nothing is
  * deleted. With `dryRun`, nothing is written at all.
  */

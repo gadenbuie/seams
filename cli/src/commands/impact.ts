@@ -235,7 +235,11 @@ function run(ctx: CommandContext): number {
         : `No references found for: ${targetPaths.join(", ")}`,
     );
   }
+  let firstGroup = true;
   for (const group of groups) {
+    // A blank line sets each group off from the one before it.
+    if (!firstGroup) printText("");
+    firstGroup = false;
     for (const line of referenceGroupLines(group.label, group.entries)) {
       printText(line);
     }

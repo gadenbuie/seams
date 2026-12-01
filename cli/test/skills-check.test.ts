@@ -215,7 +215,7 @@ describe("skills check classification", () => {
     }
   });
 
-  it("classifies seams-named copies the metadata does not track as untracked", async () => {
+  it("classifies seams-named copies the metadata does not track as unmanaged", async () => {
     const project = tempProject();
     try {
       await installFixture(project, FIXTURE_V1);
@@ -241,9 +241,9 @@ describe("skills check classification", () => {
       );
 
       const report = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
-      const untracked = report.entries.filter((e) => e.state === "untracked");
+      const unmanaged = report.entries.filter((e) => e.state === "unmanaged");
       assert.deepEqual(
-        untracked.map((e) => [e.skill, e.agent]),
+        unmanaged.map((e) => [e.skill, e.agent]),
         [
           ["seams-legacy", "claude-code"],
           ["seams-orient", "claude-code"],
@@ -252,8 +252,8 @@ describe("skills check classification", () => {
       // The stray unrecorded name has no bundled counterpart; the stray
       // recorded name does, and it carries the bundled copy's path for
       // reconciliation.
-      assert.equal(untracked[0].bundledPath, undefined);
-      assert.equal(untracked[1].bundledPath, path.join(FIXTURE_V1, "seams-orient"));
+      assert.equal(unmanaged[0].bundledPath, undefined);
+      assert.equal(unmanaged[1].bundledPath, path.join(FIXTURE_V1, "seams-orient"));
 
       // An explicit agent selection limits the scan.
       const filtered = await checkSkills({
@@ -262,7 +262,7 @@ describe("skills check classification", () => {
         sourceDir: FIXTURE_V1,
         agents: ["pi"],
       });
-      assert.equal(filtered.entries.find((e) => e.state === "untracked"), undefined);
+      assert.equal(filtered.entries.find((e) => e.state === "unmanaged"), undefined);
     } finally {
       rmSync(project, { recursive: true, force: true });
     }
@@ -388,7 +388,7 @@ describe("skills update", () => {
     }
   });
 
-  it("leaves untracked copies alone and reports them", async () => {
+  it("leaves unmanaged copies alone and reports them", async () => {
     const project = tempProject();
     try {
       await installFixture(project, FIXTURE_V1);
@@ -400,7 +400,7 @@ describe("skills update", () => {
       const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
       assert.deepEqual(
         report.kept.map((e) => [e.skill, e.agent, e.state]),
-        [["seams-legacy", "claude-code", "untracked"]],
+        [["seams-legacy", "claude-code", "unmanaged"]],
       );
       assert.equal(readFileSync(path.join(stray, "SKILL.md"), "utf8"), strayBefore);
       assert.ok(existsSync(stray), "the stray copy still exists");
@@ -528,10 +528,10 @@ describe("skills update", () => {
     }
   });
 
-  it("never reports a tracked location as untracked, whatever its frontmatter claims", async () => {
+  it("never reports a tracked location as unmanaged, whatever its frontmatter claims", async () => {
     // Review regression (roborev 2576, finding 3): the library's listing
     // names skills by SKILL.md frontmatter, so a tracked copy with an
-    // edited frontmatter name must not show up as untracked too.
+    // edited frontmatter name must not show up as unmanaged too.
     const project = tempProject();
     try {
       await installFixture(project, FIXTURE_V1);
@@ -543,7 +543,7 @@ describe("skills update", () => {
 
       const report = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
       assert.deepEqual(
-        report.entries.filter((e) => e.state === "untracked"),
+        report.entries.filter((e) => e.state === "unmanaged"),
         [],
       );
       assert.equal(report.entries.find((e) => e.skill === "seams-work")?.state, "modified");
@@ -670,6 +670,19 @@ describe("skills update", () => {
 });
 
 describe("seams skills check and update (commands)", () => {
+  it("collapses copies that share a state and destination onto one line", () => {
+    const env = makeEnv();
+    markers(env, { codex: true, pi: true });
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--agent", "codex", "--skill", "seams-orient"]);
+
+    const result = run(env, ["skills", "check"]);
+    assert.equal(result.status, 0);
+    // Both agents recorded the same destination, so one line names them both.
+    assert.match(result.stdout, /^seams-orient\n  \[ok\] codex,pi$/m);
+    // The bundled source is stated once, at the bottom, as a sentence.
+    assert.match(result.stdout, /\n\nThe running package bundles its skills from .*skills\/\.\n\nChecked 2 copies: 2 ok\./);
+  });
+
   it("exits 0 when every copy is ok, 1 on any finding, and repairs with update", () => {
     const env = makeEnv();
     markers(env, { pi: true });
@@ -683,7 +696,7 @@ describe("seams skills check and update (commands)", () => {
     runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
     result = check();
     assert.equal(result.status, 0);
-    assert.match(result.stdout, /- `seams-orient` — pi: ok/);
+    assert.match(result.stdout, /^seams-orient\n  \[ok\] pi$/m);
 
     // The JSON envelope mirrors the classification.
     const json = runJson(env, ["--json", "skills", "check"]);
@@ -700,7 +713,7 @@ describe("seams skills check and update (commands)", () => {
     writeFileSync(installed, readFileSync(installed, "utf8") + "\n<!-- hand edit -->\n");
     result = check();
     assert.equal(result.status, 1);
-    assert.match(result.stdout, /- `seams-orient` — pi: modified/);
+    assert.match(result.stdout, /^seams-orient\n  \[modified\] pi: /m);
     // Update never touches the modified copy.
     result = run(env, ["skills", "update"]);
     assert.equal(result.status, 1);
@@ -711,7 +724,7 @@ describe("seams skills check and update (commands)", () => {
     rmSync(path.join(env.project, ".agents", "skills", "seams-orient"), { recursive: true });
     result = check();
     assert.equal(result.status, 1);
-    assert.match(result.stdout, /- `seams-orient` — pi: missing/);
+    assert.match(result.stdout, /^seams-orient\n  \[missing\] pi: /m);
     result = run(env, ["skills", "update"]);
     assert.equal(result.status, 0, `update failed:\n${result.stderr}`);
     assert.match(result.stdout, /\| seams-orient \| pi \| updated \(missing\) \|/);
@@ -753,7 +766,7 @@ describe("seams skills check and update (commands)", () => {
     assert.deepEqual({ agents: realHomeListing(".agents"), claude: realHomeListing(".claude") }, before);
   });
 
-  it("reports an untracked copy and update leaves it in place", () => {
+  it("reports an unmanaged copy and update leaves it in place", () => {
     const env = makeEnv();
     markers(env, { pi: true });
     runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
@@ -767,7 +780,7 @@ describe("seams skills check and update (commands)", () => {
     assert.deepEqual(
       report.entries.map((e: { skill: string; agent: string; state: string }) => [e.skill, e.agent, e.state]),
       [
-        ["seams-legacy", "claude-code", "untracked"],
+        ["seams-legacy", "claude-code", "unmanaged"],
         ["seams-orient", "pi", "ok"],
       ],
     );
@@ -776,7 +789,7 @@ describe("seams skills check and update (commands)", () => {
     const update = run(env, ["skills", "update"]);
     assert.equal(update.status, 1);
     assert.ok(existsSync(path.join(stray, "SKILL.md")), "the stray copy still exists");
-    assert.match(update.stdout, /- `seams-legacy` — claude-code: untracked/);
+    assert.match(update.stdout, /^  \[unmanaged\] claude-code — seams-legacy: /m);
   });
 
   it("an explicit --agent selection limits check to that agent", () => {

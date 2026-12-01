@@ -27,32 +27,84 @@ export function printText(text: string): void {
   process.stdout.write(text + "\n");
 }
 
-// --- Markdown text output -------------------------------------------------
+// --- Status color ---------------------------------------------------------
 
 /**
- * A `##` Markdown group heading with a fixed label from the code, never
- * document text, so the label cannot inject structure.
- *
- * `hoisted` states a value once for the whole group instead of on every row,
- * e.g. the authority every document in the group shares. A hoisted value can
- * be document text, so it is collapsed to one line and cannot add structure;
- * it is left out when it says the same thing as the label:
- * `markdownHeading("Canon", "canon")` is just `## Canon`, because the heading
- * already states the value.
+ * Whether status output may carry ANSI color: `NO_COLOR` set to a non-empty
+ * value disables it, agent mode disables it, and otherwise the output has to
+ * go to a terminal.
  */
-export function markdownHeading(label: string, hoisted?: string): string {
-  const collapsed = hoisted !== undefined ? squashWhitespace(hoisted) : undefined;
-  const suffix =
-    collapsed !== undefined && collapsed !== "" && collapsed.toLowerCase() !== label.toLowerCase()
-      ? ` — ${collapsed}`
-      : "";
-  return `## ${label}${suffix}`;
+export function colorEnabled(agent: boolean): boolean {
+  const noColor = process.env.NO_COLOR;
+  if (noColor !== undefined && noColor !== "") return false;
+  if (agent) return false;
+  return process.stdout.isTTY === true;
+}
+
+/** The SGR color code for one status: ok green, warning yellow, error red, and any other state cyan. */
+function statusCode(status: string): number {
+  switch (status) {
+    case "ok":
+      return 32;
+    case "warning":
+      return 33;
+    case "error":
+      return 31;
+    default:
+      return 36;
+  }
 }
 
 /**
- * One Markdown list item. Begin `text` with the leading value in backticks
- * (a path, a `path:line`), so a dynamic value later in the text cannot change
- * the list structure.
+ * One `[status]` tag for a plain status line, colorized when enabled. The
+ * tag is fixed code text, so it cannot inject structure or color into the
+ * message that follows it.
+ */
+export function statusTag(enabled: boolean, status: string): string {
+  return colorText(enabled, statusCode(status), `[${status}]`);
+}
+
+/**
+ * One plain text line: `text` wrapped in the SGR color code when enabled.
+ * The one primitive the plain status reports use for their colorized tags
+ * and prefixes.
+ */
+export function colorText(enabled: boolean, code: number, text: string): string {
+  return enabled ? `\x1b[${code}m${text}\x1b[0m` : text;
+}
+
+// --- Markdown text output -------------------------------------------------
+
+/**
+ * The one authority label every entry shares, or undefined when the entries
+ * mix labels.
+ */
+function sharedAuthority(
+  entries: ReadonlyArray<{ authority: string }>,
+): string | undefined {
+  let shared: string | undefined = undefined;
+  for (const entry of entries) {
+    if (shared === undefined) shared = entry.authority;
+    else if (entry.authority !== shared) return undefined;
+  }
+  return shared;
+}
+
+/**
+ * A `##` Markdown group heading with a fixed label from the code, never
+ * document text, so the label cannot inject structure. What a whole group
+ * shares, such as an authority label, is stated once in a note line or row
+ * under the heading rather than in the heading text.
+ */
+export function markdownHeading(label: string): string {
+  return `## ${label}`;
+}
+
+/**
+ * One Markdown list item. Begin `text` with the value that anchors the item,
+ * a backticked path where there is one, so a dynamic value later in the text
+ * cannot change the list structure. A caller that nests an item's remaining
+ * fields as sub-bullets keeps every value squashed to one line.
  */
 export function markdownBullet(text: string): string {
   return `- ${text}`;
@@ -90,7 +142,10 @@ export interface ReferenceGroupEntry {
  * When every entry shares one authority label, the heading states it once
  * (`hoisted`); a group that mixes labels keeps ` — <authority>` on each row.
  * The hoisted value can embed document text, so it is collapsed to one line
- * and cannot add structure, the way markdownHeading collapses it.
+ * and cannot add structure, the way markdownHeading collapses it. The
+ * suffix stays because a reference group's label does not always carry the
+ * authority the way a `list` heading does: `### Plans` alone would not say
+ * whether the plan is active or abandoned.
  *
  * `headingLevel` picks `##` (top-level groups, the markdownHeading level) or
  * `###` (groups nested under another section's heading, as in reconcile).
@@ -100,14 +155,7 @@ export function referenceGroupLines(
   entries: ReadonlyArray<ReferenceGroupEntry>,
   headingLevel: 2 | 3 = 2,
 ): string[] {
-  let shared: string | undefined = undefined;
-  for (const entry of entries) {
-    if (shared === undefined) shared = entry.authority;
-    else if (entry.authority !== shared) {
-      shared = undefined;
-      break;
-    }
-  }
+  const shared = sharedAuthority(entries);
   const hashes = "#".repeat(headingLevel);
   const collapsed = shared !== undefined ? squashWhitespace(shared) : undefined;
   const suffix =

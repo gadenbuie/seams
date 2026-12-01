@@ -13,12 +13,12 @@ import { checks } from "../check/index.ts";
 import type { Finding } from "../check/types.ts";
 import { findRoot, loadProject, ManifestError, MANIFEST_REPO_PATH } from "../config.ts";
 import {
+  colorEnabled,
   jsonEnvelope,
-  markdownBullet,
-  markdownHeading,
   printJson,
   printText,
   squashWhitespace,
+  statusTag,
 } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
@@ -40,29 +40,22 @@ function compareFindings(a: Finding, b: Finding): number {
 }
 
 /**
- * One Markdown bullet for one finding: the line (when the finding points at
- * one), the severity, the check id, and the message. The file path is stated
- * once in the group heading, not on every row. The message is dynamic text,
- * so it is squashed to keep one finding on one line; the fixed
- * `[severity] id:` prefix keeps it from beginning the bullet.
+ * One plain status line for one finding: the location (when the finding
+ * points at one), the colorized severity tag, the check id, and the message.
+ * The message is dynamic text, so it is squashed to keep one finding on one
+ * line; the fixed `[severity] id:` prefix keeps it from stating a different
+ * severity than the tag shows.
  */
-function findingRow(finding: Finding): string {
-  const at = finding.line === undefined ? "" : `\`${finding.line}\` `;
-  return `${at}[${finding.severity}] ${finding.id}: ${squashWhitespace(finding.message)}`;
+function findingRow(finding: Finding, color: boolean): string {
+  const at = finding.path === ""
+    ? finding.line === undefined ? "" : `\`${finding.line}\` `
+    : `\`${finding.path}${finding.line === undefined ? "" : `:${finding.line}`}\` `;
+  return `${at}${statusTag(color, finding.severity)} ${finding.id}: ${squashWhitespace(finding.message)}`;
 }
 
-function printTextFindings(findings: Finding[]): void {
-  let currentPath: string | undefined;
+function printTextFindings(findings: Finding[], color: boolean): void {
   for (const finding of findings) {
-    if (finding.path !== currentPath) {
-      currentPath = finding.path;
-      // The heading text is the backticked path, so a dynamic path cannot
-      // inject structure; a finding without a path falls under a fixed
-      // `Findings` heading.
-      const label = finding.path === "" ? "Findings" : `\`${squashWhitespace(finding.path)}\``;
-      printText(markdownHeading(label));
-    }
-    printText(markdownBullet(findingRow(finding)));
+    printText(findingRow(finding, color));
   }
 }
 
@@ -97,12 +90,15 @@ function run(ctx: CommandContext): number {
   if (ctx.json) {
     printJson(jsonEnvelope("check", { findings, errors, warnings }));
   } else {
-    printTextFindings(findings);
+    // Plain status lines, not Markdown: one row per finding with its
+    // location, severity tag, check id, and message.
+    const color = colorEnabled(ctx.agent);
+    printTextFindings(findings, color);
     if (findings.length === 0) {
       printText("No findings.");
     } else {
       // The summary follows the list, so a blank line keeps it its own
-      // paragraph instead of a lazy continuation of the last bullet.
+      // paragraph instead of a lazy continuation of the line above it.
       printText("");
       printText(`${errors} error${errors === 1 ? "" : "s"}, ${warnings} warning${warnings === 1 ? "" : "s"}.`);
     }

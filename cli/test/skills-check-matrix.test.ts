@@ -262,7 +262,7 @@ async function runCase(c: MatrixCase): Promise<void> {
 
     // Classification against the installing version and against version 2.
     // The entry set is exactly the one recorded destination: nothing the
-    // setup placed may leak into the untracked scan.
+    // setup placed may leak into the unmanaged scan.
     const v1 = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
     assert.deepEqual(
       v1.entries.map((e) => [e.skill, e.agent, e.state]),

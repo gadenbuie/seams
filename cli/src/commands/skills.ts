@@ -2,16 +2,17 @@
  * `seams skills`: inspect, install, and update the skills bundled with the
  * running package.
  *
- * `skills list` names each bundled skill with its installation state in a
- * scope (installed, missing, modified, untracked, or not installed).
+ * `skills list` names each bundled skill in a scope, with its description
+ * nested under its name; the installation state stays with `skills check`
+ * and the JSON output.
  * `skills get <name>` prints one skill and its bundled references and assets,
  * or returns their contents and paths in JSON, without installing anything.
  * `skills install` installs the bundled skills through the `skills` library,
  * preserving modified copies and never writing without an explicit agent
  * selection. `skills check` classifies every installed copy (ok, modified,
- * missing, untracked, outdated, or divergent) and exits 1 when anything is
+ * missing, unmanaged, outdated, or divergent) and exits 1 when anything is
  * not ok. `skills update` refreshes the outdated and missing copies, leaving
- * modified, untracked, and divergent copies for manual reconciliation.
+ * modified, unmanaged, and divergent copies for manual reconciliation.
  *
  * The install report lines, JSON payload, and exit codes are shared with
  * `seams install` and `seams init` (./install.ts exports them), and the
@@ -19,18 +20,23 @@
  * (./init.ts exports it), so the commands cannot drift apart.
  */
 import { parseArgs } from "node:util";
+import os from "node:os";
+import path from "node:path";
 import { listBundledSkills, readBundledSkill } from "../skills/bundled.ts";
 import { checkSkills, updateSkills } from "../skills/check.ts";
 import type { CheckEntry, UpdateTarget } from "../skills/check.ts";
 import { UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
 import type { AgentId, InstallMode, Scope } from "../skills/install.ts";
 import {
+  colorEnabled,
+  colorText,
   jsonEnvelope,
   markdownBullet,
   markdownTable,
   printJson,
   printText,
   squashWhitespace,
+  statusTag,
 } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 import { formatBundledSkill } from "./init.ts";
@@ -97,24 +103,14 @@ function runList(ctx: CommandContext, args: string[]): number | Promise<number> 
         );
         return 0;
       }
-      const states = new Map<string, string>();
       for (const skill of skills) {
-        const status = statuses.get(skill.name);
-        // The JSON state is `not-installed`; text reads it as two words.
-        const state = status === undefined ? "not installed" : status.state.replace("not-installed", "not installed");
-        states.set(skill.name, state);
-      }
-      // The one state every skill shares, or undefined when they mix. A
-      // shared state is stated once above the list instead of on every row.
-      const shared = skills.length > 0 && new Set(states.values()).size === 1
-        ? states.values().next().value
-        : undefined;
-      if (shared !== undefined) printText(`State: ${shared}`);
-      for (const skill of skills) {
-        let row = `\`${skill.name}\` — ${squashWhitespace(skill.description)}`;
-        const state = states.get(skill.name);
-        if (shared === undefined && state !== undefined) row += ` · ${state}`;
-        printText(markdownBullet(row));
+        // The name anchors the row and the description nests under it; the
+        // tracking state stays out of the text list, so `skills check` and
+        // the JSON envelope are the only places it appears.
+        printText(markdownBullet(`\`${skill.name}\``));
+        if (skill.description !== "") {
+          printText(`  ${markdownBullet(squashWhitespace(skill.description))}`);
+        }
       }
       return 0;
     })
@@ -230,16 +226,83 @@ const CHECK_OPTIONS = {
 } as const;
 
 /**
- * One Markdown bullet for one classified copy, beginning with the backticked
- * skill name: `skill — agent: state`, the note, and the installed and bundled
- * paths when attention is needed.
+ * A path as the plain reports show it: relative to the working directory
+ * when the copy sits inside it, `~/`-relative when it sits in the home
+ * directory, and as given otherwise. Absolute paths repeat poorly in a
+ * list of copies that mostly share one root.
  */
-function entryLine(entry: CheckEntry): string {
-  const versions = entry.state === "ok"
-    ? ""
-    : ` · installed: ${entry.path}${entry.bundledPath === undefined ? "" : ` · bundled: ${entry.bundledPath}`}`;
-  const note = entry.note === undefined ? "" : ` · ${squashWhitespace(entry.note)}`;
-  return markdownBullet(`\`${entry.skill}\` — ${entry.agent}: ${entry.state}${note}${versions}`);
+function displayPath(value: string): string {
+  const slashes = (p: string): string => p.split(path.sep).join("/");
+  const under = (home: string, mark: string): string | undefined => {
+    if (value === home) return mark === "" ? "." : mark;
+    if (!value.startsWith(home + path.sep)) return undefined;
+    const rest = slashes(path.relative(home, value));
+    return mark === "" ? rest : `${mark}/${rest}`;
+  };
+  return under(process.cwd(), "") ?? under(os.homedir(), "~") ?? value;
+}
+
+/**
+ * A directory as the plain reports show it, with a trailing slash so it
+ * reads as a directory and not a word.
+ */
+function dirLabel(value: string): string {
+  const shown = displayPath(value);
+  return shown.endsWith("/") || shown === "~" || shown === "." ? shown : `${shown}/`;
+}
+
+/**
+ * The check report as plain status lines in doctor's grammar, one item per
+ * skill: the skill's name and one indented `[state]` line per destination,
+ * with the installed path when the state needs attention and a `note:` line
+ * when the classifier left one. Copies that share a state and destination
+ * collapse onto one line listing their agents. The closing lines state
+ * where the running package's bundled skills live and the copy counts. The
+ * color follows the same rules as doctor's.
+ */
+function checkTextLines(entries: CheckEntry[], source: string, color: boolean): string[] {
+  const lines: string[] = [];
+  const bySkill = new Map<string, CheckEntry[]>();
+  for (const entry of entries) {
+    const copies = bySkill.get(entry.skill);
+    if (copies === undefined) bySkill.set(entry.skill, [entry]);
+    else copies.push(entry);
+  }
+  let first = true;
+  for (const [skill, copies] of bySkill) {
+    if (!first) lines.push("");
+    first = false;
+    lines.push(skill);
+    let at = 0;
+    while (at < copies.length) {
+      const entry = copies[at];
+      let end = at + 1;
+      while (
+        end < copies.length &&
+        copies[end].state === entry.state &&
+        copies[end].path === entry.path &&
+        copies[end].note === entry.note
+      ) {
+        end++;
+      }
+      const agents = copies.slice(at, end).map((copy) => copy.agent).join(",");
+      // A copy that is ok needs no path: the record and the bundle agree.
+      const where = entry.state === "ok" ? "" : `: ${displayPath(entry.path)}`;
+      lines.push(`  ${statusTag(color, entry.state)} ${agents}${where}`);
+      if (entry.note !== undefined) {
+        lines.push(`    ${colorText(color, 36, "note:")} ${squashWhitespace(entry.note)}`);
+      }
+      at = end;
+    }
+  }
+  lines.push("");
+  lines.push(`The running package bundles its skills from ${dirLabel(source)}.`);
+  return lines;
+}
+
+/** One indented plain line for a copy update left alone, with its skill named. */
+function keptLine(entry: CheckEntry, color: boolean): string {
+  return `  ${statusTag(color, entry.state)} ${entry.agent} — ${entry.skill}: ${displayPath(entry.path)}`;
 }
 
 async function runCheck(ctx: CommandContext, args: string[]): Promise<number> {
@@ -282,7 +345,9 @@ async function runCheck(ctx: CommandContext, args: string[]): Promise<number> {
     printText(`No seams skills are recorded or present in the ${report.scope} scope.`);
     return 0;
   }
-  for (const entry of report.entries) printText(entryLine(entry));
+  for (const line of checkTextLines(report.entries, report.source, colorEnabled(ctx.agent))) {
+    printText(line);
+  }
   // The summary follows the list, so a blank line keeps it its own paragraph
   // instead of a lazy continuation of the last bullet.
   printText("");
@@ -370,8 +435,14 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
     return 0;
   }
   if (report.kept.length > 0) {
+    const color = colorEnabled(ctx.agent);
     printText("Left for manual reconciliation:");
-    for (const entry of report.kept) printText(entryLine(entry));
+    for (const entry of report.kept) {
+      printText(keptLine(entry, color));
+      if (entry.note !== undefined) {
+        printText(`    ${colorText(color, 36, "note:")} ${squashWhitespace(entry.note)}`);
+      }
+    }
     // The summary follows the list, so a blank line keeps it its own
     // paragraph instead of a lazy continuation of the last bullet.
     printText("");
@@ -391,7 +462,7 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
 
 function subcommandMap(): Record<string, Subcommand> {
   return {
-    list: { summary: "list the bundled skills and their installation state", run: runList },
+    list: { summary: "list the bundled skills", run: runList },
     get: { summary: "print a bundled skill and its references and assets", run: runGet },
     install: { summary: "install the bundled skills for agent(s)", run: runInstall },
     check: { summary: "classify every installed skill copy against the running package", run: runCheck },

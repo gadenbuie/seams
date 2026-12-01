@@ -27,16 +27,20 @@ It never decides how work gets done.
 ## Plain-text output is Markdown
 
 Plain text follows the principle *Format plain-text output as Markdown*: wherever reasonable, a command prints its results as Markdown, and a reader parses the output the same way they parse any seams document.
-The shape comes from shared helpers in `cli/src/output.ts`, covered by `cli/test/output.test.ts`: `markdownHeading` prints a `##` group heading with a fixed label from the code, so document text cannot inject structure, `markdownBullet` prints one list item that begins with its backticked path or `path:line`, `referenceGroupLines` prints the grouped reference report `impact` and `reconcile` share with at most two bullet levels, and a table helper covers the truly rectangular data such as the install report's target list.
+The shape comes from shared helpers in `cli/src/output.ts`, covered by `cli/test/output.test.ts`: `markdownHeading` prints a `##` group heading with a fixed label from the code, so document text cannot inject structure, `markdownBullet` prints one list item that begins with the value that anchors it, a backticked path or `path:line` where there is one, `referenceGroupLines` prints the grouped reference report `impact` and `reconcile` share with at most two bullet levels, and a table helper covers the truly rectangular data such as the install report's target list.
 
 `find` prints a `#` heading for each result type and a `##` heading for each document with matches.
 All of a document's excerpts share one fenced code block, and each excerpt starts with its source line number and `|`.
 The excerpts keep their clipped windows and ellipses, and the fence is one backtick longer than the longest backtick run they contain, so quoted text cannot close the block or inject Markdown structure (`cli/src/commands/find.ts`, covered by `cli/test/find.test.ts`).
 
-`list` states a shared label in the group's `##` heading for the types whose label is fixed text from the code, canon, overviews, and notes.
-A proposal's or plan's label embeds its frontmatter status, which is document text, so `list` names only the type in the heading and keeps the authority on each row, even when the whole group shares one status.
-A `list` group with mixed labels keeps the label on each row.
-What stays plain: single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim.
+`list` prints a plain `##` heading per type, a `Base path:` line naming the home, and one top bullet per document: the document's path relative to the base path with its size, then the title.
+The remaining fields nest as sub-bullets: the description, and for proposals and plans a `status:` line with the frontmatter status, so a draft never reads as accepted.
+What a whole group shares is stated once in a note line: the overviews group notes above its base path that important claims are verified against code, the proposals group notes under its base path that a proposal authorizes nothing until its status is accepted, and the notes group notes above its base path that notes are local working notes kept for a limited time and authorize nothing.
+Every dynamic value is squashed to one line, so one document stays one top bullet with sub-bullets and cannot change the list structure, and blank lines set each heading block and each group apart (`cli/src/commands/list.ts`, covered by `cli/test/list.test.ts`).
+The grouped reference reports keep their hoisted authority suffixes, because a reference group's label does not always carry the authority the way a `list` heading does.
+They separate their groups and sections with blank lines, and `reconcile` drops a section that has nothing to show instead of printing a heading and a `none` row (`cli/src/output.ts`, `cli/src/commands/impact.ts`, `cli/src/commands/reconcile.ts`, covered by `cli/test/impact.test.ts` and `cli/test/reconcile.test.ts`).
+What stays plain: the status reports `check`, `doctor`, `skills check`, and `skills update` print, single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim. `check` and `doctor` print plain `[status] message` lines, one per report line, with a `fix:` hint indented under its line; a blank line sets `doctor`'s areas apart. `skills check` prints one plain item per skill with an indented `[state]` line per destination, collapsing the copies that share a state and destination onto one line naming their agents, carrying the installed path when the state needs attention, and closing with a sentence naming where the running package's bundled skills live; `skills update` prints the copies it left for manual reconciliation in the same grammar.
+The status tags and the `fix:` and `note:` prefixes carry ANSI color when the output goes to a terminal, `NO_COLOR` is unset or empty, and the caller has not passed the global `--agent` flag (`cli/src/output.ts`, `cli/src/commands/check.ts`, `cli/src/commands/doctor.ts`, `cli/src/commands/skills.ts`, covered by `cli/test/output.test.ts`, `cli/test/check.test.ts`, `cli/test/doctor.test.ts`, and `cli/test/skills-check.test.ts`).
 
 ## The information boundary
 
@@ -51,7 +55,7 @@ Noninteractive calls never open a prompt: `init` runs its interactive setup only
 
 ## Authority labels, and why retrieval is not verification
 
-`list` and `read` show the authority label computed by `authorityOf` in `cli/src/docs/discover.ts`. `find` computes the same label for its JSON results and leaves it out of its text output.
+`read` shows the authority label computed by `authorityOf` in `cli/src/docs/discover.ts`, and `find` computes the same label for its JSON results and leaves it out of its text output. `list` no longer prints the label: it names each document's type in the group heading, states the overview and note labels in the group's note lines, and shows a proposal's or plan's frontmatter status as a `status:` sub-bullet, with the not-authorization hint stated once in the proposals group's note.
 The labels are `canon`, `memory (verify against code)`, `<status> proposal (not authorization)`, `<status> plan`, and `note (not authorization)`.
 The label reports what a document is, never whether it is true.
 Only the operator accepts a proposal, and the CLI does not know that: it reports the `status` the document's frontmatter records.
@@ -104,7 +108,7 @@ Everything it cannot do safely is seams' own preflight in `cli/src/skills/instal
 - The metadata is written only after the library resolves, so an interrupted write never looks like a successful install: `skills check` reports the destination as `missing` when the copy is absent, or as `modified` when a partial copy differs from the record. `skills update` repairs the `missing` copies.
   A `modified` copy needs manual reconciliation, because update cannot tell a partial copy from a user's edit.
 
-`skills check` classifies every recorded destination through an explicit table in `cli/src/skills/check.ts`: `ok`, `modified`, `missing`, `untracked`, `outdated`, or `divergent`. `skills update` replaces only `outdated` and `missing` copies, exactly the ones that are absent or still byte-identical to what seams last wrote, so no user edit can be lost.
+`skills check` classifies every recorded destination through an explicit table in `cli/src/skills/check.ts`: `ok`, `modified`, `missing`, `unmanaged`, `outdated`, or `divergent`. `skills update` replaces only `outdated` and `missing` copies, exactly the ones that are absent or still byte-identical to what seams last wrote, so no user edit can be lost.
 It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-check.test.ts` cover modified copies, dry runs, interrupted writes, and updates between package versions.
 
 ## What each command refuses to do
@@ -120,7 +124,7 @@ It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-
 - `init` in agent mode never prompts, never scaffolds canon, and never writes the manifest; adoption is the `seams-adopt` skill's work.
 - `init` never installs `seams-adopt` at project scope (`initSkillNames` in `cli/src/commands/init.ts`): the skill runs once in a project, and the handoff inlines its full text, so the installed copy serves no purpose and nothing needs uninstalling.
   A global install keeps the skill, because one home install serves many projects. `cli/test/init.test.ts` covers both scopes, the dry-run selection, and the unchanged handoff.
-- `skills install` and `skills update` always pass an explicit agent selection, from `--agent` or from detection, and never overwrite a modified, untracked, or divergent copy.
+- `skills install` and `skills update` always pass an explicit agent selection, from `--agent` or from detection, and never overwrite a modified, unmanaged, or divergent copy.
 
 ## Maintenance cautions
 

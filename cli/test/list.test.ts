@@ -15,16 +15,26 @@ function lines(stdout: string): string[] {
   return stdout.split("\n").filter((line) => line.length > 0);
 }
 
-/** The group headings in order, without a hoisted authority suffix. */
+/** The group headings in order. */
 function headingLabels(stdout: string): string[] {
   return lines(stdout)
     .filter((line) => line.startsWith("## "))
-    .map((line) => line.replace(/^## /, "").replace(/ — .*$/, ""));
+    .map((line) => line.replace(/^## /, ""));
 }
 
-/** The Markdown row for one document path, or undefined. */
-function row(stdout: string, docPath: string): string | undefined {
-  return lines(stdout).find((line) => line.includes(docPath));
+/**
+ * The rows of one document: its top bullet, which shows the path relative to
+ * its home's base path, and the sub-bullets under it.
+ */
+function docRows(stdout: string, relativePath: string): string[] {
+  const out = lines(stdout);
+  const at = out.findIndex((line) => line.includes(`\`${relativePath}\``));
+  if (at === -1) return [];
+  const rows = [out[at]];
+  for (let i = at + 1; i < out.length && out[i].startsWith("  - "); i++) {
+    rows.push(out[i]);
+  }
+  return rows;
 }
 
 describe("seams list", () => {
@@ -41,55 +51,76 @@ describe("seams list", () => {
       "Proposals",
       "Plans",
     ]);
+    assert.deepEqual(out.filter((line) => line.startsWith("## ")), [
+      "## Canon",
+      "## Overviews",
+      "## Proposals",
+      "## Plans",
+    ]);
 
-    const canonStart = out.indexOf("## Canon");
-    const overviewsStart = out.findIndex((line) => line.startsWith("## Overviews"));
-    assert.ok(canonStart < overviewsStart);
-
-    // The canon group shares one authority, so the heading states it and no
-    // row repeats it.
-    const vision = row(result.stdout, "docs/design/vision.md");
-    assert.match(
-      vision ?? "",
-      /^- `docs\/design\/vision\.md` — Vision \(\d+(\.\d+)? B\) · What seams is for\.$/,
-    );
-    assert.equal(vision?.includes("canon"), false);
-
-    const overviews = out.find((line) => line.startsWith("## Overviews"));
-    assert.equal(overviews, "## Overviews — memory (verify against code)");
-    const system = row(result.stdout, "docs/design/overviews/system.md");
-    assert.match(
-      system ?? "",
-      /^- `docs\/design\/overviews\/system\.md` — System overview \(\d+(\.\d+)? B\) · How the pieces fit together\.$/,
-    );
-    assert.equal(system?.includes("memory (verify against code)"), false);
-
-    // The proposals group mixes statuses, so each row keeps its label.
-    const accepted = row(result.stdout, ".agents/proposals/0001-first.md");
-    assert.match(
-      accepted ?? "",
-      /^- `\.agents\/proposals\/0001-first\.md` — First proposal \(\d+(\.\d+)? B\) · accepted proposal · An accepted proposal\.$/,
+    // Blank lines set the base path line and the rows off from the heading
+    // block above them, and each group off from the one before it.
+    assert.ok(result.stdout.includes("## Canon\n\nBase path: `docs/design/`\n\n- "));
+    assert.ok(result.stdout.includes("## Overviews\nNote: verify"));
+    assert.ok(result.stdout.includes("against code.\n\nBase path: `docs/design/overviews/`\n\n- "));
+    assert.ok(
+      result.stdout.includes(
+        "Base path: `.agents/proposals/`\nNote: a proposal authorizes nothing until its status is accepted.\n\n- ",
+      ),
     );
 
-    const unlabeled = row(result.stdout, ".agents/proposals/0004-unlabeled.md");
-    assert.match(unlabeled ?? "", / · proposal \(not authorization\)/);
+    // Every group shares one row shape: the title, then the path relative to
+    // the base path, then the size on the top bullet, with the description
+    // nested under it.
+    const vision = docRows(result.stdout, "vision.md");
+    assert.match(vision[0] ?? "", /^- `vision\.md` \(\d+(\.\d+)? B\) — Vision$/);
+    assert.equal(vision[1], "  - What seams is for.");
 
-    // One bullet per document, plus one heading per non-empty group.
+    const system = docRows(result.stdout, "system.md");
+    assert.match(system[0] ?? "", /^- `system\.md` \(\d+(\.\d+)? B\) — System overview$/);
+    assert.equal(system[1], "  - How the pieces fit together.");
+    assert.equal(
+      out.some((line) => line.includes("memory (verify against code)")),
+      false,
+    );
+
+    // A proposal's status is a `status:` sub-bullet; a document without a
+    // status shows none.
+    const accepted = docRows(result.stdout, "0001-first.md");
+    assert.match(accepted[0] ?? "", /^- `0001-first\.md` \(\d+(\.\d+)? B\) — First proposal$/);
+    assert.equal(accepted[1], "  - status: accepted");
+    assert.equal(accepted[2], "  - An accepted proposal.");
+
+    const unlabeled = docRows(result.stdout, "0004-unlabeled.md");
+    assert.deepEqual(unlabeled.slice(1), ["  - A proposal without a status."]);
+
+    // One top bullet per document, and the sub-bullets match the fields.
     const json = JSON.parse(run(["list", "--json"], cwd).stdout);
-    const groups = new Set(
-      (json.documents as { type: string }[]).map((doc) => doc.type),
-    ).size;
-    assert.equal(out.length, json.documents.length + groups);
+    const documents = json.documents as {
+      path: string;
+      description: string | null;
+      status?: string | null;
+    }[];
+    const topBullets = out.filter((line) => /^- /.test(line));
+    assert.equal(topBullets.length, documents.length);
+    const expectedSub = documents.reduce(
+      (n, doc) => n + (doc.status ? 1 : 0) + (doc.description === null ? 0 : 1),
+      0,
+    );
+    const subBullets = out.filter((line) => /^ {2}- /.test(line)).length;
+    assert.equal(subBullets, expectedSub);
   });
 
-  it("keeps one Markdown row per document even for multi-line descriptions", () => {
+  it("keeps one row set per document even for multi-line descriptions", () => {
     const cwd = copyFixture("list-project");
     const result = run(["list"], cwd);
     assert.equal(result.status, 0);
-    const multiline = row(result.stdout, ".agents/proposals/0005-multiline.md");
-    assert.match(
-      multiline ?? "",
-      /^- `\.agents\/proposals\/0005-multiline\.md` — Multiline proposal \(\d+(\.\d+)? B\) · draft proposal \(not authorization\) · First line of the description\. Second line of the description\.$/,
+    // A multi-line description squashes onto its one sub-bullet line.
+    const multiline = docRows(result.stdout, "0005-multiline.md");
+    assert.equal(multiline[1], "  - status: draft");
+    assert.equal(
+      multiline[2],
+      "  - First line of the description. Second line of the description.",
     );
   });
 
@@ -98,12 +129,9 @@ describe("seams list", () => {
     const result = run(["list"], cwd);
     assert.equal(result.status, 0);
     // The quoted status of 0006 embeds a line break; squashed to one line it
-    // stays inside the document's bullet and adds no heading of its own.
-    const newline = row(result.stdout, ".agents/proposals/0006-newline-status.md");
-    assert.match(
-      newline ?? "",
-      /^- `\.agents\/proposals\/0006-newline-status\.md` — Newline status \(\d+(\.\d+)? B\) · draft ## Fake heading proposal \(not authorization\) · A proposal whose quoted status embeds a line break\.$/,
-    );
+    // stays inside the document's sub-bullet and adds no heading of its own.
+    const newline = docRows(result.stdout, "0006-newline-status.md");
+    assert.equal(newline[1], "  - status: draft ## Fake heading");
     assert.equal(
       lines(result.stdout).some((line) => line.startsWith("## Fake")),
       false,
@@ -115,9 +143,11 @@ describe("seams list", () => {
     const result = run(["list"], cwd);
     assert.equal(result.status, 0);
 
-    const loose = row(result.stdout, "docs/design/no-frontmatter.md");
-    assert.match(loose ?? "", /^- `docs\/design\/no-frontmatter\.md` — Loose notes /);
-    assert.match(loose ?? "", /\[problems: missing frontmatter\]$/);
+    const loose = docRows(result.stdout, "no-frontmatter.md");
+    assert.match(
+      loose[0] ?? "",
+      /^- `no-frontmatter\.md` \(\d+(\.\d+)? B\) — Loose notes \[problems: missing frontmatter\]$/,
+    );
   });
 
   it("prints a stable JSON envelope with documents and warnings", () => {
@@ -206,8 +236,13 @@ describe("seams list", () => {
       out.filter((line) => line.startsWith("## ")),
       ["## Proposals"],
     );
+    assert.ok(out.includes("Base path: `.agents/proposals/`"));
     assert.ok(
-      out.every((line) => line.includes(".agents/proposals/") || line.startsWith("## ")),
+      out.every(
+        (line) =>
+          line.startsWith("## ") || line.startsWith("- ") || line.startsWith("  - ") ||
+          line.startsWith("Base path: ") || line.startsWith("Note: "),
+      ),
     );
 
     const canon = run(["list", "--type", "canon", "--json"], cwd);
@@ -242,18 +277,10 @@ describe("seams list, notes", () => {
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
     assert.equal(result.stdout.includes("_dev/notes"), false);
-    // Status-bearing labels never hoist, even when a group holds one document
-    // with one status: the proposal and plan headings stay plain.
-    assert.deepEqual(
-      lines(result.stdout).filter((line) => line.startsWith("## ")),
-      [
-        "## Canon",
-        "## Overviews — memory (verify against code)",
-        "## Proposals",
-        "## Plans",
-      ],
-    );
-    assert.match(result.stdout, /^- `\.agents\/proposals\/0001-notes\.md` — Keep local notes \(\d+(\.\d+)? B\) · accepted proposal · Read before deciding where scratch work belongs\.$/m);
+    const accepted = docRows(result.stdout, "0001-notes.md");
+    assert.match(accepted[0] ?? "", /^- `0001-notes\.md` \(\d+(\.\d+)? B\) — Keep local notes$/);
+    assert.equal(accepted[1], "  - status: accepted");
+    assert.equal(accepted[2], "  - Read before deciding where scratch work belongs.");
 
     const json = JSON.parse(run(["list", "--json"], cwd).stdout);
     assert.equal(json.documents.some((doc) => doc.type === "note"), false);
@@ -269,20 +296,20 @@ describe("seams list, notes", () => {
     const out = lines(result.stdout);
     assert.deepEqual(
       out.filter((line) => line.startsWith("## ")),
-      ["## Notes — note (not authorization)"],
+      ["## Notes"],
     );
-    // The note authority is stated once in the heading, not on every row.
-    const scratch = row(result.stdout, "_dev/notes/scratch.md");
-    assert.match(
-      scratch ?? "",
-      /^- `_dev\/notes\/scratch\.md` — Scratch pad \(\d+(\.\d+)? B\)$/,
+    // The note authority and the scratch-pad caveat are stated once in the
+    // note line under the heading, not on every row.
+    assert.equal(
+      out[out.indexOf("## Notes") + 1],
+      "Note: notes are local working notes kept for a limited time; they authorize nothing.",
     );
+    assert.ok(out.includes("Base path: `_dev/notes/`"));
+    const scratch = docRows(result.stdout, "scratch.md");
+    assert.match(scratch[0] ?? "", /^- `scratch\.md` \(\d+(\.\d+)? B\) — Scratch pad$/);
     // A plain note's title falls back to the first H1 or the file name.
-    const idea = row(result.stdout, "_dev/notes/nested/idea.md");
-    assert.match(
-      idea ?? "",
-      /^- `_dev\/notes\/nested\/idea\.md` — idea \(\d+(\.\d+)? B\)$/,
-    );
+    const idea = docRows(result.stdout, path.join("nested", "idea.md"));
+    assert.match(idea[0] ?? "", /^- `nested\/idea\.md` \(\d+(\.\d+)? B\) — idea$/);
   });
 
   it("lists no notes and no warning when the notes home is absent", () => {
