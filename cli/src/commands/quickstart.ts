@@ -5,11 +5,13 @@
  * A read command: it reads the bundled skill and the project manifest, writes
  * nothing, and never prompts. The skill file is the source of truth for the
  * text; each `<!-- seams:locations -->` ... `<!-- /seams:locations -->` block
- * is replaced wholesale. With a manifest, the replacement block is generated
- * from the homes `loadProject` resolves, per key with the conventional
- * fallback. Without a manifest, the block's own content passes through
- * unchanged, because it already carries the conventional defaults. Either
- * way, the marker lines themselves never appear in the output.
+ * is replaced wholesale. The replacement block is generated from the homes
+ * `loadProject` resolves, per key with the conventional fallback, in every
+ * project, with or without a manifest. So a project without a manifest whose
+ * conventional design home resolves to `.agents/design` prints that home
+ * instead of the skill's `docs/design/` default, and for the usual layout the
+ * printed block matches the skill's own block. Either way, the marker lines
+ * themselves never appear in the output.
  */
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -24,14 +26,13 @@ const USAGE = "Usage: seams quickstart [--json]";
 const SKILL_NAME = "seams-quickstart";
 
 /**
- * One `<!-- seams:locations -->` ... `<!-- /seams:locations -->` block, with
- * the block's inner text captured. The skill text separates the markers and
- * the inner text with one blank line on each side, and the match keeps those
- * blank lines out of the block, so the blank lines around the block stay in
- * the printed text. A block shaped differently does not match and stays as
- * written.
+ * One `<!-- seams:locations -->` ... `<!-- /seams:locations -->` block. The
+ * skill text separates the markers and the block's content with one blank
+ * line on each side, and the match keeps those blank lines out of the block,
+ * so the blank lines around the block stay in the printed text. A block
+ * shaped differently does not match and stays as written.
  */
-const LOCATIONS_BLOCK = /<!-- seams:locations -->\n\n([\s\S]*?)\n\n<!-- \/seams:locations -->/g;
+const LOCATIONS_BLOCK = /<!-- seams:locations -->\n\n[\s\S]*?\n\n<!-- \/seams:locations -->/g;
 
 /** The body of a document: everything after the frontmatter block. */
 function bodyOf(text: string): string {
@@ -46,10 +47,11 @@ function displayPath(project: Project, key: PathKey): string {
 }
 
 /**
- * The replacement block for a project with a manifest: the same bullets the
- * skill's marked block carries, with each home interpolated from the homes
- * `loadProject` resolved. The tracker bullet is carried as static text,
- * because the command never reads `AGENTS.md`.
+ * The replacement block for the skill's marked block: the same bullets the
+ * skill's block carries, with each home interpolated from the homes
+ * `loadProject` resolved, per key with the conventional fallback. Used in
+ * every project, manifest or not. The tracker bullet is carried as static
+ * text, because the command never reads `AGENTS.md`.
  */
 function locationsBlock(project: Project): string {
   const home = (key: PathKey): string => `\`${displayPath(project, key)}\``;
@@ -70,15 +72,11 @@ function locationsBlock(project: Project): string {
 }
 
 /**
- * The quickstart text: the skill's body with every marked block replaced.
- * Without a manifest, each block's own content passes through unchanged.
+ * The quickstart text: the skill's body with every marked block replaced by
+ * the block built from `loadProject`'s resolved homes.
  */
 export function quickstartText(skillBody: string, project: Project): string {
-  return skillBody.replace(
-    LOCATIONS_BLOCK,
-    (_match, inner: string) =>
-      (project.source === "manifest" ? locationsBlock(project) : inner),
-  );
+  return skillBody.replace(LOCATIONS_BLOCK, () => locationsBlock(project));
 }
 
 /** The command's body, with the skill reader injectable for tests. */
