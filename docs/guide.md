@@ -77,30 +77,25 @@ Memory has no single form, owner, or location.
 A project's memory includes proposals, plans, work items, design overviews, user documentation, and other records. seams can't put all memory in one place.
 It can help you find the records, assess their value, and direct agents to maintain them as the system evolves.
 
-A project may also keep local working notes for short-lived experiments, research, and background.
-Notes are the lowest-weight memory.
-They authorize nothing, stay uncommitted by default, and stay out of general listings and searches until you ask for them.
-Your project records its own choice in its `.gitignore`.
-Adoption looks for your existing notes convention, suggests `_dev/notes/` when there is none, and you confirm the home before anything is recorded.
+A project may keep local working notes for short-lived experiments, research, and background.
+Notes are a scratch pad, not a source of decisions, and general listings and searches leave them out unless you ask for them.
+Seams recommends keeping them uncommitted.
+You can record your choices by git-ignoring folders you don't want to commit to the repository.
+Adoption looks for an existing notes convention, suggests `_dev/notes/` when there is none, and asks you to confirm the home before recording it.
 
-Maintaining memory takes deliberate effort.
-Without maintenance, it becomes unclear or confusing.
-Memory never becomes canon just because it persists, is detailed, or is recent.
-Documentation and summaries can describe the current system, but only code, tests, and runtime evidence establish what exists.
+Memory needs maintenance.
+Age and detail do not turn a document into canon, and documentation cannot prove what the system does.
+Only code, tests, and runtime evidence can do that.
 
-Especially in greenfield work, current-state explanations flow from **proposals to plans to design overviews**.
-The proposal holds the selected direction, and the plan organizes execution.
-As agents implement the design, they move the lasting explanation into the owning design overview.
-The proposal and plan remain history, while the overview describes the current system.
-A proposal records why a decision was made, and it stays useful long after the decision, so it is worth keeping forever.
-A plan records the path to one outcome.
-The work makes the plan real in the code, and the code and the work record then carry what was decided, so a plan rarely needs to be read again once the work lands.
-Not every proposal or unit needs an overview.
+In a new project, a proposal records the selected direction and a plan organizes the work.
+As the code takes shape, agents move lasting explanations into design overviews and verify them against the code and tests.
+The proposal remains useful because it explains why you made the decision.
+A completed plan is usually less useful than the code, Git history, and work record.
+Create an overview only when it helps a maintainer understand the system.
 
-Drift is a change in the project's direction that you never accepted.
-It happens when memory starts to act like canon.
-For example, an agent reads a detailed draft plan and builds it, because nothing told it the plan was never accepted.
-The [invariants](design/invariants.md) prevent drift by giving each kind of statement one home and by saying where its weight applies.
+Drift happens when memory starts guiding work like canon even though you never accepted that direction.
+For example, an agent might build from a detailed draft plan without realizing it was never accepted.
+The [invariants](design/invariants.md) prevent this by giving each kind of statement a home and saying where its authority applies.
 
 ### Kinds of seams
 
@@ -190,14 +185,15 @@ A direct request from you, e.g., "rename this function" or "fix this failing tes
 The work still gets a record in the tracker, and the agent asks you directly if it encounters a question canon doesn't answer.
 You still review the result.
 
-How far a task goes through the stages depends on the decisions it leaves open, not on its size.
-A consequential decision is one about product behavior, persistent data, public or shared interfaces, safety, or acceptance, and a task that needs a canon change always takes a proposal.
-Work whose parts must stay consistent across several areas of the project also keeps the proposal.
-A task that leaves no consequential decision open, needs no canon change, and needs no coordination across several areas skips the proposal and goes to planning.
-A task that also fits one session skips the plan as well and goes straight to a work item.
-On either skip path, the agent states the sizing and the approach in one exchange, and you confirm before any work starts.
-The agent then offers the next steps, and you choose how the work continues.
-An agent running on its own, with no operator to ask, hands the work off by the sizing instead.
+The decisions, not the size of the task, determine whether you can shorten this path.
+A proposal is required when product behavior, persistent data, public or shared interfaces, safety, or acceptance is still undecided.
+A canon change also requires a proposal.
+Work also needs a proposal when its parts must stay consistent across several areas of the project.
+
+If those decisions are settled, you can go straight to planning.
+When one session can carry the work, the agent can skip the plan document too and create a single work item.
+Before either shortcut, the agent explains the approach and confirms it with you.
+You choose the next step, or let the agent choose it when it is running on its own.
 
 ### Stage 2: Propose
 
@@ -214,15 +210,16 @@ Every proposal ends with one of these statuses:
   The proposal stays in memory and authorizes nothing.
 - **Withdrawn** means the proposal is no longer relevant.
 
-Acceptance changes intent; implementation changes reality.
-When you accept a proposal, the agent applies its approved canon changes immediately so they can guide planning, implementation, review, and other new work.
-An invariant that existing code doesn't satisfy yet enters canon marked **Planned**.
-It binds new work immediately, but it doesn't claim to describe the current code.
+Accepting a proposal records your intent.
+The agent applies its approved canon changes at that point, not after implementation.
+Other work can then follow the new intent, even before the code catches up.
+If an invariant is not yet true in the code, the agent marks it **Planned**.
+It still binds new work, but it does not describe the current system.
 
-If a proposal's canon change seems to need implementation before it can land, that is a signal to reconsider the statement rather than delay the edit.
-The agent rewrites it as intent that can guide work now, or moves it to the document that owns that information.
-Implementation details belong in the proposal and work items.
-Lasting explanations move into user documentation and design overviews as implementation makes them true.
+Canon records accepted intent, not implementation details.
+If a proposed rule only makes sense after implementation, the agent rewrites it as a rule that can guide work now or moves it to the document that owns that information.
+Implementation details stay in the proposal and work items.
+Lasting explanations move into user documentation and design overviews as the system takes shape.
 
 The later stages can run without you only if the proposal and canon answer the questions agents will encounter.
 Principles do most of this work, because a principle can answer a question nobody thought of when it was written.
@@ -390,12 +387,17 @@ Start small. A new project needs a short `AGENTS.md`, a few lines of vision, and
 Add principles and invariants when real decisions produce them.
 Create individual design overviews when the system has connections, constraints, or reasoning that code and user documentation can't explain cheaply on their own.
 
-What the project commits is your choice.
-Adoption holds one conversation about it when your project has no clear pattern already, and the defaults are advice you can override: commit canon and accepted proposals, leave plans uncommitted since plans usually live in the tracker, and keep notes uncommitted.
-Every path that stays out of your repository is recorded in `.gitignore` with a short comment naming what it is and why it stays local, so future agents can see what is committable without asking.
+What you commit is your choice.
+If the project already has a convention, adoption follows it.
+Otherwise, seams recommends committing canon and accepted proposals early, because their accepted intent guides agents as they work.
+Plans can stay uncommitted when the tracker holds the active work.
+Once the work is done, the code and Git history are usually more useful than the old plan.
+Notes are scratch work, so seams recommends ignoring them too.
+For each home you exclude, add its folder to `.gitignore` with a short comment that explains the choice.
 
-Adoption can end with a guided tour of your new setup, which the skill offers after its report.
-On the tour you read each file yourself, predict what it does, and explain it, one stop at a time, and you can skip a stop or end the tour at any point.
+After the final adoption report, the skill offers a guided tour of the setup.
+You read each file, say what you expect it to do, and check your understanding.
+The tour moves one stop at a time, and you can skip a stop or end it whenever you like.
 
 ## Where the ideas come from
 

@@ -56,7 +56,7 @@ _dev/notes/          local working notes
 ```
 
 Whether each home is committed is the project's choice.
-The seams guide states the commit defaults as advice, and the project's `.gitignore` records the choice (see "What adoption commits").
+The seams guide states the commit defaults as advice, and the project's `.gitignore` records which homes stay out of the repository (see "Choosing which documents to commit").
 
 The named root files and optional `invariants/` folder are canon.
 Everything under `overviews/` is memory.
@@ -77,10 +77,10 @@ Follow `<skills>/seams-adopt/references/manifest.md` for the manifest shape and 
 
 ## The notes home
 
-Working notes hold short-lived experiments, research, and background.
-They are local, and they authorize nothing.
-Whether a project commits them is the project's choice.
-The seams guide states the default as advice, and the project's `.gitignore` records the choice.
+Working notes are a scratch pad for short-lived experiments, research, and background.
+They are ancillary to the project's decisions and do not change its intent or direction.
+Seams recommends ignoring the notes home by default.
+A project can choose to commit notes, but if the operator has no preference, leave them uncommitted.
 A project does not need notes, so adoption never chooses a notes home on its own.
 
 Before suggesting a home, search the project's existing conventions:
@@ -94,11 +94,11 @@ The operator confirms the home before you create it or record it.
 
 Once the operator confirms the home:
 
-1. Record it as the manifest's `paths.notes` entry, and name it in `AGENTS.md` as the lowest-weight project memory, which authorizes nothing.
+1. Record it as the manifest's `paths.notes` entry, and name it in `AGENTS.md` as a scratch pad for short-lived, lowest-weight project memory.
 1. Create the directory only when the operator wants a home now.
    The CLI reads an existing notes folder and never creates one.
 
-The commit conversation ("What adoption commits") records whether the notes home stays out of the repository.
+The commit conversation ("Choosing which documents to commit") decides which document homes the project commits and which it excludes.
 
 ## AGENTS.md
 
@@ -115,7 +115,8 @@ Include:
 - where canon lives, and the rule that only the operator changes it;
 - where design overviews and user documentation live;
 - where proposals and plans live, and that they authorize nothing until accepted;
-- the local notes home, that notes authorize nothing, and that the project's `.gitignore` records whether notes are committed;
+- the local notes home, described as a scratch pad for short-lived work;
+- the rule that documents in ignored locations stay uncommitted;
 - the manifest `.agents/seams.json` as the machine-readable record of the documentation homes;
 - the tracker, and the `seams-track` reference to use;
 - setup and check commands;
@@ -138,7 +139,7 @@ Leave out feature lists, architecture essays, and anything already in canon.
 1. Write `.agents/seams.json` as `<skills>/seams-adopt/references/manifest.md` says.
 1. Create `.agents/proposals/` and `.agents/plans/`.
 1. Choose the notes home with the operator following the rules above, and record it in the manifest and `AGENTS.md`.
-1. Hold the commit conversation with the operator as "What adoption commits" says.
+1. Hold the commit conversation with the operator as "Choosing which documents to commit" says.
 1. Pick the first piece of work with the operator.
    Use `seams-propose` if it needs discussion, or `seams-work` if it is a clear change.
 
@@ -187,7 +188,7 @@ Do not turn old ideas into active items.
 1. Write `.agents/seams.json` and migrate frontmatter as `<skills>/seams-adopt/references/manifest.md` says.
 1. Update `AGENTS.md` and every affected link in the same change.
 1. Name one active status source for each piece of work, and stop updating any other.
-1. Hold the commit conversation with the operator as "What adoption commits" says.
+1. Hold the commit conversation with the operator as "Choosing which documents to commit" says.
 
 ### 5. Check representative paths
 
@@ -201,9 +202,9 @@ Walk at least these paths as a fresh agent would:
 Run the project's checks.
 Report unresolved conflicts and any check you could not run.
 
-## What adoption commits
+## Choosing which documents to commit
 
-Hold one commit conversation with the operator, after the homes and the tracker are settled and before the final report.
+Hold one conversation with the operator about which documents to commit, after the homes and the tracker are settled and before the final report.
 It runs once, and it covers the seams homes: canon, accepted proposals, plans, and notes.
 
 First look for an existing pattern.
@@ -213,14 +214,14 @@ Stop and ask when following the pattern would leave canon or accepted proposals 
 
 When no pattern exists, ask the operator, and present the defaults as advice the operator can override:
 
-- commit canon and accepted proposals;
-- leave plans uncommitted, since plans usually live in the tracker;
-- leave notes uncommitted.
+- commit canon and accepted proposals early, because they record the project's accepted intent and change how agents work;
+- leave plans uncommitted when the tracker already holds the active work, since the finished code and Git history are usually more relevant than an old plan;
+- leave notes uncommitted, because they are scratch pads that do not change the project's intent or direction.
 
 Record the operator's answers in `.gitignore` as ordinary file edits.
 Every path that stays out of the repository gets one ignore rule with a short comment naming what it is and why it stays local.
 Add ignore rules for no other paths.
-The ignore rules are the durable record of the decision, so future agents can see what is committable without asking.
+Documents in ignored locations stay uncommitted, and the ignore rules let future agents see which homes are local without asking.
 
 ## Output
 

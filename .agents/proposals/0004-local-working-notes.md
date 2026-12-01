@@ -11,7 +11,7 @@ source: Direct request from the operator on 2026-11-25
 Accepted on 2026-11-25.
 
 - **Related:** [Invariant 1](../../docs/design/invariants.md#1-each-statement-lives-in-the-home-that-matches-its-type),
-  [invariant 3](../../docs/design/invariants.md#3-memory-never-becomes-canon-just-because-it-persists-is-detailed-or-is-recent),
+  [invariant 3](../../docs/design/invariants.md#3-memory-gains-authority-only-through-operator-acceptance),
   [invariant 8](../../docs/design/invariants.md#8-agents-coordinate-only-through-artifacts-that-any-agent-can-read),
   [Documentation as part of project memory](0002-documentation-as-memory.md), and
   [An npm CLI for seams](0003-npm-cli.md)

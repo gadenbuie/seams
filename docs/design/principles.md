@@ -42,7 +42,7 @@ Decide product behavior, persistent data, public or shared interfaces, safety, a
 Leave choices that are local and easy to reverse to the implementer.
 A mechanical change or a well-understood bug fix needs a work record and verification, and it doesn't need a proposal.
 Add detail when work is selected and when its risk calls for it, not before.
-Processes in seams scale with the size of the decisions being made, less than with the size of the work.
+Processes in seams scale more by the size of the decisions being made than by the size of the work.
 For example, a task without consequential decisions may skip the formal proposal phase.
 Changes to canon are a clear signal of highly important decision making.
 Work that needs coordination across several areas also keeps the fuller process, and each project decides what counts as coordination.
@@ -102,7 +102,7 @@ Tools handle deterministic checks and leave judgments about intent, meaning, and
 
 ## Format plain-text output as Markdown
 
-Plain text that a tool prints for people and agents to read is Markdown, wherever reasonable.
+Plain text that a tool prints for people and agents to read should use Markdown wherever reasonable.
 Single-line results, warnings, and text meant to be copied verbatim can stay plain.
 Markdown structure, such as headings, lists, and tables, states the shape of the output instead of leaving it to indentation or separators.
 State a value once where it clearly describes every item that shares it, rather than repeating it on each row.

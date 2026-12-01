@@ -148,7 +148,8 @@ As agents implement the design, they move the lasting explanation into the ownin
 The proposal and plan remain history; the overview changes in place to describe the present.
 
 Canon follows a separate path.
-A proposal's approved canon changes apply at acceptance so the accepted intent can guide the work.
+A proposal's approved canon changes apply at acceptance.
+The accepted intent guides the selected work and any other ongoing work that must stay compatible with those changes.
 Implementation details live in the proposal and work records.
 Explanations of the resulting system go into user documentation and overviews as implementation makes them true.
 

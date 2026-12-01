@@ -96,7 +96,7 @@ Agents propose changes to canon in a proposal or on a work item.
 The operator accepts or rejects each change.
 An agent never edits canon on its own judgment.
 
-## 3. Memory never becomes canon just because it persists, is detailed, or is recent
+## 3. Memory gains authority only through operator acceptance
 
 A plan, note, finding, design overview, or user documentation has no more authority after many sessions than it had when it was written.
 A proposal moves its durable parts into canon when the operator accepts it, not when its selected work lands.
