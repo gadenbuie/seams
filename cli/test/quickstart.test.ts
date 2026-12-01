@@ -5,9 +5,11 @@
  *
  * The manifest cases run against fixture projects: `list-custom` overrides
  * three homes and leaves two to the per-key conventional fallback, and
- * `custom` overrides two homes including the overviews. The no-manifest case
- * compares against the bundled skill's own text, so a change to the skill
- * file moves the expectation with it.
+ * `custom` overrides two homes including the overviews. The no-manifest
+ * cases run against `default`, whose conventional homes are the skill's own
+ * defaults, and `agents-design`, whose design home falls back to
+ * `.agents/design`. The `default` case compares against the bundled skill's
+ * own text, so a change to the skill file moves the expectation with it.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -41,12 +43,13 @@ function skillBody(): string {
 }
 
 describe("seams quickstart", () => {
-  it("prints the skill text unchanged in a project without a manifest", () => {
+  it("prints the skill's own block text in a conventional project without a manifest", () => {
     const project = fixtureProject("default");
     const result = run(project, ["quickstart"]);
     assert.equal(result.status, 0);
-    // The conventional defaults pass through unchanged: the skill's own marked
-    // block minus its marker lines.
+    // The generated block interpolates the conventional homes, so for the
+    // usual layout it must match the skill's own block word for word: this is
+    // the drift guard between the generated block and the skill's text.
     const expected = skillBody()
       .replaceAll("<!-- seams:locations -->\n\n", "")
       .replaceAll("<!-- /seams:locations -->\n\n", "");
@@ -55,6 +58,19 @@ describe("seams quickstart", () => {
     assert.ok(result.stdout.includes("- **The tracker** is named in `AGENTS.md`."));
     assert.ok(!result.stdout.includes("seams:locations"));
     assert.ok(!result.stdout.startsWith("---"), "the frontmatter is not printed");
+  });
+
+  it("prints the .agents/design fallback in a project without a manifest", () => {
+    // docs/design is absent and .agents/design exists, so loadProject resolves
+    // the design home to .agents/design; the quickstart must print that home,
+    // not the skill's docs/design default, even without a manifest.
+    const project = fixtureProject("agents-design");
+    const result = run(project, ["quickstart"]);
+    assert.equal(result.status, 0);
+    assert.ok(result.stdout.includes("- **Canon** lives in `.agents/design/`"));
+    assert.ok(result.stdout.includes("- **Design overviews** live in `.agents/design/overviews/`"));
+    assert.ok(!result.stdout.includes("`docs/design/`"), "the conventional default is gone");
+    assert.ok(!result.stdout.includes("seams:locations"));
   });
 
   it("interpolates the manifest's homes and falls back per key (list-custom)", () => {
@@ -82,10 +98,9 @@ describe("seams quickstart", () => {
   });
 
   it("prints the same text as the no-manifest case when the manifest records the default homes", () => {
-    // The generated block restates the skill block's wording, the accepted
-    // cost of wholesale replacement. A manifest whose paths equal the
-    // conventional defaults must print exactly what the no-manifest case
-    // prints, so wording drift between the two blocks fails this test.
+    // A manifest whose paths equal the conventional defaults must print
+    // exactly what the no-manifest case prints: the same homes, the same
+    // block, so the manifest itself never changes the printed text.
     const manifestProject = fixtureProject("default");
     mkdirSync(path.join(manifestProject, ".agents"), { recursive: true });
     writeFileSync(
