@@ -5,6 +5,7 @@ metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
   invocation: operator
+  group: workflow
 ---
 
 # Route work
@@ -36,7 +37,7 @@ Subagents read their instructions from files; you point them at the files. `<ski
 | `assets/roles/fix.md`                                                             | An agent fixing findings it did not produce                            |
 | `assets/roles/land.md`                                                            | Landers                                                                |
 | `<skills>/seams-work/SKILL.md`                                                    | Implementers and fixers, for questions the task leaves open            |
-| `<skills>/seams-work/references/documentation.md`                                 | Implementers, fixers, and reviewers of changed documentation           |
+| `<skills>/seams-document/references/documentation.md`                             | Implementers, fixers, and reviewers of changed documentation           |
 
 Read only the tracker file you need.
 You do not need to read the role files to route work.

@@ -5,6 +5,7 @@ metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
   invocation: operator
+  group: docs
 ---
 
 # Plan work
@@ -56,7 +57,7 @@ A leaf closes when it lands on the root's integration branch, so dependents beco
    Then read the tracker's reference in `<skills>/seams-track/references/`.
    Raise every conflict between the repository's conventions and this skill with the operator together, once, before creating anything.
 1. Read the documentation homes in `AGENTS.md`, the design and overview indexes, and the user documentation and design overviews the proposal affects.
-   Use `<skills>/seams-work/references/documentation.md` to discover them and to decide whether a new overview is warranted.
+   Use `<skills>/seams-document/references/documentation.md` to discover them and to decide whether a new overview is warranted.
 1. Search the tracker and reuse existing items.
    When re-planning, read the decisions and hand-offs on closed leaves, and plan against what landed, not the old bodies.
 1. A gap that changes **what** gets built belongs to the operator.

@@ -5,6 +5,7 @@ metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
   invocation: agent
+  group: workflow
 ---
 
 # Do one unit of work
@@ -33,7 +34,7 @@ You do not decide what to build, and you do not change canon.
    - the user documentation and design overviews affected by the unit, selected through the project's documentation indexes;
    - the code and tests you will touch, and an exemplar if the item names one.
 
-   Follow `<skills>/seams-work/references/documentation.md` to discover, maintain, and verify that documentation.
+   Follow `<skills>/seams-document/references/documentation.md` to discover, maintain, and verify that documentation.
 
    Do not read draft proposals, plans, or notes unless the item links them.
    They authorize nothing, and they can pull you off scope.
@@ -100,7 +101,7 @@ Do not edit canon yourself.
 1. Run the targeted checks and the repository's full checks.
    Report any check you could not run.
 1. Read your own diff against the acceptance criteria.
-   Verify changed documentation against the code and tests with `<skills>/seams-work/references/documentation.md`, and include the documentation in the review.
+   Verify changed documentation against the code and tests with `<skills>/seams-document/references/documentation.md`, and include the documentation in the review.
    If an affected document is still stale or missing, the unit isn't done.
 1. Get an independent review appropriate to the risk, if the project asks for one.
 1. If the change affects what a user sees, record how to try it: a command, a URL, or a few steps.

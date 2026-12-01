@@ -5,6 +5,7 @@ metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
   invocation: operator
+  group: docs
 ---
 
 # Write a proposal with the operator
@@ -47,7 +48,7 @@ Aim for principles that answer whole kinds of questions, not a list of one-off d
    It is short on purpose.
 
 1. Read the documentation homes in `AGENTS.md`, the design and overview indexes, and any existing documents the question affects.
-   Use `<skills>/seams-work/references/documentation.md` to find them and to decide whether the work is likely to need a new or updated overview.
+   Use `<skills>/seams-document/references/documentation.md` to find them and to decide whether the work is likely to need a new or updated overview.
 
 1. Search `.agents/proposals/` for a proposal on the same question.
    Continue an open draft instead of starting a new one.
