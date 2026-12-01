@@ -26,3 +26,38 @@ export function printJson(value: unknown): void {
 export function printText(text: string): void {
   process.stdout.write(text + "\n");
 }
+
+// --- Markdown text output -------------------------------------------------
+
+/**
+ * A `##` Markdown group heading with a fixed label from the code, never
+ * document text, so heading text cannot inject structure.
+ *
+ * `hoisted` states a value once for the whole group instead of on every row,
+ * e.g. the authority every document in the group shares. It is left out when
+ * it says the same thing as the label: `markdownHeading("Canon", "canon")`
+ * is just `## Canon`, because the heading already states the value.
+ */
+export function markdownHeading(label: string, hoisted?: string): string {
+  const suffix =
+    hoisted !== undefined && hoisted.toLowerCase() !== label.toLowerCase()
+      ? ` — ${hoisted}`
+      : "";
+  return `## ${label}${suffix}`;
+}
+
+/**
+ * One Markdown list item. Begin `text` with the leading value in backticks
+ * (a path, a `path:line`), so a dynamic value later in the text cannot change
+ * the list structure.
+ */
+export function markdownBullet(text: string): string {
+  return `- ${text}`;
+}
+
+/** A human-readable byte size: `512 B`, `1.9 kB`, `2.0 MB`. */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} kB`;
+  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+}
