@@ -32,7 +32,7 @@ The CLI is optional: every step also works with ordinary file edits.
    Stop and ask the operator when ignore rules or local conventions would leave the documents untracked or hard to find.
 
 Use `<design-root>` below for the chosen path.
-Follow `<skills>/seams-work/references/documentation.md` when creating or moving design overviews.
+Follow `<skills>/seams-document/references/documentation.md` when creating or moving design overviews.
 
 ## The layout
 

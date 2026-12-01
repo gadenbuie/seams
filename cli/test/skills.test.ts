@@ -19,6 +19,7 @@ const SCRIPT = path.resolve(import.meta.dirname, "..", "scripts", "bundle-skills
 /** Every seams skill, in name order. */
 const SKILL_NAMES = [
   "seams-adopt",
+  "seams-document",
   "seams-orient",
   "seams-overview",
   "seams-plan",

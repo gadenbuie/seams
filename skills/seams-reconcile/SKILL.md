@@ -25,7 +25,7 @@ Record the revision you reviewed.
 
 Read `AGENTS.md` and the canon files named by the design index in full.
 Read design overviews, user documentation, other memory, and code only as each check needs.
-Use `<skills>/seams-work/references/documentation.md` for documentation checks.
+Use `<skills>/seams-document/references/documentation.md` for documentation checks.
 
 ## Checks
 
