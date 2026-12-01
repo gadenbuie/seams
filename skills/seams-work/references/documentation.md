@@ -93,10 +93,14 @@ Don't create a decision log.
 
 ### Greenfield flow
 
-In greenfield work, information usually flows from **proposal to plan to design overview**.
+In greenfield work, current-state explanations usually flow from **proposal to plan to design overview**.
 The proposal holds the selected direction, and the plan organizes execution.
 As implementation makes the design real, move the lasting explanation into the owning overview.
 The proposal and plan remain history; the overview describes the current system.
+
+Canon follows a separate path.
+A proposal's approved canon changes apply at acceptance so the accepted intent can guide the work.
+Don't defer them until the design overview changes, and don't put implementation details into canon.
 
 Don't copy a plan wholesale into an overview.
 Include only what a maintainer needs after the work is done, and create an overview only when it meets the creation test above.

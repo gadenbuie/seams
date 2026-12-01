@@ -13,6 +13,9 @@ A proposal is how the operator and an agent decide what to build.
 It records the question, the options you explored, what the operator agreed, what was set aside, and what is still open.
 While it is a draft, it authorizes nothing.
 When the operator accepts it, the work it describes is selected, and its durable parts move into canon.
+Acceptance changes intent; implementation changes reality.
+The accepted canon guides planning, implementation, review, and other new work.
+An invariant that existing code doesn't satisfy yet enters canon marked **Planned**, so it binds new work without claiming to describe current reality.
 
 Put the effort here.
 Later stages run without the operator only if the proposal and canon answer the questions agents will meet.
@@ -78,19 +81,33 @@ Aim for principles that answer whole kinds of questions, not a list of one-off d
 Before asking the operator to accept, rework the proposal so it is easy to check:
 
 1. **Sort each agreed point by where it belongs:**
-   - a change to vision, principles, or invariants (canon);
+
+   - a change to vision, principles, or invariants (canon) that can guide work now;
    - work to build (the scope that `seams-plan` will turn into units);
-   - a lasting explanation to create or update in user documentation or a design overview;
+   - a lasting explanation to create or update in user documentation or a design overview as implementation makes it true;
    - background that stays in the proposal as history.
+
+   If a proposal's canon change seems to need implementation before it can land, reconsider its type.
+   Rewrite it as intent that can guide work now.
+   Otherwise, keep implementation details in the proposal's work section and later in work items, and list lasting explanations as documentation to update when implementation makes them true.
+   Do not solve the mismatch by scheduling the canon edit for implementation.
+   A **Planned** invariant is different: it enters canon at acceptance and binds new work before existing code satisfies it.
+
 1. **Turn decisions into principles where you can.** If a rejected option or an agreed choice rests on a reason that applies beyond this proposal, write the reason as a principle.
-1. **Write the canon changes out exactly,** as the text you would add or replace in each canon file.
+
+1. **Write the canon changes out exactly,** as the text you would add or replace in each canon file at acceptance.
+   Explain in the proposal that these changes take effect at acceptance because they record the intent that will guide the next stages.
+   Include **Planned** on each invariant that existing code doesn't satisfy yet, and name the implementation evidence that will support removing the marker.
+
 1. **State what acceptance selects,** and what it does not select.
    Name the affected documentation and whether a new overview is expected.
    Accepting a proposal selects the work it describes.
    It does not start that work or make a planned overview true before implementation.
+
 1. **Resolve or list every open question.** A question left open must not hide a consequential decision that the planner would have to make.
 
 Then send the proposal to the operator for review, using whatever review method the project uses.
+When the proposal changes canon, the review request says which changes will apply at acceptance and why, and lists each invariant that will enter as **Planned**.
 
 ## Close
 
@@ -102,7 +119,10 @@ Set the status there, and record the decision date and any reason in the body, e
 Never write a body line that only restates the frontmatter status, such as `Status: accepted`; the body line carries the date and any reason.
 
 - **Accepted:** set `status: accepted` in the frontmatter, and note the date in the body.
-  Apply the canon changes exactly as written in the proposal, and show the operator the diff.
+  Apply the canon changes exactly as written in the proposal, now rather than when the selected work lands, and show the operator the diff.
+  In the acceptance report, explain what intent changed and why that canon must now guide planning, implementation, review, and other new work.
+  For each **Planned** invariant, say that it binds new work but doesn't describe existing code, and name the evidence that will support removing the marker.
+  User documentation and design overviews still change with implementation.
   The proposal becomes history.
 - **Rejected:** set `status: rejected` in the frontmatter, and record the date and the reason in the body.
   If the reason applies beyond this proposal, propose it as a principle.

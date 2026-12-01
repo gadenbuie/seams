@@ -88,7 +88,7 @@ Without maintenance, it becomes unclear or confusing.
 Memory never becomes canon just because it persists, is detailed, or is recent.
 Documentation and summaries can describe the current system, but only code, tests, and runtime evidence establish what exists.
 
-Especially in greenfield work, information flows from **proposals to plans to design overviews**.
+Especially in greenfield work, current-state explanations flow from **proposals to plans to design overviews**.
 The proposal holds the selected direction, and the plan organizes execution.
 As agents implement the design, they move the lasting explanation into the owning design overview.
 The proposal and plan remain history, while the overview describes the current system.
@@ -207,12 +207,22 @@ A proposal or plan can also be a folder, `NNNN-slug/index.md` in the same home, 
 Every proposal ends with one of these statuses:
 
 - **Accepted** means the work is selected.
-  The durable parts, e.g., new principles or invariants, move into canon, and the proposal becomes history.
+  The durable parts, e.g., new principles or invariants, move into canon at acceptance, and the proposal becomes history.
 - **Rejected** means you decided against it.
   If the reason applies beyond this proposal, it becomes a principle.
 - **Deferred** means you have decided not to do the work now.
   The proposal stays in memory and authorizes nothing.
 - **Withdrawn** means the proposal is no longer relevant.
+
+Acceptance changes intent; implementation changes reality.
+When you accept a proposal, the agent applies its approved canon changes immediately so they can guide planning, implementation, review, and other new work.
+An invariant that existing code doesn't satisfy yet enters canon marked **Planned**.
+It binds new work immediately, but it doesn't claim to describe the current code.
+
+If a proposal's canon change seems to need implementation before it can land, that is a signal to reconsider the statement rather than delay the edit.
+The agent rewrites it as intent that can guide work now, or moves it to the document that owns that information.
+Implementation details belong in the proposal and work items.
+Lasting explanations move into user documentation and design overviews as implementation makes them true.
 
 The later stages can run without you only if the proposal and canon answer the questions agents will encounter.
 Principles do most of this work, because a principle can answer a question nobody thought of when it was written.
@@ -300,6 +310,9 @@ An answer that changes canon becomes a proposed canon change, and after you acce
 
 - If the change stands on its own, it is merged right away, even if the work that raised it is still in progress.
 - If the change is tied to the implementation, it is merged when that implementation is merged.
+
+These two timings apply to new answers discovered during implementation.
+A proposal's approved canon changes have already landed at acceptance.
 
 ## How agents coordinate
 

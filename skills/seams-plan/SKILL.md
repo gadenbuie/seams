@@ -48,6 +48,10 @@ A leaf closes when it lands on the root's integration branch, so dependents beco
    If the proposal is still a draft, stop and say so.
    A draft authorizes nothing.
 1. Read the proposal and the canon that governs the work (`docs/design/vision.md`, `principles.md`, and `invariants.md`, or the project's equivalent).
+   The proposal's approved canon changes should already have landed at acceptance.
+   If they are missing, stop and tell the operator.
+   Do not create a unit to apply them.
+   Otherwise, plan the implementation, its documentation, and the evidence that will support removing any **Planned** markers.
    Read the repository's agent instructions for its tracker and conventions: labels, metadata keys, branch attachment, and tier names.
    Then read the tracker's reference in `<skills>/seams-track/references/`.
    Raise every conflict between the repository's conventions and this skill with the operator together, once, before creating anything.

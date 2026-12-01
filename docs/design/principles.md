@@ -54,6 +54,12 @@ A list of past decisions can't answer a new question, and it leaves the operator
 When a proposal rejects an option, record the reason as a principle if the reason applies beyond that one proposal.
 The history of a single decision stays in its proposal.
 
+Canon records accepted intent, not implementation details or explanations of how the built system works.
+If a proposal's canon change seems to need implementation before it can land, reconsider its type.
+Rewrite it as intent that can guide work now, or keep it in the proposal and work items until implementation provides the explanation needed in user documentation or a design overview.
+Do not delay the canon edit until implementation.
+A **Planned** invariant still belongs in canon because it binds new work before existing code satisfies it.
+
 ## Learn from avoidable questions
 
 Some questions have to reach the operator, because nobody can predict every problem before work starts.

@@ -36,7 +36,9 @@ Each point states what is true once the proposal is accepted.>
 
 ### Canon
 
-\<The exact text to add or replace in docs/design/vision.md, principles.md, or invariants.md.
+\<The exact text to add or replace in docs/design/vision.md, principles.md, or invariants.md at acceptance.
+Mark an invariant **Planned** when existing code doesn't satisfy it yet, and name the evidence that will support removing the marker.
+If a statement seems to need implementation before it can enter canon, rewrite it as intent that can guide work now or move it to the proposal's Work selected section or Documentation affected note instead of delaying the canon edit.
 Write "None" if the proposal changes no canon.>
 
 ### Work selected

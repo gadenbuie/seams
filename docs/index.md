@@ -57,7 +57,7 @@ description: "A set of conventions and agent skills for building software with c
 <span class="home-loop-who">Operator</span>
 <span class="home-loop-what">Accept it</span>
 <span class="home-loop-how">You decide what the proposal means</span>
-<span class="home-loop-record"><span class="home-loop-record-label">Outcome</span>An accepted proposal</span>
+<span class="home-loop-record"><span class="home-loop-record-label">Outcome</span>An accepted proposal and updated canon</span>
 </li>
 <li class="home-loop-step">
 <span class="home-loop-num" aria-hidden="true">3</span>
@@ -96,7 +96,7 @@ description: "A set of conventions and agent skills for building software with c
 <tr>
 <th scope="row" class="home-perm-kind home-perm-canon">canon</th>
 <td class="home-perm-where"><code>docs/design/</code></td>
-<td>You and your agents follow it. Only you can accept a change to it.</td>
+<td>You and your agents follow it. Only you can accept a change to it. An accepted proposal's canon changes apply right away.</td>
 </tr>
 <tr>
 <th scope="row" class="home-perm-kind">memory</th>

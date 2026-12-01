@@ -36,12 +36,12 @@ You can find the mistake only after the agent has built the wrong thing.
 seams gives each kind of information a home and says what an agent may do with it.
 The conventions also keep your decisions separate from the agent's working notes and from evidence about what the code actually does.
 
-| Information                                     | Where it lives                                  | What an agent may do with it                                                              |
-| :---------------------------------------------- | :---------------------------------------------- | :---------------------------------------------------------------------------------------- |
-| Vision, principles, and invariants you accepted | Named files in `docs/design/`                   | Follow them. Only you can accept a change.                                                |
-| Design overviews and user documentation         | `docs/design/overviews/` and your documentation | Use them to understand the system, and verify their claims against code and tests.        |
-| Proposals, plans, and work items                | `.agents/` and your tracker                     | Use them for the work they describe. A proposal authorizes work only after you accept it. |
-| Code, tests, and the running system             | Your repository and running services            | Use them as evidence of what exists.                                                      |
+| Information                                     | Where it lives                                  | What an agent may do with it                                                                      |
+| :---------------------------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| Vision, principles, and invariants you accepted | Named files in `docs/design/`                   | Follow them. Only you can accept a change. An accepted proposal's canon changes apply right away. |
+| Design overviews and user documentation         | `docs/design/overviews/` and your documentation | Use them to understand the system, and verify their claims against code and tests.                |
+| Proposals, plans, and work items                | `.agents/` and your tracker                     | Use them for the work they describe. A proposal authorizes work only after you accept it.         |
+| Code, tests, and the running system             | Your repository and running services            | Use them as evidence of what exists.                                                              |
 
 The names **canon**, **memory**, and **reality** refer to these three kinds of information.
 They aren't names of software components, and a project can use different file paths when its agent instructions name those paths.
@@ -87,13 +87,13 @@ flowchart LR
 
 Each stage has an owner and leaves a record:
 
-| Stage | Who              | What happens                                     | Record it leaves                   |
-| :---- | :--------------- | :----------------------------------------------- | :--------------------------------- |
-| 1     | You and an agent | Discuss an idea until you agree.                 | A proposal                         |
-| 2     | You              | Accept the proposal, and decide what it means.   | An accepted proposal               |
-| 3     | A planner        | Write small units of work a fresh agent can run. | The plan                           |
-| 4     | Agents           | Implement, check each other, and land the work.  | Code, tests, and a design overview |
-| 5     | You              | Try the software, judge it, and correct course.  | Corrections or a new direction     |
+| Stage | Who              | What happens                                     | Record it leaves                       |
+| :---- | :--------------- | :----------------------------------------------- | :------------------------------------- |
+| 1     | You and an agent | Discuss an idea until you agree.                 | A proposal                             |
+| 2     | You              | Accept the proposal, and decide what it means.   | An accepted proposal and updated canon |
+| 3     | A planner        | Write small units of work a fresh agent can run. | The plan                               |
+| 4     | Agents           | Implement, check each other, and land the work.  | Code, tests, and a design overview     |
+| 5     | You              | Try the software, judge it, and correct course.  | Corrections or a new direction         |
 
 The stages you own are the decisions: what to build, what binds the project, and whether the result is right.
 Corrections or a new direction start the loop again.
@@ -103,8 +103,10 @@ A proposal carries your decisions into planning, and work items carry the plan i
 Agents update design overviews and user documentation as the system changes.
 You can ask for a design overview directly with `/seams-overview`.
 Only you can accept changes to canon.
+Acceptance changes intent; implementation changes reality.
+Accepting a proposal applies its canon changes immediately, while design overviews and user documentation change with implementation.
 
-Especially in greenfield work, information flows from **proposals to plans to design overviews**.
+Especially in greenfield work, current-state explanations flow from **proposals to plans to design overviews**.
 The proposal holds the selected direction, and the plan organizes execution.
 As agents implement the design, they move the lasting explanation into an overview.
 The proposal and plan remain history, while the overview describes the current system.

@@ -36,6 +36,10 @@ Use `<skills>/seams-work/references/documentation.md` for documentation checks.
   A design overview can explain a rule, but it must link to its owning canon or proposal.
 - Draft proposals or old plans that agents are following as if they were accepted.
   Look for work items that cite a draft.
+- Accepted proposals whose approved canon changes are still waiting for implementation.
+  Those changes belong in canon at acceptance, so treat the missing canon as incomplete acceptance rather than pending implementation work.
+  Report the missing text and ask the operator to confirm before applying it exactly as accepted.
+  A proposal accepted before this rule may have expected the edit to wait for the work.
 - `AGENTS.md` lines that restate or contradict canon instead of pointing to it.
 
 ### Canon and code
@@ -44,6 +48,8 @@ Use `<skills>/seams-work/references/documentation.md` for documentation checks.
   Cite the code and the invariant.
 - Invariants marked **Planned** that the code now follows, or that a test or lint now enforces.
   Propose removing the marker.
+- **Planned** invariants whose selected work was abandoned or whose direction changed.
+  Ask the operator whether to reverse or amend the accepted intent.
 - Canon that describes behavior the code doesn't have, or no longer has.
 - Principles that recent decisions contradict without saying so.
 

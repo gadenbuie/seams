@@ -147,6 +147,11 @@ The plan organizes the work.
 As agents implement the design, they move the lasting explanation into the owning overview.
 The proposal and plan remain history; the overview changes in place to describe the present.
 
+Canon follows a separate path.
+A proposal's approved canon changes apply at acceptance so the accepted intent can guide the work.
+Implementation details live in the proposal and work records.
+Explanations of the resulting system go into user documentation and overviews as implementation makes them true.
+
 Do not copy a plan wholesale into an overview.
 Keep only what a maintainer needs after the work is done.
 Agents can draft documentation for a new feature after its behavior becomes stable, but they must complete it before that work closes.

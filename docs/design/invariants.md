@@ -51,7 +51,7 @@ Code and tests aren't statements in this sense, but the list includes them becau
   - **Location:** `.agents/proposals/`
   - **Weight and context:** Strong for the work it selects.
     It tells implementers the accepted scope and direction, but can't change canon or bind unrelated work.
-    Its durable parts move into canon.
+    Its durable parts move into canon at acceptance.
 - Work item
   - **Location:** The project's tracker
   - **Weight and context:** Strong for one unit's execution.
@@ -99,7 +99,9 @@ An agent never edits canon on its own judgment.
 ## 3. Memory never becomes canon just because it persists, is detailed, or is recent
 
 A plan, note, finding, design overview, or user documentation has no more authority after many sessions than it had when it was written.
-A proposal moves its durable parts into canon only when the operator accepts it.
+A proposal moves its durable parts into canon when the operator accepts it, not when its selected work lands.
+Acceptance changes intent; implementation changes reality.
+An accepted invariant that existing code doesn't follow yet is marked **Planned**, and it binds new work immediately.
 A design overview can explain an accepted rule or decision, but the overview links to its canon or proposal instead of claiming authority for itself.
 
 ## 4. Only an accepted proposal or a direct request from the operator authorizes work

@@ -199,6 +199,9 @@ Two units recording different decisions in the tracker is a finding: decide whic
 
 When an answered question stands on its own, e.g., a clarified principle, it can reach the target branch before the rest of the work, through a separate small change the operator accepts.
 An answer tied to the implementation lands with the implementation.
+These two timings apply to new answers discovered during implementation.
+A proposal's approved canon changes should already be in canon from acceptance.
+If they are missing, treat the acceptance as incomplete and ask the operator before applying them.
 
 ## 6. Finish
 
