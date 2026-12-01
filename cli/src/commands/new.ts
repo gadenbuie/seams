@@ -407,7 +407,7 @@ export const newCommand: Command = {
     },
     {
       name: "folder",
-      description: "Create the document as a folder `name/index.md` instead of a single file. Proposals and plans only.",
+      description: "Create the document as a folder `name/index.md` instead of a single file, for proposals and plans only.",
     },
     {
       name: "force",
