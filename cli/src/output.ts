@@ -125,3 +125,17 @@ export function referenceGroupLines(
   }
   return lines;
 }
+
+/**
+ * A Markdown table for truly rectangular data, where every row has the same
+ * columns. Each cell is collapsed to one line and a `|` in it is escaped, so
+ * a dynamic value cannot add a column or break the table.
+ */
+export function markdownTable(headers: string[], rows: string[][]): string[] {
+  const cell = (value: string): string => squashWhitespace(value).replace(/\|/g, "\\|");
+  return [
+    `| ${headers.map(cell).join(" | ")} |`,
+    `| ${headers.map(() => "---").join(" | ")} |`,
+    ...rows.map((row) => `| ${row.map(cell).join(" | ")} |`),
+  ];
+}

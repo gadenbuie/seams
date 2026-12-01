@@ -148,13 +148,16 @@ describe("seams skills list", () => {
     }
   });
 
-  it("prints each skill name, description, and installation state in text", () => {
+  it("prints each skill as a Markdown bullet with its installation state", () => {
     const result = run(["skills", "list"], { cwd: dir });
     assert.equal(result.status, 0);
+    // Every copy is absent in a fresh directory, so the shared state is
+    // stated once above the list instead of on every row.
+    assert.match(result.stdout, /^State: not installed$/m);
     for (const name of SKILL_NAMES) {
-      assert.match(result.stdout, new RegExp(`\\b${name} \\u00b7 `));
+      assert.match(result.stdout, new RegExp("^- `" + name + "` — ", "m"));
     }
-    assert.match(result.stdout, /· not installed\n/);
+    assert.equal(result.stdout.includes("· not installed"), false);
   });
 });
 
