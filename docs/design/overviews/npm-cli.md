@@ -28,9 +28,14 @@ It never decides how work gets done.
 
 Plain text follows the principle *Format plain-text output as Markdown*: wherever reasonable, a command prints its results as Markdown, and a reader parses the output the same way they parse any seams document.
 The shape comes from shared helpers in `cli/src/output.ts`, covered by `cli/test/output.test.ts`: `markdownHeading` prints a `##` group heading with a fixed label from the code, so document text cannot inject structure, `markdownBullet` prints one list item that begins with its backticked path or `path:line`, `referenceGroupLines` prints the grouped reference report `impact` and `reconcile` share with at most two bullet levels, and a table helper covers the truly rectangular data such as the install report's target list.
-When every row in a group shares one value, the group states it once instead of on each row: `find` states a shared authority label in an `Authority:` line above the list, and `list` states a shared label in the group's `##` heading for the types whose label is fixed text from the code, canon, overviews, and notes.
+
+`find` prints a `#` heading for each result type and a `##` heading for each document with matches.
+All of a document's excerpts share one fenced code block, and each excerpt starts with its source line number and `|`.
+The excerpts keep their clipped windows and ellipses, and the fence is one backtick longer than the longest backtick run they contain, so quoted text cannot close the block or inject Markdown structure (`cli/src/commands/find.ts`, covered by `cli/test/find.test.ts`).
+
+`list` states a shared label in the group's `##` heading for the types whose label is fixed text from the code, canon, overviews, and notes.
 A proposal's or plan's label embeds its frontmatter status, which is document text, so `list` names only the type in the heading and keeps the authority on each row, even when the whole group shares one status.
-A group with mixed labels keeps the label on each row.
+A `list` group with mixed labels keeps the label on each row.
 What stays plain: single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim.
 
 ## The information boundary
@@ -42,13 +47,13 @@ Noninteractive calls never open a prompt: `init` runs its interactive setup only
 
 ## Authority labels, and why retrieval is not verification
 
-Every result from `list`, `find`, and `read` carries an authority label computed by `authorityOf` in `cli/src/docs/discover.ts`.
+`list` and `read` show the authority label computed by `authorityOf` in `cli/src/docs/discover.ts`. `find` computes the same label for its JSON results and leaves it out of its text output.
 The labels are `canon`, `memory (verify against code)`, `<status> proposal (not authorization)`, `<status> plan`, and `note (not authorization)`.
 The label reports what a document is, never whether it is true.
 Only the operator accepts a proposal, and the CLI does not know that: it reports the `status` the document's frontmatter records.
 Retrieval is not verification.
 A command finds and prints text, and a reader who needs to know whether that text describes the current system follows it to code and tests.
-The overview label says that requirement on the face of every result.
+The overview label states that requirement wherever the label appears.
 
 ## Data comes from frontmatter, not indexes
 

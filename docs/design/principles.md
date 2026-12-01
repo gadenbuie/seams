@@ -99,6 +99,9 @@ State a value once where it clearly describes every item that shares it, rather 
 Prefer bulleted lists with at most two levels.
 Use a table only when the data is truly rectangular, so that every row has the same columns.
 
+Text quoted from a project document goes somewhere it cannot inject structure, such as a fenced code block.
+Markdown output is a convenience, not a contract: the tools do not own rendering and do not try to control how a renderer treats what a document contains.
+
 Stable machine output, such as a JSON format, keeps its own contract and does not follow this principle.
 
 ## Maintain documentation with the work
