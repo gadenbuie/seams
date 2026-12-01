@@ -312,12 +312,14 @@ A project with a custom home always needs the manifest, because otherwise the to
 
 The reading commands help an agent start work without reading everything:
 
-| Command                         | What it shows                                                                                                   |
-| :------------------------------ | :-------------------------------------------------------------------------------------------------------------- |
-| `seams list`                    | The documents in the documentation homes, one line each with its path, title, size, authority, and description. |
-| `seams find "<text>"`           | The places the text appears, with a short excerpt and the document and heading around it.                       |
-| `seams read <document>`         | A whole document, one section with `--section <heading>`, or a line range with `--lines <a-b>`.                 |
-| `seams read outline <document>` | The document's headings with their line ranges and sizes, so the agent can choose what to read.                 |
+| Command                         | What it shows                                                                                                                                                |
+| :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `seams list`                    | The documents in the documentation homes, one bullet each with its path, title, size, and description, grouped under a heading for their type and authority. |
+| `seams find "<text>"`           | The places the text appears, one bullet each with the document, heading, and authority, and the excerpt under it.                                            |
+| `seams read <document>`         | A whole document, one section with `--section <heading>`, or a line range with `--lines <a-b>`.                                                              |
+| `seams read outline <document>` | The document's headings with their line ranges and sizes in a table, so the agent can choose what to read.                                                   |
+
+The commands print their results as Markdown, so an agent reads the output the same way it reads a seams document.
 
 General `seams list` and `seams find` omit notes, so an ordinary documentation read does not surface them.
 Notes appear only when the caller asks for them: `seams list --type notes` lists them, `seams find "<text>" --type notes` searches them, and `seams read` opens one by its path.
