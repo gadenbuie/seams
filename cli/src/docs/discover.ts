@@ -284,6 +284,8 @@ function repoRelative(project: Project, dir: string): string {
  * A home folder that does not exist contributes no documents and one warning,
  * except the optional notes home, which stays silent: notes are local and may
  * not exist. Canon, proposals, and plans list the top level of their home;
+ * proposals and plans also accept a folder document: a direct child folder
+ * holding an `index.md` contributes that `index.md` as the document.
  * overviews and notes nest.
  */
 export function discoverDocuments(
