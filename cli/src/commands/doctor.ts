@@ -284,8 +284,18 @@ export function scopeLine(scope: Scope, entries: readonly { state: CheckState }[
     return { status: "ok", message: `${scope}: ${summary}`, counts: countsObject };
   }
   const parts: string[] = [];
+  // Update repairs the missing and outdated copies and adopts the identical
+  // unmanaged ones, so one hint covers both; an adoptable copy is never part
+  // of the manual-reconciliation hint.
+  const refresh: string[] = [];
   if (notOk.some((entry) => entry.state === "missing" || entry.state === "outdated")) {
-    parts.push(`run \`seams skills update --scope ${scope}\` to refresh the outdated and missing copies`);
+    refresh.push("refresh the outdated and missing copies");
+  }
+  if (notOk.some((entry) => entry.state === "adoptable")) {
+    refresh.push("adopt the identical ones");
+  }
+  if (refresh.length > 0) {
+    parts.push(`run \`seams skills update --scope ${scope}\` to ${refresh.join(" and ")}`);
   }
   if (notOk.some((entry) => entry.state === "modified" || entry.state === "unmanaged" || entry.state === "divergent")) {
     parts.push(

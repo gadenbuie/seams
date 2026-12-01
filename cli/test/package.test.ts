@@ -670,7 +670,7 @@ describe("skills update across two package versions", () => {
     assert.match(result.stdout, /\| seams-orient \| pi \| updated \(outdated\) \|/);
     assert.match(result.stdout, /Left for manual reconciliation:/);
     assert.match(result.stdout, /^  \[modified\] pi — seams-work: /m);
-    assert.match(result.stdout, /Updated 1, skipped 0, failed 0, kept 1 for manual reconciliation\./);
+    assert.match(result.stdout, /Updated 1, adopted 0, skipped 0, failed 0, kept 1 for manual reconciliation\./);
 
     // The modified copy was never touched.
     assert.equal(readFileSync(editedSkill, "utf8"), edited);
