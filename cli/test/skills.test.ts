@@ -8,7 +8,12 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
-import { contentHash, listBundledSkills, readBundledSkill } from "../src/skills/bundled.ts";
+import {
+  contentHash,
+  listBundledSkills,
+  readBundledSkill,
+  skillInvocation,
+} from "../src/skills/bundled.ts";
 import { formatBundledSkill } from "../src/commands/init.ts";
 import { bundledSkillsDir } from "../src/skills/bundled.ts";
 import { packageRoot } from "../src/config.ts";
@@ -67,6 +72,48 @@ describe("listBundledSkills", () => {
       assert.ok(skill.description.length > 0, `${skill.name} has a description`);
       assert.ok(skill.files.some((file) => file.path === "SKILL.md"));
     }
+  });
+
+  it("carries a known group and a valid invocation for every skill", () => {
+    // The accepted proposal's group table
+    // (.agents/proposals/0011-separable-documentation-and-workflow.md,
+    // "The groups"), keyed by skill name.
+    const expected: Record<string, { group: string; invocation: string }> = {
+      "seams-adopt": { group: "foundation", invocation: "operator" },
+      "seams-document": { group: "foundation", invocation: "agent" },
+      "seams-orient": { group: "foundation", invocation: "agent" },
+      "seams-overview": { group: "docs", invocation: "operator" },
+      "seams-plan": { group: "docs", invocation: "operator" },
+      "seams-propose": { group: "docs", invocation: "operator" },
+      "seams-quickstart": { group: "foundation", invocation: "any" },
+      "seams-reconcile": { group: "docs", invocation: "operator" },
+      "seams-route": { group: "workflow", invocation: "operator" },
+      "seams-shape": { group: "handoff", invocation: "agent" },
+      "seams-track": { group: "handoff", invocation: "agent" },
+      "seams-work": { group: "workflow", invocation: "agent" },
+    };
+    const byName = new Map(listBundledSkills().map((skill) => [skill.name, skill]));
+    assert.deepEqual(new Set(byName.keys()), new Set(Object.keys(expected)));
+    for (const [name, wanted] of Object.entries(expected)) {
+      const skill = byName.get(name);
+      assert.ok(skill);
+      assert.equal(skill.group, wanted.group, `${name} group`);
+      assert.equal(skill.invocation, wanted.invocation, `${name} invocation`);
+    }
+  });
+
+  it("validates the invocation value and rejects a missing or unknown one", () => {
+    for (const invocation of ["operator", "agent", "any"]) {
+      assert.equal(skillInvocation("seams-x", { invocation }), invocation);
+    }
+    assert.throws(
+      () => skillInvocation("seams-x", {}),
+      /seams-x carries no metadata\.invocation/,
+    );
+    assert.throws(
+      () => skillInvocation("seams-x", { invocation: "robot" }),
+      /seams-x carries the unknown metadata\.invocation "robot"/,
+    );
   });
 
   it("returns a stable hash across calls", () => {
@@ -147,7 +194,20 @@ describe("seams skills list", () => {
     for (const skill of envelope.skills) {
       assert.ok(skill.description.length > 0);
       assert.equal(typeof skill.installation.state, "string");
+      // Group and invocation are additive fields; the installation state and
+      // description above are unchanged.
+      assert.ok(typeof skill.group === "string", `${skill.name} group`);
+      assert.ok(
+        ["operator", "agent", "any"].includes(skill.invocation),
+        `${skill.name} invocation`,
+      );
     }
+    const document = envelope.skills.find((s: { name: string }) => s.name === "seams-document");
+    assert.equal(document.group, "foundation");
+    assert.equal(document.invocation, "agent");
+    const plan = envelope.skills.find((s: { name: string }) => s.name === "seams-plan");
+    assert.equal(plan.group, "docs");
+    assert.equal(plan.invocation, "operator");
   });
 
   it("prints each skill as a name bullet with its description nested under it", () => {
@@ -165,6 +225,61 @@ describe("seams skills list", () => {
       result.stdout,
       /^  - Set up seams in a new project, or move an existing project's documentation and work tracking to seams:/m,
     );
+  });
+
+  it("prints each skill's human group label and invocation under its name", () => {
+    const result = run(["skills", "list"], { cwd: dir });
+    assert.equal(result.status, 0);
+    // The four verification skills from the task body, with the human labels
+    // the accepted proposal's group table uses.
+    assert.match(
+      result.stdout,
+      /^- `seams-document`$\n^  - Group: Shared foundation$\n^  - Invocation: agent$/m,
+    );
+    assert.match(
+      result.stdout,
+      /^- `seams-plan`$\n^  - Group: Documentation and planning$\n^  - Invocation: operator$/m,
+    );
+    assert.match(
+      result.stdout,
+      /^- `seams-track`$\n^  - Group: Shared shaping and hand-off$\n^  - Invocation: agent$/m,
+    );
+    assert.match(
+      result.stdout,
+      /^- `seams-route`$\n^  - Group: Implementation workflow$\n^  - Invocation: operator$/m,
+    );
+    // Every skill carries both facts, in bundle order, matching the proposal
+    // table for all twelve skills.
+    const groups = [...result.stdout.matchAll(/^  - Group: (.+)$/gm)].map((m) => m[1]);
+    assert.deepEqual(groups, [
+      "Shared foundation",
+      "Shared foundation",
+      "Shared foundation",
+      "Documentation and planning",
+      "Documentation and planning",
+      "Documentation and planning",
+      "Shared foundation",
+      "Documentation and planning",
+      "Implementation workflow",
+      "Shared shaping and hand-off",
+      "Shared shaping and hand-off",
+      "Implementation workflow",
+    ]);
+    const invocations = [...result.stdout.matchAll(/^  - Invocation: (.+)$/gm)].map((m) => m[1]);
+    assert.deepEqual(invocations, [
+      "operator",
+      "agent",
+      "agent",
+      "operator",
+      "operator",
+      "operator",
+      "any",
+      "operator",
+      "operator",
+      "agent",
+      "agent",
+      "agent",
+    ]);
   });
 });
 
