@@ -683,7 +683,7 @@ describe("seams skills check and update (commands)", () => {
     runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
     result = check();
     assert.equal(result.status, 0);
-    assert.match(result.stdout, /seams-orient · pi: ok/);
+    assert.match(result.stdout, /- `seams-orient` — pi: ok/);
 
     // The JSON envelope mirrors the classification.
     const json = runJson(env, ["--json", "skills", "check"]);
@@ -700,7 +700,7 @@ describe("seams skills check and update (commands)", () => {
     writeFileSync(installed, readFileSync(installed, "utf8") + "\n<!-- hand edit -->\n");
     result = check();
     assert.equal(result.status, 1);
-    assert.match(result.stdout, /seams-orient · pi: modified/);
+    assert.match(result.stdout, /- `seams-orient` — pi: modified/);
     // Update never touches the modified copy.
     result = run(env, ["skills", "update"]);
     assert.equal(result.status, 1);
@@ -711,10 +711,10 @@ describe("seams skills check and update (commands)", () => {
     rmSync(path.join(env.project, ".agents", "skills", "seams-orient"), { recursive: true });
     result = check();
     assert.equal(result.status, 1);
-    assert.match(result.stdout, /seams-orient · pi: missing/);
+    assert.match(result.stdout, /- `seams-orient` — pi: missing/);
     result = run(env, ["skills", "update"]);
     assert.equal(result.status, 0, `update failed:\n${result.stderr}`);
-    assert.match(result.stdout, /seams-orient → pi: updated \(missing\)/);
+    assert.match(result.stdout, /\| seams-orient \| pi \| updated \(missing\) \|/);
     result = check();
     assert.equal(result.status, 0);
     // A second update has nothing to do.
@@ -776,7 +776,7 @@ describe("seams skills check and update (commands)", () => {
     const update = run(env, ["skills", "update"]);
     assert.equal(update.status, 1);
     assert.ok(existsSync(path.join(stray, "SKILL.md")), "the stray copy still exists");
-    assert.match(update.stdout, /seams-legacy · claude-code: untracked/);
+    assert.match(update.stdout, /- `seams-legacy` — claude-code: untracked/);
   });
 
   it("an explicit --agent selection limits check to that agent", () => {

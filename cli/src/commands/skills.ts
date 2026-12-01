@@ -24,7 +24,14 @@ import { checkSkills, updateSkills } from "../skills/check.ts";
 import type { CheckEntry, UpdateTarget } from "../skills/check.ts";
 import { UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
 import type { AgentId, InstallMode, Scope } from "../skills/install.ts";
-import { jsonEnvelope, printJson, printText } from "../output.ts";
+import {
+  jsonEnvelope,
+  markdownBullet,
+  markdownTable,
+  printJson,
+  printText,
+  squashWhitespace,
+} from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 import { formatBundledSkill } from "./init.ts";
 import { installExitCode, installPayload, installReportLines } from "./install.ts";
@@ -90,10 +97,24 @@ function runList(ctx: CommandContext, args: string[]): number | Promise<number> 
         );
         return 0;
       }
+      const states = new Map<string, string>();
       for (const skill of skills) {
         const status = statuses.get(skill.name);
-        const state = status === undefined ? "not-installed" : status.state.replace("not-installed", "not installed");
-        printText(`  ${skill.name} · ${skill.description} · ${state}`);
+        // The JSON state is `not-installed`; text reads it as two words.
+        const state = status === undefined ? "not installed" : status.state.replace("not-installed", "not installed");
+        states.set(skill.name, state);
+      }
+      // The one state every skill shares, or undefined when they mix. A
+      // shared state is stated once above the list instead of on every row.
+      const shared = skills.length > 0 && new Set(states.values()).size === 1
+        ? states.values().next().value
+        : undefined;
+      if (shared !== undefined) printText(`State: ${shared}`);
+      for (const skill of skills) {
+        let row = `\`${skill.name}\` — ${squashWhitespace(skill.description)}`;
+        const state = states.get(skill.name);
+        if (shared === undefined && state !== undefined) row += ` · ${state}`;
+        printText(markdownBullet(row));
       }
       return 0;
     })
@@ -208,13 +229,17 @@ const CHECK_OPTIONS = {
   agent: { type: "string", multiple: true },
 } as const;
 
-/** Text for one classified copy: `skill · agent: state path` plus both versions' paths when attention is needed. */
+/**
+ * One Markdown bullet for one classified copy, beginning with the backticked
+ * skill name: `skill — agent: state`, the note, and the installed and bundled
+ * paths when attention is needed.
+ */
 function entryLine(entry: CheckEntry): string {
   const versions = entry.state === "ok"
     ? ""
     : ` · installed: ${entry.path}${entry.bundledPath === undefined ? "" : ` · bundled: ${entry.bundledPath}`}`;
-  const note = entry.note === undefined ? "" : ` · ${entry.note}`;
-  return `  ${entry.skill} · ${entry.agent}: ${entry.state}${note}${versions}`;
+  const note = entry.note === undefined ? "" : ` · ${squashWhitespace(entry.note)}`;
+  return markdownBullet(`\`${entry.skill}\` — ${entry.agent}: ${entry.state}${note}${versions}`);
 }
 
 async function runCheck(ctx: CommandContext, args: string[]): Promise<number> {
@@ -258,6 +283,9 @@ async function runCheck(ctx: CommandContext, args: string[]): Promise<number> {
     return 0;
   }
   for (const entry of report.entries) printText(entryLine(entry));
+  // The summary follows the list, so a blank line keeps it its own paragraph
+  // instead of a lazy continuation of the last bullet.
+  printText("");
   const counts = new Map<string, number>();
   for (const entry of report.entries) counts.set(entry.state, (counts.get(entry.state) ?? 0) + 1);
   const summary = [...counts.entries()]
@@ -319,14 +347,22 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
     return incomplete || report.kept.length > 0 ? 1 : 0;
   }
 
-  for (const target of report.targets) {
-    const detail = target.detail === undefined ? "" : ` (${target.detail})`;
-    const action = report.dryRun
-      ? `would update (${target.reason})`
-      : target.action === "updated"
-        ? `updated (${target.reason})`
-        : `${target.action} (${target.reason})${detail}`;
-    printText(`  ${target.skill} → ${target.agent}: ${action} ${target.path}`);
+  if (report.targets.length > 0) {
+    // The target list is truly rectangular (skill, agent, action, path), so
+    // it is a Markdown table; the blank line keeps it its own block.
+    printText(markdownTable(
+      ["Skill", "Agent", "Action", "Path"],
+      report.targets.map((target) => {
+        const detail = target.detail === undefined ? "" : ` (${target.detail})`;
+        const action = report.dryRun
+          ? `would update (${target.reason})`
+          : target.action === "updated"
+            ? `updated (${target.reason})`
+            : `${target.action} (${target.reason})${detail}`;
+        return [target.skill, target.agent, action, target.path];
+      }),
+    ).join("\n"));
+    printText("");
   }
   if (report.dryRun) {
     if (report.targets.length === 0) printText("Nothing to update from the running package.");
@@ -336,6 +372,9 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
   if (report.kept.length > 0) {
     printText("Left for manual reconciliation:");
     for (const entry of report.kept) printText(entryLine(entry));
+    // The summary follows the list, so a blank line keeps it its own
+    // paragraph instead of a lazy continuation of the last bullet.
+    printText("");
   }
   const counts = { updated: 0, skipped: 0, failed: 0 };
   for (const target of report.targets) {

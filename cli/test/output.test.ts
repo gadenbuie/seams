@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatBytes, markdownBullet, markdownHeading } from "../src/output.ts";
+import { formatBytes, markdownBullet, markdownHeading, markdownTable } from "../src/output.ts";
 
 describe("markdownHeading", () => {
   it("makes a level-2 heading from a fixed label", () => {
@@ -37,6 +37,29 @@ describe("markdownHeading", () => {
 describe("markdownBullet", () => {
   it("makes one list item from text", () => {
     assert.equal(markdownBullet("`docs/design/vision.md` — Vision (1.9 kB)"), "- `docs/design/vision.md` — Vision (1.9 kB)");
+  });
+});
+
+describe("markdownTable", () => {
+  it("makes a header row, a rule, and one row per record", () => {
+    assert.deepEqual(
+      markdownTable(["Skill", "Agent"], [["seams-orient", "pi"]]),
+      ["| Skill | Agent |", "| --- | --- |", "| seams-orient | pi |"],
+    );
+  });
+
+  it("escapes a pipe in a cell so a dynamic value cannot add a column", () => {
+    assert.deepEqual(
+      markdownTable(["A", "B"], [["left | right", "b"]]),
+      ["| A | B |", "| --- | --- |", "| left \\| right | b |"],
+    );
+  });
+
+  it("collapses a multi-line value to one cell", () => {
+    assert.deepEqual(
+      markdownTable(["A"], [["one\ntwo"]]),
+      ["| A |", "| --- |", "| one two |"],
+    );
   });
 });
 
