@@ -29,7 +29,7 @@ Read commands never write files and never use the network. `list`, `find`, `read
 
 `quickstart` prints the bundled `seams-quickstart` skill's text with the project's homes: `readBundledSkill` in `cli/src/skills/bundled.ts` supplies the skill, and each `<!-- seams:locations -->` ... `<!-- /seams:locations -->` block is replaced wholesale with a block whose homes come from `loadProject` in `cli/src/config.ts`, per key with the conventional fallback.
 Without a manifest, the command prints the skill text unchanged with the marker lines removed, and the marker pair never reaches the output. `cli/test/quickstart.test.ts` covers the interpolation, the per-key fallback, and the unchanged text.
-The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` and `skills update` replace skill copies that seams itself recorded. `init` installs the bundled skills and prints instructions. `reconcile` writes only the file `--manifest-out` names.
+The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` and `skills update` replace skill copies that seams itself recorded. `init` installs the bundled skills and prints instructions; at project scope it leaves `seams-adopt` out, and at global scope it keeps the skill. `reconcile` writes only the file `--manifest-out` names.
 No command accepts a proposal, edits canon, or edits the body of an existing document.
 Noninteractive calls never open a prompt: `init` runs its interactive setup only at a terminal without a known harness, and agent mode never prompts.
 
@@ -99,6 +99,8 @@ It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-
 - `check` runs only the mechanical checks in `cli/src/check/index.ts` (frontmatter, numbering, status, manifest, links, index coverage, skill references); the frontmatter, manifest, and links checks leave the optional notes home alone, requiring no note metadata, warning about no missing notes directory, and not scanning notes' links, because a dangling link in uncommitted scratch is not a finding; formatting and project-specific checks stay with the project's own tooling.
 - `doctor` reports and never writes, and never claims that a harness loaded a skill or that documentation agrees with code.
 - `init` in agent mode never prompts, never scaffolds canon, and never writes the manifest; adoption is the `seams-adopt` skill's work.
+- `init` never installs `seams-adopt` at project scope (`initSkillNames` in `cli/src/commands/init.ts`): the skill runs once in a project, and the handoff inlines its full text, so the installed copy serves no purpose and nothing needs uninstalling.
+  A global install keeps the skill, because one home install serves many projects. `cli/test/init.test.ts` covers both scopes, the dry-run selection, and the unchanged handoff.
 - `skills install` and `skills update` always pass an explicit agent selection, from `--agent` or from detection, and never overwrite a modified, untracked, or divergent copy.
 
 ## Maintenance cautions
