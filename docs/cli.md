@@ -66,7 +66,7 @@ seams init [--agent] [--scope project|global] [--dry-run]
 Options:
 
 - `--agent`: Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent.
-- `--scope <scope>`: Install for this project or for the current user.
+- `--scope <scope>`: Install for this project or for the current user; a project install leaves the single-use `seams-adopt` skill out and hands its text to the agent, and a global install keeps the skill because one home install serves many projects.
   The value is one of project, global.
 - `--dry-run`: Run the preflight and write nothing.
 

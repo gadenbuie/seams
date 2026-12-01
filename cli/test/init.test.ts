@@ -4,6 +4,11 @@
  * selection from the running-inside environment signals, the non-TTY
  * fallback, and dry runs.
  *
+ * A project-scope install selects every bundled skill except `seams-adopt`
+ * (the adoption follow-through proposal): the skill runs once in a project
+ * and its text reaches the agent in the handoff, so no installed copy is
+ * needed. A global-scope install keeps every bundled skill.
+ *
  * Every CLI run uses a temporary HOME and a temporary project directory, with
  * the detection variables pointed into the temporary home before the child
  * process (and so before the library, which captures the home directory at
@@ -28,18 +33,24 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
-import { readBundledSkill } from "../src/skills/bundled.ts";
+import { readBundledSkill, listBundledSkills } from "../src/skills/bundled.ts";
 import {
   agentInstructions,
   chooseInitMode,
   formatBundledSkill,
   humanNextSteps,
+  initSkillNames,
   insideAgentSignals,
   promptForChoices,
   PromptAbortedError,
 } from "../src/commands/init.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
+
+/** Every bundled skill name, in sorted order. */
+const allSkills = listBundledSkills().map((skill) => skill.name).sort();
+/** What a project-scope init installs: every bundled skill except seams-adopt. */
+const projectSkills = allSkills.filter((name) => name !== "seams-adopt");
 
 /** One isolated environment: a temporary home and a temporary project. */
 interface TestEnv {
@@ -265,18 +276,36 @@ describe("formatBundledSkill", () => {
   });
 });
 
+describe("initSkillNames", () => {
+  it("a project install selects every bundled skill except seams-adopt", () => {
+    assert.deepEqual(initSkillNames("project"), projectSkills);
+  });
+
+  it("a global install takes every bundled skill, so it passes no list", () => {
+    assert.equal(initSkillNames("global"), undefined);
+  });
+});
+
 describe("seams init (agent mode)", () => {
-  it("installs the skills for the detected harnesses and hands adoption to the agent", () => {
+  it("installs every bundled skill except seams-adopt, and hands adoption to the agent", () => {
     const env = makeEnv();
     markers(env, { pi: true });
     const result = run(env, ["init", "--agent"]);
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Agents detected: pi/);
-    assert.match(result.stdout, /Installed 10, unchanged 0, skipped 0, failed 0\./);
+    assert.match(
+      result.stdout,
+      new RegExp(`Installed ${projectSkills.length}, unchanged 0, skipped 0, failed 0\\.`),
+    );
     assert.ok(
-      existsSync(path.join(env.project, ".agents", "skills", "seams-adopt", "SKILL.md")),
-      "the skills are installed",
+      !existsSync(path.join(env.project, ".agents", "skills", "seams-adopt")),
+      "seams-adopt is never installed at project scope",
+    );
+    assert.deepEqual(
+      readdirSync(path.join(env.project, ".agents", "skills")).sort(),
+      projectSkills,
+      "the other bundled skills are installed",
     );
     // Agent mode never scaffolds canon, writes the project manifest, or
     // migrates documents: only the skill installation and its records exist.
@@ -373,6 +402,15 @@ describe("seams init (agent mode)", () => {
       existsSync(path.join(env.home, ".agents", "skills", "seams-adopt", "SKILL.md")),
       "the global copy exists in the temporary home",
     );
+    // A global install serves many projects, so it keeps every bundled skill.
+    assert.deepEqual(
+      [...new Set(report.install.targets.map((target: { skill: string }) => target.skill))].sort(),
+      allSkills,
+    );
+    // The handoff still inlines the skill's full text at global scope.
+    const skill = readBundledSkill("seams-adopt");
+    assert.ok(skill !== undefined);
+    assert.ok(report.instructions.endsWith(formatBundledSkill(skill)));
     const meta = JSON.parse(
       readFileSync(path.join(env.home, ".agents", "seams-skills.json"), "utf8"),
     );
@@ -416,6 +454,26 @@ describe("seams init (agent mode)", () => {
       "a dry run must not claim the skills are installed");
   });
 
+  it("a dry run reports the same selection as a real install, seams-adopt only at global scope", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+
+    const project = runJson(env, ["--json", "init", "--agent", "--dry-run"]);
+    assert.deepEqual(
+      [...new Set(project.install.targets.map((target: { skill: string }) => target.skill))].sort(),
+      projectSkills,
+      "a project-scope dry run reports every bundled skill except seams-adopt",
+    );
+
+    const global = runJson(env, ["--json", "init", "--agent", "--scope", "global", "--dry-run"]);
+    assert.deepEqual(
+      [...new Set(global.install.targets.map((target: { skill: string }) => target.skill))].sort(),
+      allSkills,
+      "a global-scope dry run reports every bundled skill",
+    );
+    assert.deepEqual(readdirSync(env.project).sort(), []);
+  });
+
   it("instructions note skipped or failed targets instead of claiming success", () => {
     const env = makeEnv();
     markers(env, { pi: true });
@@ -443,9 +501,10 @@ describe("seams init (agent mode)", () => {
     assert.equal(report.install.scope, "project");
     assert.equal(report.install.mode, "copy");
     assert.deepEqual(report.install.agents, ["pi"]);
-    assert.equal(report.install.targets.length, 10);
+    assert.equal(report.install.targets.length, projectSkills.length);
     for (const target of report.install.targets) {
       assert.equal(target.action, "install");
+      assert.notEqual(target.skill, "seams-adopt");
     }
     const skill = readBundledSkill("seams-adopt");
     assert.ok(skill !== undefined);
