@@ -434,13 +434,10 @@ describe("the installed tarball", () => {
     const headings = result.stdout
       .split("\n")
       .filter((line) => line.startsWith("## "));
-    assert.deepEqual(headings, [
-      "## Canon",
-      "## Overviews — memory (verify against code)",
-      "## Proposals",
-      "## Plans",
-    ]);
-    assert.ok(result.stdout.includes("docs/design/vision.md"), "no line for docs/design/vision.md");
+    assert.deepEqual(headings, ["## Canon", "## Overviews", "## Proposals", "## Plans"]);
+    assert.ok(result.stdout.includes("Note: verify important claims against code."));
+    assert.ok(result.stdout.includes("Base path: `docs/design/`"));
+    assert.ok(result.stdout.includes("`vision.md`"), "no line for docs/design/vision.md");
   });
 
   it("supports notes with the shipped schema and CLI", () => {
@@ -463,11 +460,17 @@ describe("the installed tarball", () => {
 
     const notes = runSeams(docs, ["list", "--type", "notes"], { cli: installedCli(project) });
     assert.equal(notes.status, 0, notes.stderr);
-    // The note authority is stated once in the heading, not on every row.
-    assert.match(notes.stdout, /^## Notes — note \(not authorization\)$/m);
+    // The note authority and scratch-pad caveat are stated once in the note
+    // line under the heading, not on every row.
+    assert.match(notes.stdout, /^## Notes$/m);
     assert.match(
       notes.stdout,
-      /^- `_dev\/notes\/scratch\.md` — Scratch pad \(\d+(\.\d+)? B\)$/m,
+      /^Note: notes are local working notes kept for a limited time; they authorize nothing\.$/m,
+    );
+    assert.match(notes.stdout, /^Base path: `_dev\/notes\/`$/m);
+    assert.match(
+      notes.stdout,
+      /^- `scratch\.md` \(\d+(\.\d+)? B\) — Scratch pad$/m,
     );
   });
 

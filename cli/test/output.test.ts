@@ -12,32 +12,6 @@ describe("markdownHeading", () => {
   it("makes a level-2 heading from a fixed label", () => {
     assert.equal(markdownHeading("Proposals"), "## Proposals");
   });
-
-  it("states a hoisted value once in the heading", () => {
-    assert.equal(
-      markdownHeading("Overviews", "memory (verify against code)"),
-      "## Overviews — memory (verify against code)",
-    );
-  });
-
-  it("omits a hoisted value that repeats the heading label", () => {
-    assert.equal(markdownHeading("Canon", "canon"), "## Canon");
-    assert.equal(markdownHeading("Notes", "notes"), "## Notes");
-  });
-
-  it("keeps a hoisted value that only resembles the heading label", () => {
-    assert.equal(
-      markdownHeading("Notes", "note (not authorization)"),
-      "## Notes — note (not authorization)",
-    );
-  });
-
-  it("collapses a hoisted value to one line so it cannot add structure", () => {
-    assert.equal(
-      markdownHeading("Proposals", "draft\n## Fake proposal"),
-      "## Proposals — draft ## Fake proposal",
-    );
-  });
 });
 
 describe("markdownBullet", () => {

@@ -31,28 +31,19 @@ export function printText(text: string): void {
 
 /**
  * A `##` Markdown group heading with a fixed label from the code, never
- * document text, so the label cannot inject structure.
- *
- * `hoisted` states a value once for the whole group instead of on every row,
- * e.g. the authority every document in the group shares. A hoisted value can
- * be document text, so it is collapsed to one line and cannot add structure;
- * it is left out when it says the same thing as the label:
- * `markdownHeading("Canon", "canon")` is just `## Canon`, because the heading
- * already states the value.
+ * document text, so the label cannot inject structure. What a whole group
+ * shares, such as an authority label, is stated once in a note line or row
+ * under the heading rather than in the heading text.
  */
-export function markdownHeading(label: string, hoisted?: string): string {
-  const collapsed = hoisted !== undefined ? squashWhitespace(hoisted) : undefined;
-  const suffix =
-    collapsed !== undefined && collapsed !== "" && collapsed.toLowerCase() !== label.toLowerCase()
-      ? ` — ${collapsed}`
-      : "";
-  return `## ${label}${suffix}`;
+export function markdownHeading(label: string): string {
+  return `## ${label}`;
 }
 
 /**
- * One Markdown list item. Begin `text` with the leading value in backticks
- * (a path, a `path:line`), so a dynamic value later in the text cannot change
- * the list structure.
+ * One Markdown list item. Begin `text` with the value that anchors the item,
+ * a backticked path where there is one, so a dynamic value later in the text
+ * cannot change the list structure. A caller that nests an item's remaining
+ * fields as sub-bullets keeps every value squashed to one line.
  */
 export function markdownBullet(text: string): string {
   return `- ${text}`;
