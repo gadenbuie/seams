@@ -35,7 +35,11 @@ const VERSION = JSON.parse(readFileSync(path.join(packageDir, "package.json"), "
 function optionLines(name: string, option: OptionDoc): string[] {
   const flag = `--${name}`;
   const form = option.value === undefined ? `\`${flag}\`` : `\`${flag} ${option.value}\``;
-  const sentences = [`${form}: ${option.description}`];
+  // A description may hold several sentences; every sentence after the first
+  // goes on its own indented line, the shape mdformat-sembr requires.
+  const sentences = option.description.split(/(?<=\.)\s+/).map((sentence, index) =>
+    index === 0 ? `${form}: ${sentence}` : sentence,
+  );
   if (option.choices !== undefined) {
     sentences.push(`The value is one of ${option.choices.join(", ")}.`);
   }

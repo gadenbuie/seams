@@ -65,7 +65,8 @@ seams init [--scope project|global] [--dry-run] [--agent]
 
 Options:
 
-- `--agent`: Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent. Also available as a global flag before the command name.
+- `--agent`: Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent.
+  Also available as a global flag before the command name.
 - `--scope <scope>`: Install for this project or for the current user.
   The value is one of project, global.
 - `--dry-run`: Run the preflight and write nothing.
