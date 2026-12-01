@@ -1145,6 +1145,332 @@ describe("skills update", () => {
   });
 });
 
+describe("update preserves the recorded selection and backfills the required skill", () => {
+  /** Rewrite the metadata file at `metaFile` without its `groups` field. */
+  function stripGroups(metaFile: string): void {
+    const legacy = JSON.parse(readFileSync(metaFile, "utf8")) as Record<string, unknown>;
+    delete legacy.groups;
+    writeFileSync(metaFile, JSON.stringify(legacy, null, 2) + "\n");
+  }
+
+  /**
+   * A bundle like version 1 (the pre-group fixture skills) plus the required
+   * shared skill, so a legacy installation can be updated without any other
+   * skill changing.
+   */
+  function legacyBundle(): string {
+    const dir = mkdtempSync(path.join(tmpdir(), "seams-legacy-bundle-"));
+    cpSync(FIXTURE_V1, dir, { recursive: true });
+    cpSync(path.join(FIXTURE_V2, "seams-document"), path.join(dir, "seams-document"), {
+      recursive: true,
+    });
+    return dir;
+  }
+
+  it("adds only the required shared skill to a legacy installation and keeps its absence", async () => {
+    const project = tempProject();
+    const bundle = legacyBundle();
+    try {
+      await installFixture(project, FIXTURE_V1);
+      stripGroups(path.join(project, ".agents", "seams-skills.json"));
+      const metaFile = path.join(project, ".agents", "seams-skills.json");
+      const before = readFileSync(metaFile, "utf8");
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: bundle });
+      assert.deepEqual(
+        report.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [["seams-document", "pi", "required", "updated"]],
+      );
+      assert.deepEqual(report.kept, []);
+      assert.equal(report.metaUpdated, true);
+
+      const meta = readMeta(project, "project");
+      // Exactly one skill joins the records, and the pre-group installation
+      // keeps the field's absence instead of gaining a selection value.
+      assert.deepEqual(Object.keys(meta.skills).sort(), ["seams-document", "seams-orient", "seams-work"]);
+      assert.equal(meta.groups, undefined);
+      // No destination is invented: nothing appears for an agent no record
+      // names.
+      assert.ok(!existsSync(path.join(project, ".claude", "skills", "seams-document")));
+
+      // The next update has nothing to do and rewrites no metadata.
+      const afterFile = readFileSync(metaFile, "utf8");
+      const again = await updateSkills({ cwd: project, scope: "project", sourceDir: bundle });
+      assert.deepEqual(again.targets, []);
+      assert.equal(again.metaUpdated, false);
+      assert.equal(readFileSync(metaFile, "utf8"), afterFile);
+
+      const after = await checkSkills({ cwd: project, scope: "project", sourceDir: bundle });
+      assert.equal(after.entries.every((e) => e.state === "ok"), true);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+      rmSync(bundle, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a fresh docs-only selection exactly and adds no workflow skill", async () => {
+    const project = tempProject();
+    try {
+      await installSkills({ cwd: project, scope: "project", mode: "copy", agents: ["pi"], groups: ["docs"] });
+      const metaFile = path.join(project, ".agents", "seams-skills.json");
+      const before = readFileSync(metaFile, "utf8");
+
+      const report = await updateSkills({ cwd: project, scope: "project" });
+      assert.deepEqual(report.targets, []);
+      assert.deepEqual(report.kept, []);
+      assert.equal(report.metaUpdated, false);
+      assert.equal(readFileSync(metaFile, "utf8"), before, "nothing changed at all");
+
+      const meta = readMeta(project, "project");
+      assert.deepEqual(meta.groups, ["docs"]);
+      assert.ok(meta.skills["seams-document"], "the shared skill is part of the selection");
+      assert.equal(meta.skills["seams-route"], undefined, "no workflow skill is recorded");
+      assert.equal(meta.skills["seams-work"], undefined, "no workflow skill is recorded");
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a fresh workflow-only selection exactly and adds no documentation skill", async () => {
+    const project = tempProject();
+    try {
+      await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "copy",
+        agents: ["pi"],
+        groups: ["workflow"],
+      });
+      const metaFile = path.join(project, ".agents", "seams-skills.json");
+      const before = readFileSync(metaFile, "utf8");
+
+      const report = await updateSkills({ cwd: project, scope: "project" });
+      assert.deepEqual(report.targets, []);
+      assert.deepEqual(report.kept, []);
+      assert.equal(report.metaUpdated, false);
+      assert.equal(readFileSync(metaFile, "utf8"), before, "nothing changed at all");
+
+      const meta = readMeta(project, "project");
+      assert.deepEqual(meta.groups, ["workflow"]);
+      assert.ok(meta.skills["seams-document"], "the shared skill is part of the selection");
+      assert.equal(meta.skills["seams-overview"], undefined, "no docs skill is recorded");
+      assert.equal(meta.skills["seams-plan"], undefined, "no docs skill is recorded");
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a combined selection full-compatible and an explicit selection custom", async () => {
+    const combined = tempProject();
+    const custom = tempProject();
+    try {
+      await installSkills({ cwd: combined, scope: "project", mode: "copy", agents: ["pi"], groups: ["docs", "workflow"] });
+      const combinedReport = await updateSkills({ cwd: combined, scope: "project" });
+      assert.deepEqual(combinedReport.targets, []);
+      assert.deepEqual(combinedReport.kept, []);
+      assert.equal(combinedReport.metaUpdated, false);
+      const combinedMeta = readMeta(combined, "project");
+      assert.deepEqual(combinedMeta.groups, ["docs", "workflow"]);
+
+      await installSkills({ cwd: custom, scope: "project", mode: "copy", agents: ["pi"], skills: ["seams-orient"] });
+      const customReport = await updateSkills({ cwd: custom, scope: "project" });
+      // An empty custom selection still counts as a non-empty installation:
+      // the required shared skill is added, and the selection stays custom.
+      assert.deepEqual(
+        customReport.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [["seams-document", "pi", "required", "updated"]],
+      );
+      const customMeta = readMeta(custom, "project");
+      assert.deepEqual(customMeta.groups, [], "the custom selection stays empty");
+      assert.deepEqual(Object.keys(customMeta.skills).sort(), ["seams-document", "seams-orient"]);
+    } finally {
+      rmSync(combined, { recursive: true, force: true });
+      rmSync(custom, { recursive: true, force: true });
+    }
+  });
+
+  it("an installation with no recorded skills gains nothing", async () => {
+    const emptyFile = tempProject();
+    const noFile = tempProject();
+    try {
+      // An existing metadata file with no records: nothing is added, and the
+      // file is not rewritten.
+      const metaFile = path.join(emptyFile, ".agents", "seams-skills.json");
+      mkdirSync(path.dirname(metaFile), { recursive: true });
+      writeFileSync(
+        metaFile,
+        JSON.stringify({
+          schemaVersion: 1,
+          package: "@grrrck/seams",
+          packageVersion: "0.0.0",
+          scope: "project",
+          skills: {},
+        }) + "\n",
+      );
+      const before = readFileSync(metaFile, "utf8");
+      const report = await updateSkills({ cwd: emptyFile, scope: "project" });
+      assert.deepEqual(report.targets, []);
+      assert.deepEqual(report.kept, []);
+      assert.equal(report.metaUpdated, false);
+      assert.equal(readFileSync(metaFile, "utf8"), before);
+
+      // No metadata file at all: update writes nothing and creates none.
+      const noReport = await updateSkills({ cwd: noFile, scope: "project" });
+      assert.deepEqual(noReport.targets, []);
+      assert.deepEqual(noReport.kept, []);
+      assert.equal(noReport.metaUpdated, false);
+      assert.ok(!existsSync(path.join(noFile, ".agents", "seams-skills.json")));
+    } finally {
+      rmSync(emptyFile, { recursive: true, force: true });
+      rmSync(noFile, { recursive: true, force: true });
+    }
+  });
+
+  it("backfills at every recorded agent's destination", async () => {
+    const project = tempProject();
+    try {
+      await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "symlink",
+        agents: ["claude-code", "pi"],
+        skills: ["seams-orient"],
+        sourceDir: FIXTURE_V1,
+      });
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.deepEqual(
+        report.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [
+          ["seams-orient", "claude-code", "outdated", "updated"],
+          ["seams-orient", "pi", "outdated", "updated"],
+          ["seams-document", "claude-code", "required", "updated"],
+          ["seams-document", "pi", "required", "updated"],
+        ],
+      );
+      assert.ok(existsSync(path.join(project, ".agents", "skills", "seams-document", "SKILL.md")));
+      assert.ok(
+        lstatSync(path.join(project, ".claude", "skills", "seams-document")).isSymbolicLink(),
+      );
+      const meta = readMeta(project, "project");
+      assert.deepEqual(meta.skills["seams-document"].agents.sort(), ["claude-code", "pi"]);
+      assert.equal(meta.skills["seams-document"].mode, "symlink");
+
+      const after = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.equal(after.entries.every((e) => e.state === "ok"), true);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("a dry run plans the backfill and writes nothing", async () => {
+    const project = tempProject();
+    try {
+      await installFixture(project, FIXTURE_V1);
+      const metaFile = path.join(project, ".agents", "seams-skills.json");
+      const before = readFileSync(metaFile, "utf8");
+
+      const dry = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2, dryRun: true });
+      assert.deepEqual(
+        dry.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [
+          ["seams-orient", "pi", "outdated", "planned"],
+          ["seams-document", "pi", "required", "planned"],
+        ],
+      );
+      assert.equal(dry.metaUpdated, false);
+      assert.ok(!existsSync(path.join(project, ".agents", "skills", "seams-document")));
+      assert.equal(readFileSync(metaFile, "utf8"), before);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("adopts a byte-identical copy of the required skill without writing files", async () => {
+    const project = tempProject();
+    try {
+      await installFixture(project, FIXTURE_V1);
+      const dest = path.join(project, ".agents", "skills", "seams-document");
+      cpSync(path.join(FIXTURE_V2, "seams-document"), dest, { recursive: true });
+      const before = readFileSync(path.join(dest, "SKILL.md"), "utf8");
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      // The outdated recorded copy is updated as before; the identical copy
+      // of the required skill is untracked, so it is adopted like any other
+      // adoptable copy: recorded, with no file written.
+      assert.deepEqual(
+        report.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [
+          ["seams-document", "codex", "adoptable", "adopted"],
+          ["seams-document", "pi", "adoptable", "adopted"],
+          ["seams-orient", "pi", "outdated", "updated"],
+        ],
+      );
+      assert.equal(report.metaUpdated, true);
+      assert.equal(readFileSync(path.join(dest, "SKILL.md"), "utf8"), before);
+      const meta = readMeta(project, "project");
+      assert.deepEqual(meta.skills["seams-document"].agents.sort(), ["codex", "pi"]);
+      assert.equal(meta.skills["seams-document"].hash, skillFolderHash(path.join(FIXTURE_V2, "seams-document")));
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a differing copy of the required skill for manual reconciliation", async () => {
+    const project = tempProject();
+    try {
+      await installFixture(project, FIXTURE_V1);
+      const dest = path.join(project, ".agents", "skills", "seams-document");
+      cpSync(path.join(FIXTURE_V2, "seams-document"), dest, { recursive: true });
+      const file = path.join(dest, "SKILL.md");
+      writeFileSync(file, readFileSync(file, "utf8") + "\n<!-- hand edit -->\n");
+      const before = readFileSync(file, "utf8");
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      // The outdated recorded copy is updated as before; the differing copy
+      // of the required skill is kept for manual reconciliation and nothing
+      // is recorded for it.
+      assert.deepEqual(
+        report.targets.map((t) => [t.skill, t.reason, t.action]),
+        [["seams-orient", "outdated", "updated"]],
+      );
+      assert.deepEqual(
+        report.kept.map((e) => [e.skill, e.agent, e.state]),
+        [
+          ["seams-document", "codex", "unmanaged"],
+          ["seams-document", "pi", "unmanaged"],
+        ],
+      );
+      assert.equal(report.metaUpdated, true);
+      assert.equal(readFileSync(file, "utf8"), before, "the copy was not touched");
+      const meta = readMeta(project, "project");
+      assert.equal(meta.skills["seams-document"], undefined, "nothing was recorded for the differing copy");
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("check stays read-only and reports no finding for an unrecorded required skill", async () => {
+    const project = tempProject();
+    try {
+      await installFixture(project, FIXTURE_V1);
+      const check = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      // The recorded copies are the only entries: the missing required skill
+      // is not a check finding, and check created nothing.
+      assert.deepEqual(
+        check.entries.map((e) => [e.skill, e.state]),
+        [
+          ["seams-orient", "outdated"],
+          ["seams-work", "ok"],
+        ],
+      );
+      assert.ok(!existsSync(path.join(project, ".agents", "skills", "seams-document")));
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("seams skills check and update (commands)", () => {
   it("collapses copies that share a state and destination onto one line", () => {
     const env = makeEnv();
@@ -1190,11 +1516,13 @@ describe("seams skills check and update (commands)", () => {
     result = check();
     assert.equal(result.status, 1);
     assert.match(result.stdout, /^seams-orient\n  \[modified\] pi: /m);
-    // Update never touches the modified copy.
+    // Update never touches the modified copy, and the same update adds the
+    // required shared skill the explicit-skill installation lacks.
     result = run(env, ["skills", "update"]);
     assert.equal(result.status, 1);
     assert.ok(readFileSync(installed, "utf8").includes("hand edit"));
     assert.match(result.stdout, /Left for manual reconciliation:/);
+    assert.match(result.stdout, /\| seams-document \| pi \| added \(required shared skill\) \|/);
 
     // A missing copy is repaired by update and reported by check.
     rmSync(path.join(env.project, ".agents", "skills", "seams-orient"), { recursive: true });
