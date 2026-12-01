@@ -240,9 +240,10 @@ function run(ctx: CommandContext): number {
       printText(line);
     }
   }
-  // The notices follow the list, so a blank line keeps them their own
-  // paragraphs instead of lazy continuations of the last bullet.
-  if (groups.length > 0) printText("");
+  // The notices follow whatever came before them, so a blank line keeps
+  // them their own paragraphs instead of lazy continuations of the last
+  // bullet or the no-references line.
+  printText("");
   if (omitted > 0) printText(`Showing ${shown} of ${total} references.`);
   for (const warning of warnings) {
     process.stderr.write(`warning: ${warning}\n`);

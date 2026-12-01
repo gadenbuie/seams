@@ -571,6 +571,29 @@ describe("seams reconcile", () => {
     }
   });
 
+  it("separates the closing notes from the empty sections on a clean tree", () => {
+    const cwd = gitRepo();
+    const git = (args: string[]): void => {
+      const result = spawnSync(
+        "git",
+        ["-c", "user.email=t@example.com", "-c", "user.name=t", ...args],
+        { cwd, encoding: "utf8" },
+      );
+      assert.equal(result.status, 0, `git ${args.join(" ")} failed: ${result.stderr}`);
+    };
+    // Commit the working tree's changes so every evidence section is empty.
+    // The fixture's broken link stays an error finding, so the exit stays 1.
+    git(["add", "-A"]);
+    git(["commit", "-m", "settle"]);
+    const result = run(["reconcile", "--since", "HEAD"], cwd);
+    assert.equal(result.status, 1);
+    // The empty sections print the plain none line, and the closing notes
+    // are their own paragraphs, not a continuation of the last none line.
+    // Broken links keeps its one finding bullet, so none appears five times.
+    assert.equal(result.stdout.split("none").length, 6);
+    assert.match(result.stdout, /\nnone\n\nNo state was changed: /);
+  });
+
   it("excludes notes from the reference report", () => {
     const cwd = gitRepo();
     // A scratch note that references a changed file: without the notes

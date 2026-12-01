@@ -328,6 +328,9 @@ describe("seams impact, notes", () => {
       "No references found for: src/only-note.ts",
       "These are candidates for review, not proof that a document is stale.",
     ]);
+    // The note follows the no-references line after a blank line, so the
+    // two sentences render as their own paragraphs, not one.
+    assert.match(result.stdout, /No references found for[^\n]*\n\nThese are candidates/);
 
     const { status, json } = impactJson(["src/only-note.ts"], cwd);
     assert.equal(status, 0);

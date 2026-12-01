@@ -558,18 +558,11 @@ function run(ctx: CommandContext): number {
     printText(`(${manifest.candidates.omitted} more omitted)`);
   }
 
-  // The closing notices follow the lists, so a blank line keeps them their
-  // own paragraphs instead of lazy continuations of the last bullet.
-  if (
-    manifest.changedFiles.committed.items.length > 0 ||
-    manifest.changedFiles.uncommitted.items.length > 0 ||
-    grouped.groups.length > 0 ||
-    brokenLinks.items.length > 0 ||
-    indexCoverage.items.length > 0 ||
-    manifest.candidates.items.length > 0
-  ) {
-    printText("");
-  }
+  // The closing notices follow the Candidates section, which always prints
+  // something (its bullets or the plain none line), so a blank line keeps
+  // them their own paragraphs instead of lazy continuations of the line
+  // above them.
+  printText("");
   if (values["manifest-out"] !== undefined) {
     printText(`Manifest written to ${path.resolve(process.cwd(), values["manifest-out"])}.`);
   }
