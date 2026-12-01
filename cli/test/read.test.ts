@@ -241,7 +241,7 @@ describe("seams read", () => {
 });
 
 describe("seams read outline", () => {
-  it("prints each heading with its range and byte size", () => {
+  it("prints the outline as a Markdown table with one row per heading", () => {
     const cwd = copyFixture("read-project");
     const result = run(["read", "outline", "docs/design/invariants.md"], cwd);
     assert.equal(result.status, 0);
@@ -250,13 +250,17 @@ describe("seams read outline", () => {
     const out = result.stdout.split("\n").filter((line) => line.length > 0);
     assert.equal(out[0], "docs/design/invariants.md · canon");
     assert.deepEqual(
-      out.slice(1).map((line) => line.replace(/ · \d+ bytes/, "")),
+      out
+        .slice(1)
+        .map((line) => line.replace(/\| \d+(\.\d+)? (?:B|kB|MB) \|/, "| size |")),
       [
-        "  5-23 · # Invariants",
-        "  9-12 · ## First",
-        "  13-20 · ## Second",
-        "  17-20 · ### Nested",
-        "  21-23 · ## Third",
+        "| Lines | Bytes | Heading |",
+        "| --- | --- | --- |",
+        "| 5-23 | size | # Invariants |",
+        "| 9-12 | size | ## First |",
+        "| 13-20 | size | ## Second |",
+        "| 17-20 | size | ### Nested |",
+        "| 21-23 | size | ## Third |",
       ],
     );
   });
@@ -307,12 +311,16 @@ describe("seams read outline", () => {
     const out = accepted.stdout.split("\n").filter((line) => line.length > 0);
     assert.equal(out[0], ".agents/proposals/0001-accepted.md · accepted proposal");
     assert.deepEqual(
-      out.slice(1).map((line) => line.replace(/ · \d+ bytes/, "")),
+      out
+        .slice(1)
+        .map((line) => line.replace(/\| \d+(\.\d+)? (?:B|kB|MB) \|/, "| size |")),
       [
-        "  6-23 · # Accepted proposal",
-        "  13-16 · ## Setup",
-        "  17-23 · ## Usage",
-        "  21-23 · ### Details",
+        "| Lines | Bytes | Heading |",
+        "| --- | --- | --- |",
+        "| 6-23 | size | # Accepted proposal |",
+        "| 13-16 | size | ## Setup |",
+        "| 17-23 | size | ## Usage |",
+        "| 21-23 | size | ### Details |",
       ],
     );
 
@@ -325,7 +333,17 @@ describe("seams read outline", () => {
     const result = run(["read", "outline", "outline"], cwd);
     assert.equal(result.status, 0);
     assert.ok(result.stdout.startsWith("docs/design/outline · canon\n"));
-    assert.ok(result.stdout.includes("  5-7 ·"));
+    assert.ok(result.stdout.includes("| 5-7 |"));
+  });
+
+  it("escapes a pipe in a heading so it cannot add a table column", () => {
+    const cwd = copyFixture("read-project");
+    const result = run(["read", "outline", "docs/design/pipes.md"], cwd);
+    assert.equal(result.status, 0);
+    const rows = result.stdout.split("\n").filter((line) => line.startsWith("| "));
+    // Header, separator, and one row per heading.
+    assert.equal(rows.length, 4);
+    assert.match(rows[3] ?? "", /^\| \d+-\d+ \| \d+(\.\d+)? B \| ## A \\| B \|$/);
   });
 
   it("exits 2 when outline combines with a selector or takes extra arguments", () => {
@@ -381,7 +399,7 @@ describe("seams read, notes", () => {
     assert.equal(result.stderr, "");
     const out = result.stdout.split("\n").filter((line) => line.length > 0);
     assert.equal(out[0], "_dev/notes/scratch.md · note (not authorization)");
-    assert.match(out[1], /  1-4 · \d+ bytes · # Scratch pad/);
+    assert.match(out[3], /^\| 1-4 \| \d+(\.\d+)? B \| # Scratch pad \|$/);
   });
 
   it("prefers the shared home when a note shares its name", () => {

@@ -1,7 +1,7 @@
 /**
  * `seams read`: print a whole document, one section, or one inclusive line
  * range. `seams read outline <document>` prints the document's headings with
- * their line ranges and byte sizes.
+ * their line ranges and byte sizes as a Markdown table.
  *
  * A document is a repo-relative path, or a path inside any configured home.
  * A repo-relative path that exists is the document; a bare name that then
@@ -19,7 +19,7 @@ import { findRoot, loadProject, PATH_KEYS, SHARED_PATH_KEYS, type Project } from
 import { authorityOf, type DocType } from "../docs/discover.ts";
 import { parseFrontmatter } from "../docs/frontmatter.ts";
 import { outline, type DocLine, type Heading } from "../docs/outline.ts";
-import { jsonEnvelope, printJson, printText } from "../output.ts";
+import { jsonEnvelope, formatBytes, printJson, printText } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const USAGE = [
@@ -208,6 +208,11 @@ function printSelection(
   return 0;
 }
 
+/** Collapse internal whitespace so one heading stays one table row. */
+function squashWhitespace(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
 function printOutline(
   ctx: CommandContext,
   docPath: string,
@@ -231,8 +236,16 @@ function printOutline(
     return 0;
   }
   printText(`${docPath} · ${authority ?? "untyped"}`);
-  for (const h of headings) {
-    printText(`  ${h.start}-${h.end} · ${h.bytes} bytes · ${"#".repeat(h.level)} ${h.title}`);
+  if (headings.length > 0) {
+    printText("| Lines | Bytes | Heading |");
+    printText("| --- | --- | --- |");
+    for (const h of headings) {
+      // The heading level stays visible as its `#`s inside the cell; a `|` in
+      // the title is escaped so document text cannot add a column, and the
+      // title is squashed so one heading stays one row.
+      const title = squashWhitespace(h.title).replace(/\|/g, "\\|");
+      printText(`| ${h.start}-${h.end} | ${formatBytes(h.bytes)} | ${"#".repeat(h.level)} ${title} |`);
+    }
   }
   return 0;
 }
