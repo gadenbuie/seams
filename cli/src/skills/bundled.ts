@@ -21,6 +21,11 @@ export interface BundledFile {
   bytes: number;
 }
 
+/** The `metadata.invocation` values a bundled skill may carry. */
+export const SKILL_INVOCATIONS = ["operator", "agent", "any"] as const;
+
+export type SkillInvocation = (typeof SKILL_INVOCATIONS)[number];
+
 /** One bundled skill, as `skills list` shows it. */
 export interface BundledSkill {
   name: string;
@@ -33,6 +38,12 @@ export interface BundledSkill {
    * installing the wrong set.
    */
   group?: string;
+  /**
+   * The skill's `metadata.invocation` from SKILL.md, validated to one of
+   * `operator`, `agent`, or `any`. `skills list` shows it so users can see
+   * who may invoke each skill without reading the frontmatter.
+   */
+  invocation: SkillInvocation;
   /** Every file in the skill folder, in sorted path order (`SKILL.md` first). */
   files: BundledFile[];
   /**
@@ -92,6 +103,28 @@ export function contentHash(files: { path: string; content: string }[]): string 
   return hash.digest("hex");
 }
 
+/**
+ * Read and validate a skill's `metadata.invocation`. Every bundled skill must
+ * carry one of the three invocation values: a missing or unknown value would
+ * show the wrong invocation in `skills list`, so it throws instead.
+ */
+export function skillInvocation(skillName: string, metadata: unknown): SkillInvocation {
+  const value =
+    typeof metadata === "object" && metadata !== null
+      ? (metadata as { invocation?: unknown }).invocation
+      : undefined;
+  if (typeof value === "string" && (SKILL_INVOCATIONS as readonly string[]).includes(value)) {
+    return value as SkillInvocation;
+  }
+  throw new Error(
+    `The bundled skill ${skillName} carries ${
+      value === undefined
+        ? "no metadata.invocation"
+        : `the unknown metadata.invocation "${value}"`
+    } (expected one of ${SKILL_INVOCATIONS.join(", ")})`,
+  );
+}
+
 /** Every bundled skill, in name order. */
 export function listBundledSkills(): BundledSkill[] {
   const dir = bundledSkillsDir();
@@ -118,6 +151,7 @@ export function listBundledSkills(): BundledSkill[] {
         typeof (metadata as { group?: unknown }).group === "string"
           ? (metadata as { group: string }).group
           : undefined,
+      invocation: skillInvocation(name, metadata),
       files,
       hash: contentHash(contents),
     };

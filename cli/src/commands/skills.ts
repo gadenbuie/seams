@@ -2,9 +2,9 @@
  * `seams skills`: inspect, install, and update the skills bundled with the
  * running package.
  *
- * `skills list` names each bundled skill in a scope, with its description
- * nested under its name; the installation state stays with `skills check`
- * and the JSON output.
+ * `skills list` names each bundled skill in a scope, with its group,
+ * invocation, and description nested under its name; the installation state
+ * stays with `skills check` and the JSON output.
  * `skills get <name>` prints one skill and its bundled references and assets,
  * or returns their contents and paths in JSON, without installing anything.
  * `skills install` installs the bundled skills through the `skills` library,
@@ -54,6 +54,23 @@ interface Subcommand {
 
 const USAGE = "Usage: seams skills <list | get | install | check | update> [options]";
 
+/**
+ * The human label for each bundled `metadata.group` value, as the accepted
+ * proposal's group table (`.agents/proposals/0011-separable-documentation-and-workflow.md`,
+ * "The groups") names them. The JSON payload keeps the machine value; only
+ * the text list renders the label. An unknown value falls back to itself.
+ */
+const GROUP_LABELS: Record<string, string> = {
+  foundation: "Shared foundation",
+  docs: "Documentation and planning",
+  handoff: "Shared shaping and hand-off",
+  workflow: "Implementation workflow",
+};
+
+function groupLabel(group: string): string {
+  return GROUP_LABELS[group] ?? group;
+}
+
 function usageError(message: string): number {
   const map = subcommandMap();
   const lines = Object.keys(map).sort().map((name) => `  ${name.padEnd(10)} ${map[name].summary}`);
@@ -97,6 +114,10 @@ function runList(ctx: CommandContext, args: string[]): number | Promise<number> 
               return {
                 name: skill.name,
                 description: skill.description,
+                // Group and invocation carry the stable machine values; the
+                // text list below renders the group's human label.
+                group: skill.group,
+                invocation: skill.invocation,
                 installation:
                   status === undefined
                     ? { state: "not-installed" }
@@ -108,10 +129,14 @@ function runList(ctx: CommandContext, args: string[]): number | Promise<number> 
         return 0;
       }
       for (const skill of skills) {
-        // The name anchors the row and the description nests under it; the
-        // tracking state stays out of the text list, so `skills check` and
-        // the JSON envelope are the only places it appears.
+        // The name anchors the row and the group, invocation, and description
+        // nest under it; the tracking state stays out of the text list, so
+        // `skills check` and the JSON envelope are the only places it appears.
         printText(markdownBullet(`\`${skill.name}\``));
+        if (skill.group !== undefined) {
+          printText(`  ${markdownBullet(`Group: ${groupLabel(skill.group)}`)}`);
+        }
+        printText(`  ${markdownBullet(`Invocation: ${skill.invocation}`)}`);
         if (skill.description !== "") {
           printText(`  ${markdownBullet(squashWhitespace(skill.description))}`);
         }
@@ -482,7 +507,7 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
 
 function subcommandMap(): Record<string, Subcommand> {
   return {
-    list: { summary: "list the bundled skills", run: runList },
+    list: { summary: "list the bundled skills with their groups and invocation", run: runList },
     get: { summary: "print a bundled skill and its references and assets", run: runGet },
     install: { summary: "install the bundled skills for agent(s)", run: runInstall },
     check: { summary: "classify every installed skill copy against the running package", run: runCheck },
