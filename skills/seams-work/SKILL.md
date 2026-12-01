@@ -18,6 +18,7 @@ You do not decide what to build, and you do not change canon.
 
 1. Read the project's `AGENTS.md` to find where canon lives, which tracker it uses, and how to run checks.
    Use `seams-track` for the tracker.
+   When the project is new to you, `<skills>/seams-quickstart/SKILL.md` gives a short orientation.
 
 1. Find the work item.
    A direct request from the operator authorizes the change, and it still needs a record.

@@ -28,7 +28,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
-import { readBundledSkill } from "../src/skills/bundled.ts";
+import { listBundledSkills, readBundledSkill } from "../src/skills/bundled.ts";
 import {
   agentInstructions,
   chooseInitMode,
@@ -40,6 +40,9 @@ import {
 } from "../src/commands/init.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
+
+/** Every bundled skill is an install target, so the count follows the source. */
+const SKILL_COUNT = listBundledSkills().length;
 
 /** One isolated environment: a temporary home and a temporary project. */
 interface TestEnv {
@@ -273,7 +276,7 @@ describe("seams init (agent mode)", () => {
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Agents detected: pi/);
-    assert.match(result.stdout, /Installed 10, unchanged 0, skipped 0, failed 0\./);
+    assert.match(result.stdout, new RegExp(`Installed ${SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
     assert.ok(
       existsSync(path.join(env.project, ".agents", "skills", "seams-adopt", "SKILL.md")),
       "the skills are installed",
@@ -443,7 +446,7 @@ describe("seams init (agent mode)", () => {
     assert.equal(report.install.scope, "project");
     assert.equal(report.install.mode, "copy");
     assert.deepEqual(report.install.agents, ["pi"]);
-    assert.equal(report.install.targets.length, 10);
+    assert.equal(report.install.targets.length, SKILL_COUNT);
     for (const target of report.install.targets) {
       assert.equal(target.action, "install");
     }

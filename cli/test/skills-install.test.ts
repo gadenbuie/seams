@@ -28,11 +28,14 @@ import {
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
-import { bundledSkillsDir } from "../src/skills/bundled.ts";
+import { bundledSkillsDir, listBundledSkills } from "../src/skills/bundled.ts";
 import { skillFolderHash } from "../src/skills/hash.ts";
 import { installSkills } from "../src/skills/install.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
+
+/** Every bundled skill is an install target, so the count follows the source. */
+const SKILL_COUNT = listBundledSkills().length;
 
 /** One isolated environment: a temporary home and a temporary project. */
 interface TestEnv {
@@ -182,12 +185,12 @@ describe("seams skills install", () => {
     );
 
     // Every bundled skill is installed for every detected agent.
-    assert.equal(report.targets.length, 30);
+    assert.equal(report.targets.length, SKILL_COUNT * 3);
     for (const target of report.targets) {
       assert.equal(target.action, "install");
     }
     const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(Object.keys(meta.skills).length, 10);
+    assert.equal(Object.keys(meta.skills).length, SKILL_COUNT);
     assert.deepEqual(meta.skills["seams-work"].agents, ["claude-code", "codex", "pi"]);
   });
 
@@ -496,7 +499,7 @@ describe("install layer internals", () => {
         agents: ["pi"],
       });
       assert.equal(report.source, bundledSkillsDir());
-      assert.equal(report.targets.length, 10);
+      assert.equal(report.targets.length, SKILL_COUNT);
       assert.equal(report.detected, false);
       for (const target of report.targets) {
         assert.ok(existsSync(path.join(target.path, "SKILL.md")), target.path);
