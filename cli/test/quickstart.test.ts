@@ -1,0 +1,117 @@
+/**
+ * Tests for `seams quickstart`: the printed text with and without a manifest,
+ * the marker pair never appearing in the output, the `--json` envelope, and
+ * the clean error for a missing bundled skill.
+ *
+ * The manifest cases run against fixture projects: `list-custom` overrides
+ * three homes and leaves two to the per-key conventional fallback, and
+ * `custom` overrides two homes including the overviews. The no-manifest case
+ * compares against the bundled skill's own text, so a change to the skill
+ * file moves the expectation with it.
+ */
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { parseFrontmatter } from "../src/docs/frontmatter.ts";
+import { readBundledSkill } from "../src/skills/bundled.ts";
+import { runQuickstart } from "../src/commands/quickstart.ts";
+import { copyFixture } from "./helpers.ts";
+
+const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
+
+/** A fresh copy of one fixture project, so no test writes into the repository. */
+function fixtureProject(name: string): string {
+  return copyFixture(name);
+}
+
+function run(cwd: string, args: string[]) {
+  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8" });
+}
+
+/** The bundled skill's body: the text after the frontmatter block. */
+function skillBody(): string {
+  const skill = readBundledSkill("seams-quickstart");
+  assert.ok(skill !== undefined, "the seams-quickstart skill is bundled");
+  const content = skill.files.find((file) => file.path === "SKILL.md")?.content;
+  assert.ok(content !== undefined, "the skill holds a SKILL.md");
+  const { bodyStartLine } = parseFrontmatter(content);
+  return content.split(/\r?\n/).slice(bodyStartLine - 1).join("\n");
+}
+
+describe("seams quickstart", () => {
+  it("prints the skill text unchanged in a project without a manifest", () => {
+    const project = fixtureProject("default");
+    const result = run(project, ["quickstart"]);
+    assert.equal(result.status, 0);
+    // The conventional defaults pass through unchanged: the skill's own marked
+    // block minus its marker lines.
+    const expected = skillBody()
+      .replaceAll("<!-- seams:locations -->\n\n", "")
+      .replaceAll("<!-- /seams:locations -->\n\n", "");
+    assert.equal(result.stdout, expected);
+    assert.ok(result.stdout.includes("- **Canon** lives in `docs/design/`"));
+    assert.ok(result.stdout.includes("- **The tracker** is named in `AGENTS.md`."));
+    assert.ok(!result.stdout.includes("seams:locations"));
+    assert.ok(!result.stdout.startsWith("---"), "the frontmatter is not printed");
+  });
+
+  it("interpolates the manifest's homes and falls back per key (list-custom)", () => {
+    const project = fixtureProject("list-custom");
+    const result = run(project, ["quickstart"]);
+    assert.equal(result.status, 0);
+    assert.ok(result.stdout.includes("lives in `handbook/design/`"));
+    assert.ok(result.stdout.includes("live in `ideas/`"));
+    assert.ok(result.stdout.includes("live in `roadmaps/`"));
+    // The manifest omits overviews and notes, so each falls back to its own
+    // conventional default, exactly as loadProject resolves it.
+    assert.ok(result.stdout.includes("live in `docs/design/overviews/`"));
+    assert.ok(result.stdout.includes("live in `_dev/notes/`"));
+    assert.ok(!result.stdout.includes("seams:locations"));
+  });
+
+  it("interpolates an overridden overviews home (custom)", () => {
+    const project = fixtureProject("custom");
+    const result = run(project, ["quickstart"]);
+    assert.equal(result.status, 0);
+    assert.ok(result.stdout.includes("lives in `handbook/design/`"));
+    assert.ok(result.stdout.includes("live in `handbook/design/overviews/`"));
+    assert.ok(!result.stdout.includes("docs/design/"), "the overridden home is gone");
+    assert.ok(!result.stdout.includes("seams:locations"));
+  });
+
+  it("wraps the text in the standard JSON envelope with --json", () => {
+    const project = fixtureProject("list-custom");
+    const result = run(project, ["quickstart", "--json"]);
+    assert.equal(result.status, 0);
+    const payload = JSON.parse(result.stdout);
+    assert.equal(payload.schemaVersion, 1);
+    assert.equal(payload.command, "quickstart");
+    assert.equal(payload.text, run(project, ["quickstart"]).stdout);
+  });
+
+  it("reports a usage error for arguments and unknown options", () => {
+    const project = fixtureProject("default");
+    for (const args of [["extra"], ["--bogus"]]) {
+      const result = run(project, ["quickstart", ...args]);
+      assert.equal(result.status, 2, `expected exit 2 for ${args.join(" ")}`);
+      assert.match(result.stderr, /Usage: seams quickstart/);
+    }
+  });
+
+  it("reports a missing bundled skill as a clean error, not a crash", () => {
+    const errors: string[] = [];
+    const original = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: unknown) => {
+      errors.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      const code = runQuickstart({ json: false, args: [] }, () => undefined);
+      assert.equal(code, 1);
+    } finally {
+      process.stderr.write = original;
+    }
+    assert.match(errors.join(""), /is not bundled with this package/);
+  });
+});
