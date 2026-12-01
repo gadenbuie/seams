@@ -21,13 +21,7 @@ import path from "node:path";
 import { findRoot, loadProject, type Project } from "../config.ts";
 import { discoverDocuments, type DocType, type DocumentMeta } from "../docs/discover.ts";
 import { outline, type DocLine, type Heading } from "../docs/outline.ts";
-import {
-  jsonEnvelope,
-  markdownBullet,
-  printJson,
-  printText,
-  squashWhitespace,
-} from "../output.ts";
+import { jsonEnvelope, printJson, printText, squashWhitespace } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const TYPE_FLAGS = ["canon", "overviews", "proposals", "plans", "notes"] as const;
@@ -38,6 +32,15 @@ const FLAG_TO_TYPE: Record<(typeof TYPE_FLAGS)[number], DocType> = {
   proposals: "proposal",
   plans: "plan",
   notes: "note",
+};
+
+/** The `#` heading label each document type shows in grouped text output. */
+const TYPE_HEADINGS: Record<DocType, string> = {
+  canon: "Canon",
+  overview: "Overviews",
+  proposal: "Proposals",
+  plan: "Plans",
+  note: "Notes",
 };
 
 const DEFAULT_LIMIT = 10;
@@ -72,6 +75,8 @@ interface FindResult {
 
 /** A result before the output caps are applied, with its ranking data. */
 interface Candidate extends FindResult {
+  /** The document's type, used only to group text output. */
+  type: DocType;
   /** Query-word occurrences inside this result's section. */
   occurrences: number;
   excerptBytes: number;
@@ -188,18 +193,6 @@ function excerptAround(text: string, offset: number): string {
 }
 
 /**
- * Escape a leading Markdown block marker with a backslash, so an excerpt
- * cannot open a heading, quote, list, or fenced code block of its own inside
- * its bullet. The excerpt in JSON output keeps the raw text.
- */
-function escapeLeadingBlockMarker(excerpt: string): string {
-  // Three or more backticks or tildes open a fenced code block, so they need
-  // the same escape; one or two stay literal text.
-  if (/^[#+>\-*]/.test(excerpt) || /^[`~]{3,}/.test(excerpt)) return `\\${excerpt}`;
-  return excerpt.replace(/^(\d+)([.)])(?= |$)/, "$1\\$2");
-}
-
-/**
  * Collect one document's matching results: one per matching section, plus a
  * single fallback result anchored at the first body line when no section
  * matches but the title or description does.
@@ -225,6 +218,7 @@ function documentCandidates(
     const excerpt = excerptAround(text, section.first.offset);
     candidates.push({
       path: doc.path,
+      type: doc.type,
       heading: section.heading,
       line: section.first.line,
       excerpt,
@@ -250,6 +244,7 @@ function documentCandidates(
     );
     candidates.push({
       path: doc.path,
+      type: doc.type,
       heading: headings.length > 0 ? headings[0].title : null,
       line,
       excerpt,
@@ -436,29 +431,60 @@ function run(ctx: CommandContext): number {
   if (emitted.length === 0 && candidates.length === 0 && excluded === 0) {
     printText(`No matches for '${query}'.`);
   }
-  // The one authority every emitted result shares, or undefined when they
-  // mix or there are no results. A shared label is stated once above the
-  // list instead of on every row; the authority label carries the status for
-  // proposals and plans, so a draft never reads as accepted and an overview
-  // never reads as canon.
-  const authorities = new Set(emitted.map((result) => result.authority));
-  const sharedAuthority = authorities.size === 1 ? authorities.values().next().value : undefined;
-  if (sharedAuthority !== undefined) {
-    printText(`Authority: ${squashWhitespace(sharedAuthority)}`);
-  }
+  // Types and documents appear in ranked order. A type states a shared
+  // authority once; mixed statuses keep the authority with each document.
+  const lines: string[] = [];
+  const typeGroups = new Map<DocType, Candidate[]>();
   for (const result of emitted) {
-    let row = `\`${result.path}:${result.line}\` — ${squashWhitespace(result.heading ?? "(no heading)")}`;
-    if (sharedAuthority === undefined) row += ` · ${squashWhitespace(result.authority)}`;
-    printText(markdownBullet(row));
-    // The excerpt is a nested bullet quoting the matched document text, so
-    // its leading block marker is escaped and it cannot change the list.
-    printText(`  ${markdownBullet(escapeLeadingBlockMarker(result.excerpt))}`);
+    const group = typeGroups.get(result.type);
+    if (group === undefined) typeGroups.set(result.type, [result]);
+    else group.push(result);
   }
-  // The notices follow the list, so a blank line keeps them their own
-  // paragraphs instead of lazy continuations of the last bullet.
-  if (emitted.length > 0 && (excluded > 0 || omitted > 0)) printText("");
-  if (excluded > 0) printText(`Excluded by status: ${excluded} results.`);
-  if (omitted > 0) printText(`Showing ${emitted.length} of ${candidates.length} results.`);
+
+  for (const [type, typeResults] of typeGroups) {
+    if (lines.length > 0) lines.push("");
+    lines.push(`# ${TYPE_HEADINGS[type]}`, "");
+    const authorities = new Set(typeResults.map((result) => result.authority));
+    const sharedAuthority =
+      authorities.size === 1 ? authorities.values().next().value : undefined;
+    if (sharedAuthority !== undefined) {
+      lines.push(`Authority: ${squashWhitespace(sharedAuthority)}`, "");
+    }
+
+    const documentGroups = new Map<string, Candidate[]>();
+    for (const result of typeResults) {
+      const group = documentGroups.get(result.path);
+      if (group === undefined) documentGroups.set(result.path, [result]);
+      else group.push(result);
+    }
+    let documentIndex = 0;
+    for (const [documentPath, results] of documentGroups) {
+      if (documentIndex > 0) lines.push("");
+      lines.push(`## \`${documentPath}\``, "");
+      if (sharedAuthority === undefined) {
+        lines.push(`Authority: ${squashWhitespace(results[0].authority)}`, "");
+      }
+
+      // A fence longer than every backtick run in its excerpts keeps all
+      // quoted document text literal, however a Markdown renderer reads it.
+      let longestBacktickRun = 0;
+      for (const result of results) {
+        for (const match of result.excerpt.matchAll(/`+/g)) {
+          longestBacktickRun = Math.max(longestBacktickRun, match[0].length);
+        }
+      }
+      const fence = "`".repeat(Math.max(3, longestBacktickRun + 1));
+      lines.push(fence);
+      for (const result of results) lines.push(`${result.line}|${result.excerpt}`);
+      lines.push(fence);
+      documentIndex++;
+    }
+  }
+
+  if (emitted.length > 0 && (excluded > 0 || omitted > 0)) lines.push("");
+  if (excluded > 0) lines.push(`Excluded by status: ${excluded} results.`);
+  if (omitted > 0) lines.push(`Showing ${emitted.length} of ${candidates.length} results.`);
+  if (lines.length > 0) printText(lines.join("\n"));
   for (const warning of warnings) {
     process.stderr.write(`warning: ${warning}\n`);
   }
