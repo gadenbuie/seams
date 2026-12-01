@@ -90,6 +90,17 @@ Prefer small commands with explicit inputs and bounded output.
 An agent chooses what to look up and which documents to read.
 Tools handle deterministic checks and leave judgments about intent, meaning, and current behavior to the operator and agents.
 
+## Format plain-text output as Markdown
+
+Plain text that a tool prints for people and agents to read is Markdown, wherever reasonable.
+Single-line results, warnings, and text meant to be copied verbatim can stay plain.
+Markdown structure, such as headings, lists, and tables, states the shape of the output instead of leaving it to indentation or separators.
+State a value once where it clearly describes every item that shares it, rather than repeating it on each row.
+Prefer bulleted lists with at most two levels.
+Use a table only when the data is truly rectangular, so that every row has the same columns.
+
+Stable machine output, such as a JSON format, keeps its own contract and does not follow this principle.
+
 ## Maintain documentation with the work
 
 Documentation helps fresh agents and the operator understand the current system at a level that code can't provide on its own.
