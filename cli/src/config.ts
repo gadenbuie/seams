@@ -28,7 +28,13 @@ export interface ProjectManifest {
   $schema?: string;
   schemaVersion: number;
   seamsVersion: string;
-  paths?: Partial<Record<PathKey, string>>;
+  /**
+   * A `null` entry disables the home: the project deliberately does not use
+   * it, so nothing warns about the missing folder and nothing creates it.
+   * Only the homes a project can legitimately go without accept `null`:
+   * proposals, plans, and notes. Design and overviews are the seams core.
+   */
+  paths?: Partial<Record<PathKey, string | null>>;
   reconcile?: { lastReconciledRevision?: string | null };
 }
 
@@ -37,6 +43,8 @@ export type PathSource = "manifest" | "conventional";
 export interface Project {
   root: string;
   paths: ResolvedPaths;
+  /** The homes the manifest disables with a `null` path; empty otherwise. */
+  disabled: ReadonlySet<PathKey>;
   source: PathSource;
   manifest?: ProjectManifest;
 }
@@ -164,6 +172,7 @@ export function loadProject(root: string): Project {
     return {
       root: resolvedRoot,
       paths: resolvePaths(resolvedRoot, conventionalPaths(resolvedRoot)),
+      disabled: new Set(),
       source: "conventional",
     };
   }
@@ -180,13 +189,22 @@ export function loadProject(root: string): Project {
   const issues = manifestIssues(parsed, resolvedRoot);
   if (issues.length > 0) throw new ManifestError(issues);
 
-  const relative = {
-    ...conventionalPaths(resolvedRoot),
-    ...((parsed as ProjectManifest).paths ?? {}),
-  };
+  const manifestPaths = (parsed as ProjectManifest).paths ?? {};
+  const relative = { ...conventionalPaths(resolvedRoot) };
+  for (const key of PATH_KEYS) {
+    const value = manifestPaths[key];
+    if (typeof value === "string") relative[key] = value;
+    // A null entry disables the home: it keeps its conventional default in
+    // `paths` so every reader stays total, and `disabled` is the signal that
+    // the home must not be used.
+  }
+  const disabled = new Set(
+    (PATH_KEYS as readonly PathKey[]).filter((key) => manifestPaths[key] === null),
+  );
   return {
     root: resolvedRoot,
     paths: resolvePaths(resolvedRoot, relative),
+    disabled,
     source: "manifest",
     manifest: parsed as ProjectManifest,
   };
@@ -231,7 +249,9 @@ export function manifestIssues(manifest: unknown, root: string): string[] {
       : {};
   for (const key of PATH_KEYS) {
     const value = paths[key];
-    if (value === undefined) continue;
+    // `null` disables the home and is validated by the schema, which accepts
+    // it only for the homes a project can go without.
+    if (value === undefined || value === null) continue;
     const problem = pathProblem(key, value, root);
     if (problem) issues.push(problem);
   }

@@ -4,7 +4,9 @@
  *
  * A home that does not exist yet is a warning, not an error: a project can
  * adopt seams before it has written any overview or plan. The notes home is
- * optional and never warns. Through the command, an invalid manifest never
+ * optional and never warns. A home the manifest disables with a `null` path
+ * never warns either: its absence is deliberate, and the doctor reports the
+ * disabling as ok so the setting is visible. Through the command, an invalid manifest never
  * reaches this check, because loading the project fails first and the command
  * reports those issues itself; the check still re-validates so it stands on
  * its own.
@@ -36,6 +38,7 @@ function run(project: Project): Finding[] {
   // Only the shared homes warn when missing. Notes are optional and local:
   // an absent notes home is not a gap to create or a warning to fix.
   for (const key of SHARED_PATH_KEYS) {
+    if (project.disabled.has(key)) continue;
     const dir = project.paths[key];
     try {
       if (statSync(dir).isDirectory()) continue;

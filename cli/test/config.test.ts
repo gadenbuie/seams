@@ -154,6 +154,42 @@ describe("loadProject, manifest", () => {
     assert.equal(loaded.paths.design, path.join(project, "handbook", "design"));
   });
 
+  it("accepts a null plans path and records the home as disabled", () => {
+    const project = copyFixture("custom");
+    writeFileSync(
+      path.join(project, MANIFEST_RELATIVE_PATH),
+      JSON.stringify({
+        schemaVersion: 1,
+        seamsVersion: "0.1.0",
+        paths: { plans: null },
+      }),
+    );
+    const loaded = loadProject(project);
+    assert.equal(loaded.source, "manifest");
+    assert.deepEqual([...loaded.disabled], ["plans"]);
+    // The disabled home keeps its conventional default, so every reader stays
+    // total; `disabled` is the signal that the home must not be used.
+    assert.equal(relative(loaded).plans, ".agents/plans");
+  });
+
+  it("rejects a null design path: design and overviews cannot be disabled", () => {
+    const project = tempProject();
+    mkdirSync(path.join(project, ".agents"), { recursive: true });
+    writeFileSync(
+      path.join(project, MANIFEST_RELATIVE_PATH),
+      JSON.stringify({
+        schemaVersion: 1,
+        seamsVersion: "0.1.0",
+        paths: { design: null },
+      }),
+    );
+    assert.throws(() => loadProject(project), (error: unknown) => {
+      assert.ok(error instanceof ManifestError);
+      assert.match(error.message, /paths\/design/);
+      return true;
+    });
+  });
+
   it("rejects malformed JSON with a ManifestError", () => {
     const project = copyFixture("malformed");
     assert.throws(() => loadProject(project), (error: unknown) => {

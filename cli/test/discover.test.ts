@@ -190,6 +190,24 @@ describe("discoverDocuments", () => {
     ]);
   });
 
+  it("stays silent about a home the manifest disables", () => {
+    const project = copyFixture("list-project");
+    mkdirSync(path.join(project, ".agents"), { recursive: true });
+    writeFileSync(
+      path.join(project, ".agents", "seams.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        seamsVersion: "0.1.0",
+        paths: { plans: null },
+      }),
+    );
+    const { documents, warnings } = discoverDocuments(loadProject(project));
+    assert.equal(warnings.some((warning) => warning.includes("plans")), false);
+    assert.equal(documents.some((doc) => doc.type === "plan"), false);
+    // The other homes still contribute their documents and stay warning-free.
+    assert.equal(documents.some((doc) => doc.type === "canon"), true);
+  });
+
   it("follows custom homes from the manifest", () => {
     const { documents, warnings } = discoverFixture("list-custom");
     assert.deepEqual(

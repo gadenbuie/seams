@@ -175,8 +175,9 @@ function manifestArea(
 }
 
 /**
- * The paths area: the manifest check's missing-home warnings, or one error
- * when an invalid manifest leaves the homes unknown.
+ * The paths area: one ok line per home the manifest disables, the manifest
+ * check's missing-home warnings for the rest, or one error when an invalid
+ * manifest leaves the homes unknown.
  */
 function pathsArea(project: Project | undefined, findings: Finding[]): DoctorArea {
   if (project === undefined) {
@@ -189,16 +190,29 @@ function pathsArea(project: Project | undefined, findings: Finding[]): DoctorAre
     ]);
   }
   const missing = findings.filter((finding) => finding.severity === "warning");
+  // A home the manifest disables is a deliberate absence, not a gap: say so,
+  // so the operator can see the manifest setting took effect.
+  const disabled = SHARED_PATH_KEYS.filter((key) => project.disabled.has(key)).map((key) => ({
+    status: "ok" as const,
+    message: `the '${key}' home is disabled in the manifest`,
+  }));
   if (missing.length === 0) {
-    return makeArea("paths", [{ status: "ok", message: "every documentation home exists" }]);
+    return makeArea("paths", [
+      ...(disabled.length > 0
+        ? disabled
+        : [{ status: "ok" as const, message: "every documentation home exists" }]),
+    ]);
   }
   return makeArea(
     "paths",
-    missing.map((finding) => ({
-      status: "warning" as const,
-      message: finding.message,
-      hint: "create the missing home, or point the manifest's 'paths' at where it lives",
-    })),
+    [
+      ...disabled,
+      ...missing.map((finding) => ({
+        status: "warning" as const,
+        message: finding.message,
+        hint: "create the missing home, or point the manifest's 'paths' at where it lives",
+      })),
+    ],
   );
 }
 

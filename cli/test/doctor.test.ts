@@ -444,6 +444,38 @@ describe("seams doctor", () => {
     assert.equal(json.errors, 0);
   });
 
+  it("reports a home the manifest disables as ok, not missing", () => {
+    const env = makeEnv();
+    const cwd = fixtureProject(env, "check-missing-path");
+    writeFileSync(
+      path.join(cwd, ".agents", "seams.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        seamsVersion: "0.1.0",
+        paths: {
+          design: "docs/design",
+          overviews: "docs/design/overviews",
+          proposals: ".agents/proposals",
+          plans: null,
+        },
+      }) + "\n",
+    );
+
+    const { status, json } = runDoctor(cwd, env);
+    assert.equal(status, 0);
+    const paths = json.areas[1];
+    assert.equal(paths.status, "warning");
+    assert.deepEqual(
+      paths.lines.map((line) => [line.status, line.message]),
+      [
+        ["ok", "the 'plans' home is disabled in the manifest"],
+        ["warning", "the 'overviews' home does not exist yet: docs/design/overviews"],
+        ["warning", "the 'proposals' home does not exist yet: .agents/proposals"],
+      ],
+    );
+    assert.equal(json.errors, 0);
+  });
+
   it("includes the skills state, with counts and repair hints", async () => {
     const env = makeEnv();
     const cwd = fixtureProject(env, "check-good");

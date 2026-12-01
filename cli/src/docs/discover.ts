@@ -283,7 +283,9 @@ function repoRelative(project: Project, dir: string): string {
  *
  * A home folder that does not exist contributes no documents and one warning,
  * except the optional notes home, which stays silent: notes are local and may
- * not exist. Canon, proposals, and plans list the top level of their home;
+ * not exist. A home the manifest disables stays silent for the same reason in
+ * stronger form: the manifest says the project does not use it. Canon,
+ * proposals, and plans list the top level of their home;
  * proposals and plans also accept a folder document: a direct child folder
  * holding an `index.md` contributes that `index.md` as the document.
  * overviews and notes nest.
@@ -296,6 +298,9 @@ export function discoverDocuments(
   const warnings: string[] = [];
 
   for (const home of HOMES) {
+    // A home the manifest disables contributes no documents and no warning:
+    // its absence is deliberate, recorded in the manifest itself.
+    if (project.disabled.has(home.pathKey)) continue;
     const dir = project.paths[home.pathKey];
     let stats: ReturnType<typeof statSync>;
     try {

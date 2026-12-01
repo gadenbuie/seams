@@ -15,7 +15,13 @@
  */
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { findRoot, loadProject, type PathKey, type Project } from "../config.ts";
+import {
+  findRoot,
+  loadProject,
+  MANIFEST_REPO_PATH,
+  type PathKey,
+  type Project,
+} from "../config.ts";
 import { parseFrontmatter } from "../docs/frontmatter.ts";
 import { readBundledSkill, type BundledSkillContent } from "../skills/bundled.ts";
 import { jsonEnvelope, printJson } from "../output.ts";
@@ -49,23 +55,29 @@ function displayPath(project: Project, key: PathKey): string {
 /**
  * The replacement block for the skill's marked block: the same bullets the
  * skill's block carries, with each home interpolated from the homes
- * `loadProject` resolved, per key with the conventional fallback. Used in
- * every project, manifest or not. The tracker bullet is carried as static
+ * `loadProject` resolved, per key with the conventional fallback. A home the
+ * manifest disables says so instead of naming a folder nothing creates. Used
+ * in every project, manifest or not. The tracker bullet is carried as static
  * text, because the command never reads `AGENTS.md`.
  */
 function locationsBlock(project: Project): string {
   const home = (key: PathKey): string => `\`${displayPath(project, key)}\``;
+  const disabled = (key: PathKey, label: string): string =>
+    `- **${label}** are disabled in this project: \`${MANIFEST_REPO_PATH}\` sets \`paths.${key}\` to null.`;
   return [
     `- **Canon** lives in ${home("design")}: the vision, the principles, and the invariants.`,
     "  Invariants bind every change, and only the operator changes canon.",
     `- **Design overviews** live in ${home("overviews")}: maintained explanations of the current system.`,
     "  They are memory, not canon, so check their claims against the code and tests.",
-    `- **Proposals** live in ${home("proposals")}: ideas and decisions worked out with the operator.`,
-    "  A proposal authorizes nothing until its status is accepted.",
-    `- **Plans** live in ${home("plans")}: analysis and context for linked work.`,
-    "  They carry working weight only and never change direction on their own.",
-    `- **Notes** live in ${home("notes")}: experiments, research, and background.`,
-    "  They are the lowest-weight memory, they authorize nothing, and they stay out of general listings and searches.",
+    project.disabled.has("proposals")
+      ? disabled("proposals", "Proposals")
+      : `- **Proposals** live in ${home("proposals")}: ideas and decisions worked out with the operator.\n  A proposal authorizes nothing until its status is accepted.`,
+    project.disabled.has("plans")
+      ? disabled("plans", "Plans")
+      : `- **Plans** live in ${home("plans")}: analysis and context for linked work.\n  They carry working weight only and never change direction on their own.`,
+    project.disabled.has("notes")
+      ? disabled("notes", "Notes")
+      : `- **Notes** live in ${home("notes")}: experiments, research, and background.\n  They are the lowest-weight memory, they authorize nothing, and they stay out of general listings and searches.`,
     "- **The tracker** is named in `AGENTS.md`.",
     "  Every piece of work has one record there: the objective, the progress, the decisions, and the evidence.",
   ].join("\n");

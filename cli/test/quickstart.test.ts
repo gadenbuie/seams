@@ -97,6 +97,27 @@ describe("seams quickstart", () => {
     assert.ok(!result.stdout.includes("seams:locations"));
   });
 
+  it("describes a home the manifest disables instead of naming its folder", () => {
+    const project = fixtureProject("list-custom");
+    mkdirSync(path.join(project, ".agents"), { recursive: true });
+    writeFileSync(
+      path.join(project, ".agents", "seams.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        seamsVersion: "0.1.0",
+        paths: { plans: null, notes: "roadmaps" },
+      }),
+    );
+    const result = run(project, ["quickstart"]);
+    assert.equal(result.status, 0);
+    assert.ok(result.stdout.includes("- **Plans** are disabled in this project:"));
+    assert.ok(result.stdout.includes("sets `paths.plans` to null"));
+    assert.ok(!result.stdout.includes(".agents/plans/"), "the disabled home is gone");
+    // An enabled home keeps its ordinary bullet and follow-up line.
+    assert.ok(result.stdout.includes("- **Proposals** live in `.agents/proposals/`"));
+    assert.ok(!result.stdout.includes("seams:locations"));
+  });
+
   it("prints the same text as the no-manifest case when the manifest records the default homes", () => {
     // A manifest whose paths equal the conventional defaults must print
     // exactly what the no-manifest case prints: the same homes, the same

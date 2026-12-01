@@ -15,7 +15,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import path from "node:path";
-import { findRoot, loadProject, type Project } from "../config.ts";
+import {
+  findRoot,
+  loadProject,
+  MANIFEST_REPO_PATH,
+  type PathKey,
+  type Project,
+} from "../config.ts";
 import { topLevelMarkdownEntries } from "../docs/discover.ts";
 import { parseFrontmatter } from "../docs/frontmatter.ts";
 import { bundledSkillsDir } from "../skills/bundled.ts";
@@ -208,6 +214,19 @@ function relativePath(project: Project, file: string): string {
   return path.relative(project.root, file).split(path.sep).join("/");
 }
 
+/**
+ * Refuse to create a document in a home the manifest disables: the manifest's
+ * null path says the project does not use the home, so `new` must not create
+ * the folder as a side effect.
+ */
+function refuseDisabled(project: Project, key: PathKey, label: string): void {
+  if (!project.disabled.has(key)) return;
+  throw new CreationError(
+    `The ${label} home is disabled in this project: ` +
+      `${MANIFEST_REPO_PATH} sets 'paths.${key}' to null.`,
+  );
+}
+
 function refuseExisting(project: Project, file: string, kind: "file" | "folder" = "file"): void {
   if (!existsSync(file)) return;
   throw new CreationError(
@@ -257,6 +276,7 @@ function create(
   const templateFields = { ...fields, created: localDate() };
 
   if (type === "proposal") {
+    refuseDisabled(project, "proposals", "proposals");
     const dir = project.paths.proposals;
     mkdirSync(dir, { recursive: true });
     const number = nextNumber(dir);
@@ -281,6 +301,7 @@ function create(
   }
 
   if (type === "plan") {
+    refuseDisabled(project, "plans", "plans");
     const dir = project.paths.plans;
     mkdirSync(dir, { recursive: true });
     const numbered = usesNumbering(dir);

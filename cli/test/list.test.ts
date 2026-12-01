@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { copyFixture } from "./helpers.ts";
@@ -171,6 +171,29 @@ describe("seams list", () => {
     const text = run(["list"], cwd);
     assert.equal(text.status, 0);
     assert.match(text.stderr, /warning: overviews home not found/);
+  });
+
+  it("stays silent about a home the manifest disables", () => {
+    const cwd = copyFixture("list-project");
+    mkdirSync(path.join(cwd, ".agents"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, ".agents", "seams.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        seamsVersion: "0.1.0",
+        paths: { plans: null },
+      }),
+    );
+
+    const text = run(["list"], cwd);
+    assert.equal(text.status, 0);
+    assert.equal(text.stderr, "");
+    assert.ok(!headingLabels(text.stdout).includes("Plans"));
+
+    const plans = run(["list", "--type", "plans", "--json"], cwd);
+    assert.equal(plans.status, 0);
+    assert.deepEqual(JSON.parse(plans.stdout).warnings, []);
+    assert.deepEqual(JSON.parse(plans.stdout).documents, []);
   });
 
   it("filters by document type", () => {

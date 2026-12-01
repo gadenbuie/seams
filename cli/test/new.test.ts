@@ -91,6 +91,26 @@ describe("seams new proposal", () => {
     assert.equal(overview.problems.length, 0);
   });
 
+  it("refuses to create a plan when the manifest disables the plans home", () => {
+    const cwd = copyFixture("new-project");
+    writeFileSync(
+      path.join(cwd, ".agents", "seams.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        seamsVersion: "0.1.0",
+        paths: { plans: null },
+      }),
+    );
+    const result = run(["new", "plan", "no-plans-here"], cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /plans home is disabled in this project/);
+    assert.match(result.stderr, /'paths\.plans' to null/);
+    assert.equal(
+      existsSync(path.join(cwd, ".agents", "plans", "0002-no-plans-here.md")),
+      false,
+    );
+  });
+
   it("stops when an open proposal shares more than half of the slug's words", () => {
     const cwd = copyFixture("new-project");
     // "framework" is one content word of 0001's title and slug.

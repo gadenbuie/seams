@@ -45,6 +45,27 @@ describe("the bundled schema", () => {
     );
   });
 
+  it("accepts null to disable a home, only where a project can go without one", () => {
+    const schema = JSON.parse(
+      readFileSync(path.resolve(import.meta.dirname, "..", "schemas", "v1", "seams.schema.json"), "utf8"),
+    );
+    const validate = new Ajv2020({ strict: false }).compile(schema);
+    for (const key of ["proposals", "plans", "notes"]) {
+      assert.equal(
+        validate({ schemaVersion: 1, seamsVersion: "0.1.0", paths: { [key]: null } }),
+        true,
+        `paths.${key}: null should validate`,
+      );
+    }
+    for (const key of ["design", "overviews"]) {
+      assert.equal(
+        validate({ schemaVersion: 1, seamsVersion: "0.1.0", paths: { [key]: null } }),
+        false,
+        `paths.${key}: null must not validate`,
+      );
+    }
+  });
+
   it("covers the copied example fixture", () => {
     // copyFixture must keep .agents/seams.json, including hidden directories.
     const project = copyFixture("example");

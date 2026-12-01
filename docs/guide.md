@@ -335,6 +335,8 @@ The manifest also takes an optional `notes` entry for the local notes home.
 When the entry or the whole manifest is absent, the tool still discovers an existing `_dev/notes/` on its own, and it never creates the folder: a project without notes simply has none, and a missing notes home produces no warning.
 When the manifest is absent, the tool looks in the conventional layout instead: `docs/design/` for canon and design overviews, and `.agents/proposals/` and `.agents/plans/` for proposals and plans.
 A project with a custom home always needs the manifest, because otherwise the tool looks in the default places.
+A project that does not use a home can say so in the manifest by setting that entry to `null`, for example `"plans": null`.
+Only proposals, plans, and notes can be disabled, because canon and the design overviews are what seams is for.
 
 The reading commands help an agent start work without reading everything:
 

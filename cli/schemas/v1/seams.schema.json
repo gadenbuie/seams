@@ -26,9 +26,9 @@
       "properties": {
         "design": { "$ref": "#/$defs/relativePath" },
         "overviews": { "$ref": "#/$defs/relativePath" },
-        "proposals": { "$ref": "#/$defs/relativePath" },
-        "plans": { "$ref": "#/$defs/relativePath" },
-        "notes": { "$ref": "#/$defs/relativePath" }
+        "proposals": { "$ref": "#/$defs/disablablePath" },
+        "plans": { "$ref": "#/$defs/disablablePath" },
+        "notes": { "$ref": "#/$defs/disablablePath" }
       }
     },
     "reconcile": {
@@ -47,6 +47,12 @@
     "relativePath": {
       "description": "A relative path inside the repository: no leading slash, no drive letter, no `..` segment, no backslashes.",
       "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!\\\\)(?:(?!\\.\\.($|/))[^/\\\\]+)(?:/(?:(?!\\.\\.($|/))[^/\\\\]+))*$"
+    },
+    "disablablePath": {
+      "description": "A relative path, or null to disable the home: the project deliberately does not use it, so nothing warns about the missing folder and nothing creates it.",
+      "type": ["string", "null"],
       "minLength": 1,
       "pattern": "^(?!/)(?![A-Za-z]:)(?!\\\\)(?:(?!\\.\\.($|/))[^/\\\\]+)(?:/(?:(?!\\.\\.($|/))[^/\\\\]+))*$"
     }

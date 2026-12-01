@@ -80,7 +80,10 @@ No command creates the directory, and a missing notes home produces no warning o
 A manifest is validated against the schema bundled at `cli/schemas/v1/seams.schema.json` with `Ajv2020`, plus the path rules in `pathProblem`: paths are relative, use forward slashes, contain no `..` segment, and resolve inside the project root.
 A bad manifest throws `ManifestError`, which lists every problem instead of a partial guess.
 Manifest paths override the conventional defaults per key, so a project can move one home at a time.
-The manifest also holds `reconcile.lastReconciledRevision`, state the CLI never advances. `cli/test/config.test.ts` covers the validation and the fallback.
+A shared home the project does not use can be disabled by setting its path to `null`, which the schema accepts for proposals, plans, and notes only: canon and overviews are the seams core and always need a home.
+A disabled home keeps its conventional default in `Project.paths`, so every reader stays total, and `Project.disabled` names the homes to skip: the manifest check reports no missing-home warning for them and the doctor prints an ok line naming the disabling, discovery (`discoverDocuments` in `cli/src/docs/discover.ts`) contributes no documents and no warning, `new` refuses with a `CreationError` instead of creating the folder, and `quickstart` describes the home as disabled instead of naming a folder.
+Nothing treats `paths.design` or `paths.overviews` as disablable, and `manifestIssues` leaves a `null` value to the schema, which reports the type problem once per key.
+The manifest also holds `reconcile.lastReconciledRevision`, state the CLI never advances. `cli/test/config.test.ts` covers the validation, the fallback, and the disabled homes.
 
 ## Skill installation: a stable identity and preserved edits
 
