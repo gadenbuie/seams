@@ -1,6 +1,6 @@
 ---
 name: seams-plan
-description: "Act as the planner: turn an accepted proposal (or a direct request from the operator) into units of work in the project's tracker that a router such as seams-route can run without coming back to ask. Produces the smallest tree of units, each sized for one agent session with a tier and a Verify section, real dependencies only, and a read-back for the operator. Plans only; never implements. Run only when the operator asks for it, as /seams-plan <proposal path | tracker reference | description> [notes]."
+description: "Act as the planner: turn an accepted proposal (or a direct request from the operator) into units of work in the project's tracker that a router such as seams-route can run without coming back to ask. Produces the smallest tree of units, each sized for one agent session with a tier and a Verify section, real dependencies only, and a read-back for the operator. When the work is one unit one session can carry with no consequential decision open, it creates that single work item without a plan document. Plans only; never implements. Run only when the operator asks for it, as /seams-plan <proposal path | tracker reference | description> [notes]."
 metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
@@ -37,7 +37,7 @@ A leaf closes when it lands on the root's integration branch, so dependents beco
 
 - [ ] 1. Orient: authority, canon, conventions, existing items, what has landed
 - [ ] 1b. Read the `seams-shape` references (see below), before step 2
-- [ ] 2. Shape: propose the smallest tree, with a read-back; the operator confirms it before you create anything
+- [ ] 2. Shape: right-size the work; a skip-path item ends the workflow at its own hand-off; otherwise propose the smallest tree, with a read-back; the operator confirms it before you create anything
 - [ ] 3. Write: create the units and their bodies
 - [ ] 4. Check the tree
 - [ ] 5. Hand off
@@ -73,7 +73,17 @@ State in one line which files you read, then continue.
 
 ## 2. Shape
 
-Choose the smallest tree that carries the work:
+Right-size the work before choosing a tree.
+When it is one unit one session can carry, leaves no consequential decision open, needs no canon change, and needs no coordination across several areas of the project, it skips the plan.
+Confirm the sizing and the approach with the operator in one exchange, e.g., "here is what I would build and what proves it; this skips the plan", and wait for the operator's confirmation.
+No plan document and no read-back document are produced.
+The operator reviews the approach wherever the project reviews work; conversation in the chat is the assumed default, and the project or operator can name another shape.
+After the confirmation, create the single work item in the tracker and end the workflow there.
+There is no read-back comment and no router.
+The item is still written from `assets/templates.md` as a leaf, with a tier, **Verify:**, and **Done when**; the tracker's conventions and the leaf checks in step 4 still apply.
+Offer the next steps, e.g., `/seams-work` on the work item, and let the operator choose, because the hand-off is generally the operator's decision.
+Only when running autonomously, with no operator to ask, hand off on your own.
+Otherwise, choose the smallest tree that carries the work:
 
 - **One unit** when one session can carry it.
   Never an epic for one coherent change.
@@ -236,6 +246,8 @@ Keep the template's standing instruction: work out what you can yourself, try th
 - The first unit to land gives the operator something to try.
 
 ## 5. Hand off
+
+A skip-path item from step 2 skips this section; its hand-off is the one in step 2.
 
 Comment on the root with the outline, the tier per leaf, sequencing and parallel groups, what was deferred and where, decisions taken, the target branch, and the confirmed read-back.
 Leave the root and all leaves unclaimed.

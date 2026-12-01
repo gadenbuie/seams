@@ -185,10 +185,19 @@ flowchart LR
     E -->|"Corrections or a new direction"| B
 ```
 
-A small, clear change doesn't need stages 2 and 3.
+A change that leaves no consequential decisions open doesn't need stages 2 and 3.
 A direct request from you, e.g., "rename this function" or "fix this failing test", authorizes that change, and an agent handles it with `seams-work`.
 The work still gets a record in the tracker, and the agent asks you directly if it encounters a question canon doesn't answer.
 You still review the result.
+
+How far a task goes through the stages depends on the decisions it leaves open, not on its size.
+A consequential decision is one about product behavior, persistent data, public or shared interfaces, safety, or acceptance, and a task that needs a canon change always takes a proposal.
+Work whose parts must stay consistent across several areas of the project also keeps the proposal.
+A task that leaves no consequential decision open, needs no canon change, and needs no coordination across several areas skips the proposal and goes to planning.
+A task that also fits one session skips the plan as well and goes straight to a work item.
+On either skip path, the agent states the sizing and the approach in one exchange, and you confirm before any work starts.
+The agent then offers the next steps, and you choose how the work continues.
+An agent running on its own, with no operator to ask, hands the work off by the sizing instead.
 
 ### Stage 2: Propose
 
@@ -213,7 +222,7 @@ Principles do most of this work, because a principle can answer a question nobod
 The planner breaks the accepted proposal into units of work, in layers of increasing detail, a method known as stepwise refinement.
 Each unit goes into the tracker with its scope, what it must prove, and what it depends on.
 A unit is ready only when no consequential decision is left for the implementer to make silently.
-A consequential decision is one about product behavior, persistent data, public interfaces, safety, or acceptance.
+A consequential decision is one about product behavior, persistent data, public or shared interfaces, safety, or acceptance.
 
 A plan document records its status in its frontmatter, and the status takes four values. `draft` means the planner has written the plan and you have not yet confirmed its outline and read-back.
 A draft authorizes nothing, and search tools that skip drafts will not find it. `active` means you confirmed the plan, and the planner sets it. `done` means every unit in the plan has landed, and when the plan document is the tracker, a closing unit in the plan sets it. `abandoned` means you dropped the work or the plan was replaced, and the planner sets it and says why in the plan body.
