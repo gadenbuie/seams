@@ -42,6 +42,10 @@ Decide product behavior, persistent data, public or shared interfaces, safety, a
 Leave choices that are local and easy to reverse to the implementer.
 A mechanical change or a well-understood bug fix needs a work record and verification, and it doesn't need a proposal.
 Add detail when work is selected and when its risk calls for it, not before.
+Processes in seams scale with the size of the decisions being made, less than with the size of the work.
+For example, a task without consequential decisions may skip the formal proposal phase.
+Changes to canon are a clear signal of highly important decision making.
+Work that needs coordination across several areas also keeps the fuller process, and each project decides what counts as coordination.
 
 ## Record how decisions are made, not every decision
 

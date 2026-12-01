@@ -14,6 +14,7 @@ import { doctorCommand } from "./doctor.ts";
 import { initCommand } from "./init.ts";
 import { installCommand } from "./install.ts";
 import { skillsCommand } from "./skills.ts";
+import { quickstartCommand } from "./quickstart.ts";
 
 export interface CommandContext {
   /** The caller passed the global `--json` flag. */
@@ -59,4 +60,5 @@ export const commands: Record<string, Command> = {
   init: initCommand,
   install: installCommand,
   skills: skillsCommand,
+  quickstart: quickstartCommand,
 };

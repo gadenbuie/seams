@@ -2,6 +2,14 @@
  * `seams init`: install the skills bundled with the running package and hand
  * adoption to the agent (the proposal's "`init` and `install`" section).
  *
+ * The skills a project-scope install selects: every bundled skill except
+ * `seams-adopt`, which runs once in a project, and whose full text agent
+ * mode hands to the running agent transiently (below), so the installed copy
+ * serves no purpose and nothing needs uninstalling (the adoption follow-through
+ * proposal). A global-scope install keeps `seams-adopt`, because one
+ * home install serves many projects. `seams skills install` still installs
+ * every bundled skill when a user asks for it explicitly.
+ *
  * Agent mode is noninteractive: it installs the skills for the detected
  * harnesses (as `seams install` does) and prints instructions to the running
  * agent: the `seams-adopt` skill now guides adoption, and the skill's full
@@ -32,7 +40,7 @@
  */
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { readBundledSkill } from "../skills/bundled.ts";
+import { readBundledSkill, listBundledSkills } from "../skills/bundled.ts";
 import { installSkills, isSupportedAgent, library, SUPPORTED_AGENTS } from "../skills/install.ts";
 import type { AgentId, InstallReport, Scope } from "../skills/install.ts";
 import { jsonEnvelope, printJson, printText } from "../output.ts";
@@ -134,6 +142,22 @@ export function chooseInitMode(input: {
   if (!input.isTty) return { mode: "agent", reason: "no TTY", inside: [] };
   if (input.inside.length > 0) return { mode: "agent", reason: "inside agent", inside: input.inside };
   return { mode: "human", reason: "interactive", inside: [] };
+}
+
+/** The skill a project-scope init leaves out (see the module comment). */
+const PROJECT_EXCLUDED_SKILL = "seams-adopt";
+
+/**
+ * The skills `init` installs for one scope, as the `skills` option of
+ * `installSkills` takes them. A project install selects every bundled skill
+ * except `seams-adopt`; a global install takes every bundled skill, so it
+ * passes no list.
+ */
+export function initSkillNames(scope: Scope): string[] | undefined {
+  if (scope === "global") return undefined;
+  return listBundledSkills()
+    .map((skill) => skill.name)
+    .filter((name) => name !== PROJECT_EXCLUDED_SKILL);
 }
 
 /** One skill's full text, formatted exactly as `seams skills get` prints it. */
@@ -339,7 +363,8 @@ export const initCommand: Command = {
       name: "scope",
       value: "<scope>",
       choices: ["project", "global"],
-      description: "Install for this project or for the current user.",
+      description:
+        "Install for this project or for the current user; a project install leaves the single-use `seams-adopt` skill out and hands its text to the agent, and a global install keeps the skill because one home install serves many projects.",
     },
     {
       name: "dry-run",
@@ -373,6 +398,7 @@ export const initCommand: Command = {
         report = await installSkills({
           scope: scope ?? "project",
           mode: "copy",
+          skills: initSkillNames(scope ?? "project"),
           dryRun,
         });
       } catch (error) {
@@ -403,6 +429,7 @@ export const initCommand: Command = {
           scope: choices.scope,
           mode: "copy",
           agents: choices.agents,
+          skills: initSkillNames(choices.scope),
           dryRun,
         });
       } catch (error) {

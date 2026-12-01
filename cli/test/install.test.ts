@@ -23,10 +23,14 @@ import {
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
+import { listBundledSkills } from "../src/skills/bundled.ts";
 import { installReportLines } from "../src/commands/install.ts";
 import type { InstallReport } from "../src/skills/install.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
+
+/** Every bundled skill is an install target, so the count follows the source. */
+const SKILL_COUNT = listBundledSkills().length;
 
 /** One isolated environment: a temporary home and a temporary project. */
 interface TestEnv {
@@ -103,13 +107,13 @@ describe("seams install", () => {
     assert.equal(report.mode, "copy");
     assert.deepEqual(report.agents, ["pi"]);
     assert.equal(report.detected, false);
-    assert.equal(report.targets.length, 10);
+    assert.equal(report.targets.length, SKILL_COUNT);
     assert.ok(report.targets.every((target: { action: string }) => target.action === "install"));
 
     const meta = JSON.parse(
       readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"),
     );
-    assert.equal(Object.keys(meta.skills).length, 10);
+    assert.equal(Object.keys(meta.skills).length, SKILL_COUNT);
     assert.ok(
       existsSync(path.join(env.project, ".agents", "skills", "seams-adopt", "SKILL.md")),
       "the skill copy exists",
@@ -122,7 +126,7 @@ describe("seams install", () => {
     const result = run(env, ["install"]);
     assert.equal(result.status, 0);
     assert.match(result.stdout, /seams install currently does exactly `seams skills install`/);
-    assert.match(result.stdout, /Installed 10, unchanged 0, skipped 0, failed 0\./);
+    assert.match(result.stdout, new RegExp(`Installed ${SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
   });
 
   it("detects agents when none is given and targets only the detected set", () => {
@@ -132,7 +136,8 @@ describe("seams install", () => {
 
     assert.equal(report.detected, true);
     assert.deepEqual(report.agents, ["claude-code", "codex", "pi"]);
-    assert.equal(report.targets.length, 30);
+    // Every bundled skill is an install target for each of the three harnesses.
+    assert.equal(report.targets.length, SKILL_COUNT * 3);
     assert.ok(
       existsSync(path.join(env.project, ".claude", "skills", "seams-adopt", "SKILL.md")),
     );
@@ -171,7 +176,7 @@ describe("seams install", () => {
     const report = runJson(env, ["--json", "install", "--agent", "pi", "--dry-run"]);
 
     assert.equal(report.dryRun, true);
-    assert.equal(report.targets.length, 10);
+    assert.equal(report.targets.length, SKILL_COUNT);
     assert.ok(report.targets.every((target: { action: string }) => target.action === "install"));
     assert.deepEqual(readdirSync(env.project).sort(), []);
   });
