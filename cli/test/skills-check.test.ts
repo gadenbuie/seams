@@ -1450,6 +1450,141 @@ describe("update preserves the recorded selection and backfills the required ski
     }
   });
 
+  it("backs one mode for a mixed-mode installation and leaves every copy ok", async () => {
+    // Review regression (roborev 2700, finding 1): records in mixed modes
+    // must not leave the skill's single-mode record describing one agent's
+    // copy wrongly. The tie between the two modes prefers copy mode.
+    const project = tempProject();
+    try {
+      await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "symlink",
+        agents: ["claude-code"],
+        skills: ["seams-orient"],
+        sourceDir: FIXTURE_V1,
+      });
+      await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "copy",
+        agents: ["pi"],
+        skills: ["seams-work"],
+        sourceDir: FIXTURE_V1,
+      });
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.deepEqual(
+        report.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [
+          ["seams-orient", "claude-code", "outdated", "updated"],
+          ["seams-document", "claude-code", "required", "updated"],
+          ["seams-document", "pi", "required", "updated"],
+        ],
+      );
+      const meta = readMeta(project, "project");
+      assert.equal(meta.skills["seams-document"].mode, "copy");
+      assert.deepEqual(meta.skills["seams-document"].agents.sort(), ["claude-code", "pi"]);
+
+      const after = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.deepEqual(
+        after.entries.filter((e) => e.skill === "seams-document").map((e) => [e.agent, e.state]),
+        [["claude-code", "ok"], ["pi", "ok"]],
+      );
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("backs one destination when one agent's records mix modes", async () => {
+    // Review regression (roborev 2700, finding 1): one agent recorded in two
+    // modes gets one destination in one mode, not two installs that fight
+    // over the record's single mode field.
+    const project = tempProject();
+    try {
+      await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "copy",
+        agents: ["claude-code"],
+        skills: ["seams-orient"],
+        sourceDir: FIXTURE_V1,
+      });
+      await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "symlink",
+        agents: ["claude-code"],
+        skills: ["seams-work"],
+        sourceDir: FIXTURE_V1,
+      });
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.deepEqual(
+        report.targets.map((t) => [t.skill, t.reason, t.action]),
+        [
+          ["seams-orient", "outdated", "updated"],
+          ["seams-document", "required", "updated"],
+        ],
+      );
+      const meta = readMeta(project, "project");
+      assert.equal(meta.skills["seams-document"].mode, "copy");
+      assert.deepEqual(meta.skills["seams-document"].agents, ["claude-code"]);
+      // Exactly one destination: the copy sits in claude's own directory and
+      // no canonical copy was created for a second mode.
+      assert.ok(existsSync(path.join(project, ".claude", "skills", "seams-document", "SKILL.md")));
+      assert.ok(!existsSync(path.join(project, ".agents", "skills", "seams-document")));
+
+      const after = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.equal(after.entries.find((e) => e.skill === "seams-document")?.state, "ok");
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("records an adopted copy and the backfill under one mode", async () => {
+    // Review regression (roborev 2700, finding 1): an untracked copy of the
+    // required skill is adopted in the same run the backfill installs the
+    // skill for the recorded agents, and both records must agree on the mode.
+    const project = tempProject();
+    try {
+      await installFixture(project, FIXTURE_V1);
+      const stray = path.join(project, ".claude", "skills", "seams-document");
+      mkdirSync(path.dirname(stray), { recursive: true });
+      cpSync(path.join(FIXTURE_V2, "seams-document"), stray, { recursive: true });
+      const strayBefore = readFileSync(path.join(stray, "SKILL.md"), "utf8");
+
+      const dry = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2, dryRun: true });
+      assert.deepEqual(
+        dry.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [
+          ["seams-document", "claude-code", "adoptable", "planned"],
+          ["seams-orient", "pi", "outdated", "planned"],
+          ["seams-document", "pi", "required", "planned"],
+        ],
+      );
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.deepEqual(
+        report.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [
+          ["seams-document", "claude-code", "adoptable", "adopted"],
+          ["seams-orient", "pi", "outdated", "updated"],
+          ["seams-document", "pi", "required", "updated"],
+        ],
+      );
+      assert.equal(readFileSync(path.join(stray, "SKILL.md"), "utf8"), strayBefore);
+      const meta = readMeta(project, "project");
+      assert.equal(meta.skills["seams-document"].mode, "copy");
+      assert.deepEqual(meta.skills["seams-document"].agents.sort(), ["claude-code", "pi"]);
+
+      const after = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.equal(after.entries.every((e) => e.state === "ok"), true);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
   it("check stays read-only and reports no finding for an unrecorded required skill", async () => {
     const project = tempProject();
     try {
