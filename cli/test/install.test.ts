@@ -23,6 +23,8 @@ import {
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
+import { installReportLines } from "../src/commands/install.ts";
+import type { InstallReport } from "../src/skills/install.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
 
@@ -197,5 +199,61 @@ describe("seams install", () => {
     assert.equal(run(env, ["install", "--scope", "bogus"]).status, 2);
     assert.equal(run(env, ["install", "--wat"]).status, 2);
     assert.equal(run(env, ["install", "extra"]).status, 2);
+  });
+});
+
+describe("installReportLines (text)", () => {
+  const baseReport: InstallReport = {
+    scope: "project",
+    mode: "copy",
+    agents: ["pi"],
+    detected: true,
+    dryRun: false,
+    source: "/bundled",
+    metaPath: "/project/.agents/seams-skills.json",
+    warnings: [],
+    targets: [
+      {
+        skill: "seams-orient",
+        agent: "pi",
+        action: "skipped (modified)",
+        path: "/project/.agents/skills/seams-orient",
+      },
+    ],
+  };
+
+  it("renders the detection line, the target table, and the outcome counts", () => {
+    assert.deepEqual(installReportLines(baseReport), [
+      "Agents detected: pi",
+      "",
+      "| Skill | Agent | Action | Path |",
+      "| --- | --- | --- | --- |",
+      "| seams-orient | pi | skipped (modified) | /project/.agents/skills/seams-orient |",
+      "",
+      "Installed 0, unchanged 0, skipped 1, failed 0.",
+    ]);
+  });
+
+  it("starts with the table when the agents were chosen rather than detected", () => {
+    const lines = installReportLines({
+      ...baseReport,
+      detected: false,
+      targets: [
+        { skill: "seams-track", agent: "pi", action: "install", path: "/project/.agents/skills/seams-track" },
+      ],
+    });
+    assert.equal(lines[0], "| Skill | Agent | Action | Path |");
+    assert.equal(lines[lines.length - 1], "Installed 1, unchanged 0, skipped 0, failed 0.");
+  });
+
+  it("ends a dry run with the nothing-written notice", () => {
+    const lines = installReportLines({
+      ...baseReport,
+      dryRun: true,
+      targets: [
+        { skill: "seams-track", agent: "pi", action: "install", path: "/project/.agents/skills/seams-track" },
+      ],
+    });
+    assert.equal(lines[lines.length - 1], "Dry run: nothing written.");
   });
 });
