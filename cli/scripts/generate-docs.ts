@@ -55,7 +55,7 @@ const lines: string[] = [
   "The `seams` command navigates and checks a seams project.",
   `This page documents version ${VERSION} of the \`@grrrck/seams\` package.`,
   "",
-  "Every command accepts the global flags `--json` to print the result as one JSON document, `--help` to print usage, and `--version` to print the version.",
+  "Every command accepts the global flags `--agent` to mark the caller as a coding agent, `--json` to print the result as one JSON document, `--help` to print usage, and `--version` to print the version.",
   "Commands that take options report usage on stderr and exit 2 when they are given an option they do not know.",
 ];
 

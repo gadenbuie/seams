@@ -27,6 +27,52 @@ export function printText(text: string): void {
   process.stdout.write(text + "\n");
 }
 
+// --- Status color ---------------------------------------------------------
+
+/**
+ * Whether status output may carry ANSI color: `NO_COLOR` set to a non-empty
+ * value disables it, agent mode disables it, and otherwise the output has to
+ * go to a terminal.
+ */
+export function colorEnabled(agent: boolean): boolean {
+  const noColor = process.env.NO_COLOR;
+  if (noColor !== undefined && noColor !== "") return false;
+  if (agent) return false;
+  return process.stdout.isTTY === true;
+}
+
+/** The SGR color code for one status: ok green, warning yellow, error red, and any other state cyan. */
+function statusCode(status: string): number {
+  switch (status) {
+    case "ok":
+      return 32;
+    case "warning":
+      return 33;
+    case "error":
+      return 31;
+    default:
+      return 36;
+  }
+}
+
+function paint(enabled: boolean, code: number, text: string): string {
+  return enabled ? `\x1b[${code}m${text}\x1b[0m` : text;
+}
+
+/**
+ * One `[status]` tag for a plain status line, colorized when enabled. The
+ * tag is fixed code text, so it cannot inject structure or color into the
+ * message that follows it.
+ */
+export function statusTag(enabled: boolean, status: string): string {
+  return paint(enabled, statusCode(status), `[${status}]`);
+}
+
+/** The `fix:` prefix of a hint line, colorized when enabled. */
+export function fixPrefix(enabled: boolean): string {
+  return paint(enabled, 36, "fix:");
+}
+
 // --- Markdown text output -------------------------------------------------
 
 /**

@@ -47,7 +47,7 @@ import { jsonEnvelope, printJson, printText } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 import { installExitCode, installPayload, installReportLines, parseScopeValue } from "./install.ts";
 
-const USAGE = "Usage: seams init [--agent] [--scope project|global] [--dry-run]";
+const USAGE = "Usage: seams init [--scope project|global] [--dry-run] [--agent]";
 
 function usageError(message: string): number {
   process.stderr.write([message, USAGE, ""].join("\n"));
@@ -357,7 +357,7 @@ export const initCommand: Command = {
   options: [
     {
       name: "agent",
-      description: "Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent.",
+      description: "Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent. Also available as a global flag before the command name.",
     },
     {
       name: "scope",
@@ -382,7 +382,9 @@ export const initCommand: Command = {
       return usageError(`Invalid --scope: ${values.scope} (expected project or global)`);
     }
     const dryRun = values["dry-run"] === true;
-    const agentFlag = values.agent === true;
+    // --agent reaches init both ways: as init's own flag after the command
+    // name, or as the global agent-mode flag before it.
+    const agentFlag = values.agent === true || ctx.agent;
     const isTty = process.stdin.isTTY === true;
 
     // The inside signals are only read to choose the mode when a TTY is

@@ -39,7 +39,8 @@ What a whole group shares is stated once in a note line: the overviews group not
 Every dynamic value is squashed to one line, so one document stays one top bullet with sub-bullets and cannot change the list structure, and blank lines set each heading block and each group apart (`cli/src/commands/list.ts`, covered by `cli/test/list.test.ts`).
 The grouped reference reports keep their hoisted authority suffixes, because a reference group's label does not always carry the authority the way a `list` heading does.
 They separate their groups and sections with blank lines, and `reconcile` drops a section that has nothing to show instead of printing a heading and a `none` row (`cli/src/output.ts`, `cli/src/commands/impact.ts`, `cli/src/commands/reconcile.ts`, covered by `cli/test/impact.test.ts` and `cli/test/reconcile.test.ts`).
-What stays plain: single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim.
+What stays plain: the status reports `check` and `doctor` print, single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim. `check` and `doctor` print plain `[status] message` lines, one per report line, with a `fix:` hint indented under its line; a blank line sets `doctor`'s areas apart.
+The status tags and the `fix:` prefix carry ANSI color when the output goes to a terminal, `NO_COLOR` is unset or empty, and the caller has not passed the global `--agent` flag (`cli/src/output.ts`, `cli/src/commands/check.ts`, `cli/src/commands/doctor.ts`, covered by `cli/test/output.test.ts`, `cli/test/check.test.ts`, and `cli/test/doctor.test.ts`).
 
 ## The information boundary
 

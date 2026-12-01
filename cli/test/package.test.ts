@@ -511,8 +511,8 @@ describe("the installed tarball", () => {
   it("doctor reports the setup state of the installed skills", () => {
     const result = runSeams(project, ["doctor"]);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^## Runtime$/m);
-    assert.match(result.stdout, /^- \[ok\] node /m);
+    // Plain status lines: the runtime line states its own status.
+    assert.match(result.stdout, /^\[ok\] node /m);
     assert.match(result.stdout, new RegExp(`project: ${INIT_SKILL_COUNT} ok`));
     assert.match(result.stdout, /Doctor reports setup state/);
   });

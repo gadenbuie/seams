@@ -19,6 +19,8 @@ import { quickstartCommand } from "./quickstart.ts";
 export interface CommandContext {
   /** The caller passed the global `--json` flag. */
   json: boolean;
+  /** The caller passed the global `--agent` flag: the caller is a coding agent, so output stays plain and unprompted. */
+  agent: boolean;
   /** The arguments after the command name, for command-specific parsing. */
   args: string[];
 }

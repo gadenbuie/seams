@@ -24,7 +24,7 @@ export function usage(): string {
     "Commands:",
     ...lines,
     "",
-    "Global flags: --json, --help, --version",
+    "Global flags: --agent, --json, --help, --version (give --agent before the command name)",
   ].join("\n");
 }
 
@@ -59,7 +59,16 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   const rest = argv
     .slice(nameIndex + 1)
     .filter((arg) => !isGlobalFlag(arg) && arg !== "--");
-  const exitCode = await command.run({ json: values.json === true, args: rest });
+  const exitCode = await command.run({
+    json: values.json === true,
+    // --agent marks the caller as a coding agent only before the command
+    // name; after it, the flag belongs to the command, so `skills install
+    // --agent pi` and `init --agent` keep their own meanings.
+    agent: argv
+      .slice(0, nameIndex)
+      .some((arg) => /^--agent(=.*)?$/.test(arg)),
+    args: rest,
+  });
   return exitCode ?? 0;
 }
 
