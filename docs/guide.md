@@ -471,9 +471,10 @@ npx @grrrck/seams skills install --skill seams-document --skill seams-track
 ```
 
 Use `seams skills list` to see every bundled skill's group and invocation.
-An install adds or refreshes the selected skills, but never removes an unselected or previously installed skill. `seams skills update` refreshes outdated and missing recorded copies and adopts byte-identical unmanaged copies.
+An install adds the selected skills, but never removes an unselected or previously installed skill. `seams skills update` refreshes outdated and missing recorded copies and adopts byte-identical unmanaged copies.
 It leaves modified, unmanaged, and divergent copies for you to reconcile.
-When an existing installation lacks `seams-document`, update adds that shared skill at destinations the installation already uses without adding an unselected documentation or workflow group.
+When an existing installation has no `seams-document` record, update installs that shared skill at absent destinations the installation already uses, or adopts a byte-identical copy.
+It does not add an unselected documentation or workflow group.
 
 Without the CLI, copy or link the folders for your selected mode from [the skill table](#the-skills) into your agent harness's skill directory.
 Keep the folders together so references to sibling skills still resolve, then run `seams-adopt`.

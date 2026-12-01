@@ -28,7 +28,7 @@ That skill reads your existing files and asks before moving or rewriting anythin
 The CLI is optional, and the [setup section below](#install-the-skills-and-adopt-the-conventions) covers the steps without it.
 
 You can adopt documentation and planning with your existing implementation process (`--docs`), adopt the implementation workflow with ready work from another decision and planning process (`--workflow`), or use both.
-Both is the default.
+Using both is the default.
 The guide explains the [skill groups and their hand-offs](docs/guide.md#the-boundary-between-documentation-and-implementation) and gives the [setup commands](docs/guide.md#install-the-selected-skills) for each choice.
 
 ## Why use seams
