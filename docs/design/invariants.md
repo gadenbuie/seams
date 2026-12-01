@@ -65,7 +65,7 @@ Code and tests aren't statements in this sense, but the list includes them becau
     Adoption suggests `_dev/notes/` only after checking for existing operator conventions, and the operator confirms the home.
   - **Weight and context:** The lowest-weight exploratory memory.
     It may hold failed experiments, branch-specific code, development artifacts, research, and background, but it authorizes nothing and is not a shared decision or work record.
-    Notes are local and uncommitted by default, and general document listings and searches omit them.
+    Notes are local, and general document listings and searches omit them.
 - Code, tests, runtime
   - **Location:** The repository and its running systems
   - **Weight and context:** Decisive for what exists.
