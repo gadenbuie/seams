@@ -37,6 +37,8 @@ The excerpts keep their clipped windows and ellipses, and the fence is one backt
 The remaining fields nest as sub-bullets: the description, and for proposals and plans a `status:` line with the frontmatter status, so a draft never reads as accepted.
 What a whole group shares is stated once in a note line: the overviews group notes above its base path that important claims are verified against code, the proposals group notes under its base path that a proposal authorizes nothing until its status is accepted, and the notes group notes above its base path that notes are local working notes kept for a limited time and authorize nothing.
 Every dynamic value is squashed to one line, so one document stays one top bullet with sub-bullets and cannot change the list structure, and blank lines set each heading block and each group apart (`cli/src/commands/list.ts`, covered by `cli/test/list.test.ts`).
+The grouped reference reports keep their hoisted authority suffixes, because a reference group's label does not always carry the authority the way a `list` heading does.
+They separate their groups and sections with blank lines, and `reconcile` drops a section that has nothing to show instead of printing a heading and a `none` row (`cli/src/output.ts`, `cli/src/commands/impact.ts`, `cli/src/commands/reconcile.ts`, covered by `cli/test/impact.test.ts` and `cli/test/reconcile.test.ts`).
 What stays plain: single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim.
 
 ## The information boundary

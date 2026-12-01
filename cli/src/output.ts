@@ -30,6 +30,21 @@ export function printText(text: string): void {
 // --- Markdown text output -------------------------------------------------
 
 /**
+ * The one authority label every entry shares, or undefined when the entries
+ * mix labels.
+ */
+function sharedAuthority(
+  entries: ReadonlyArray<{ authority: string }>,
+): string | undefined {
+  let shared: string | undefined = undefined;
+  for (const entry of entries) {
+    if (shared === undefined) shared = entry.authority;
+    else if (entry.authority !== shared) return undefined;
+  }
+  return shared;
+}
+
+/**
  * A `##` Markdown group heading with a fixed label from the code, never
  * document text, so the label cannot inject structure. What a whole group
  * shares, such as an authority label, is stated once in a note line or row
@@ -81,7 +96,10 @@ export interface ReferenceGroupEntry {
  * When every entry shares one authority label, the heading states it once
  * (`hoisted`); a group that mixes labels keeps ` — <authority>` on each row.
  * The hoisted value can embed document text, so it is collapsed to one line
- * and cannot add structure, the way markdownHeading collapses it.
+ * and cannot add structure, the way markdownHeading collapses it. The
+ * suffix stays because a reference group's label does not always carry the
+ * authority the way a `list` heading does: `### Plans` alone would not say
+ * whether the plan is active or abandoned.
  *
  * `headingLevel` picks `##` (top-level groups, the markdownHeading level) or
  * `###` (groups nested under another section's heading, as in reconcile).
@@ -91,14 +109,7 @@ export function referenceGroupLines(
   entries: ReadonlyArray<ReferenceGroupEntry>,
   headingLevel: 2 | 3 = 2,
 ): string[] {
-  let shared: string | undefined = undefined;
-  for (const entry of entries) {
-    if (shared === undefined) shared = entry.authority;
-    else if (entry.authority !== shared) {
-      shared = undefined;
-      break;
-    }
-  }
+  const shared = sharedAuthority(entries);
   const hashes = "#".repeat(headingLevel);
   const collapsed = shared !== undefined ? squashWhitespace(shared) : undefined;
   const suffix =
