@@ -10,9 +10,12 @@
  * `skills install` installs the bundled skills through the `skills` library,
  * preserving modified copies and never writing without an explicit agent
  * selection. `skills check` classifies every installed copy (ok, modified,
- * missing, unmanaged, outdated, or divergent) and exits 1 when anything is
- * not ok. `skills update` refreshes the outdated and missing copies, leaving
- * modified, unmanaged, and divergent copies for manual reconciliation.
+ * missing, unmanaged, adoptable, outdated, or divergent) and exits 1 when
+ * anything is not ok; an unmanaged copy byte-identical to the bundle is
+ * adoptable, and a differing one keeps manual reconciliation. `skills update`
+ * refreshes the outdated and missing copies and adopts the adoptable ones by
+ * recording their destinations without writing files, leaving modified,
+ * unmanaged, and divergent copies for manual reconciliation.
  *
  * The install report lines, JSON payload, and exit codes are shared with
  * `seams install` and `seams init` (./install.ts exports them), and the
@@ -420,10 +423,14 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
       report.targets.map((target) => {
         const detail = target.detail === undefined ? "" : ` (${target.detail})`;
         const action = report.dryRun
-          ? `would update (${target.reason})`
+          ? target.reason === "adoptable"
+            ? "would adopt (identical copy)"
+            : `would update (${target.reason})`
           : target.action === "updated"
             ? `updated (${target.reason})`
-            : `${target.action} (${target.reason})${detail}`;
+            : target.action === "adopted"
+              ? "adopted (identical copy, no files written)"
+              : `${target.action} (${target.reason})${detail}`;
         return [target.skill, target.agent, action, target.path];
       }),
     ).join("\n"));
@@ -447,14 +454,15 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
     // paragraph instead of a lazy continuation of the last bullet.
     printText("");
   }
-  const counts = { updated: 0, skipped: 0, failed: 0 };
+  const counts = { updated: 0, adopted: 0, skipped: 0, failed: 0 };
   for (const target of report.targets) {
     if (target.action === "updated") counts.updated += 1;
+    else if (target.action === "adopted") counts.adopted += 1;
     else if (target.action === "skipped") counts.skipped += 1;
     else if (target.action === "failed") counts.failed += 1;
   }
   printText(
-    `Updated ${counts.updated}, skipped ${counts.skipped}, failed ${counts.failed}` +
+    `Updated ${counts.updated}, adopted ${counts.adopted}, skipped ${counts.skipped}, failed ${counts.failed}` +
       `${report.kept.length > 0 ? `, kept ${report.kept.length} for manual reconciliation` : ""}.`,
   );
   return counts.skipped > 0 || counts.failed > 0 || report.kept.length > 0 ? 1 : 0;

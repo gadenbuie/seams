@@ -733,7 +733,7 @@ describe("seams skills check and update (commands)", () => {
     // A second update has nothing to do.
     result = run(env, ["skills", "update"]);
     assert.equal(result.status, 0);
-    assert.match(result.stdout, /Updated 0, skipped 0, failed 0\./);
+    assert.match(result.stdout, /Updated 0, adopted 0, skipped 0, failed 0\./);
   });
 
   it("checks and repairs the global scope inside the temporary home", () => {

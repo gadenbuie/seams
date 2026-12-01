@@ -15,6 +15,10 @@
  *   the library (the library would silently overwrite it); it is reported as
  *   `skipped (modified)`. A byte-identical copy is `unchanged`; the library
  *   would silently rewrite it.
+ * - A byte-identical copy that was never recorded is adopted: its destination
+ *   is recorded in the seams metadata, and no file is written. A skill
+ *   already recorded at an older hash is not adopted into (one hash per
+ *   skill): its identical copy stays adoptable for `skills update`.
  * - Dry run is the preflight alone: it prints what would be written and
  *   changes nothing.
  * - Whole-call library errors (unknown agent id, unknown skill, missing
@@ -529,11 +533,19 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
   }
 
   // Byte-identical copies that were never recorded (installed by hand or by
-  // an earlier run that could not write metadata) count as installed.
+  // an earlier run that could not write metadata) count as installed. The
+  // guard keeps the one-hash-per-skill record honest: when the skill is
+  // already recorded at an older hash (another agent's copy is outdated),
+  // recording this agent at the bundled hash would relabel that copy as
+  // modified and take away its repair path. The identical copy then stays
+  // adoptable instead, and `skills update` adopts it once the record catches
+  // up with the running bundle.
   for (const target of targets) {
     if (target.action !== "unchanged") continue;
     const facts = bundled.get(target.skill);
     if (facts === undefined) continue;
+    const record = meta.skills[target.skill];
+    if (record !== undefined && record.hash !== facts.hash) continue;
     if (upsertRecord(meta, target.skill, facts, target.agent, options.mode, now)) metaDirty = true;
   }
 
