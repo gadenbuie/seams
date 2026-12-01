@@ -65,6 +65,35 @@ describe("read and write", () => {
     assert.deepEqual(readSkillsMeta(cwd, "project"), meta);
   });
 
+  it("round-trips a selection's groups field", () => {
+    const meta = {
+      schemaVersion: 1,
+      package: PACKAGE_NAME,
+      packageVersion: packageVersion(),
+      scope: "project" as const,
+      groups: ["docs"],
+      skills: {},
+    };
+    writeSkillsMeta(cwd, "project", meta);
+    assert.deepEqual(readSkillsMeta(cwd, "project"), meta);
+  });
+
+  it("reads pre-group metadata with no groups field", () => {
+    writeFileSync(
+      seamsSkillsMetaPath(cwd, "project"),
+      JSON.stringify({
+        schemaVersion: 1,
+        package: PACKAGE_NAME,
+        packageVersion: packageVersion(),
+        scope: "project",
+        skills: {},
+      }),
+    );
+    const meta = readSkillsMeta(cwd, "project");
+    assert.ok(meta !== undefined);
+    assert.equal(meta.groups, undefined, "absence means a pre-group installation");
+  });
+
   it("throws on invalid JSON", () => {
     writeFileSync(seamsSkillsMetaPath(cwd, "project"), "{not json");
     assert.throws(() => readSkillsMeta(cwd, "project"), /not valid JSON/);

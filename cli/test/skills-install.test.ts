@@ -39,6 +39,8 @@ const FIXTURE_V2 = path.join(import.meta.dirname, "fixtures", "skills-v2");
 
 /** Every bundled skill is an install target, so the count follows the source. */
 const SKILL_COUNT = listBundledSkills().length;
+/** Every bundled skill name, in sorted order. */
+const allBundledSkills = listBundledSkills().map((skill) => skill.name).sort();
 
 /** One isolated environment: a temporary home and a temporary project. */
 interface TestEnv {
@@ -387,6 +389,164 @@ describe("seams skills install", () => {
     assert.equal(run(env, ["skills", "install", "--scope", "bogus"]).status, 2);
     assert.equal(run(env, ["skills", "install", "--wat"]).status, 2);
     assert.equal(run(env, ["skills", "install", "extra"]).status, 2);
+  });
+});
+
+describe("group selection", () => {
+  // The closures the accepted proposal fixes (0011, "The groups"), pinned
+  // here so a frontmatter change that moves a skill between groups fails a
+  // test instead of silently changing what an installation selects.
+  const docsGroup = [
+    "seams-adopt",
+    "seams-document",
+    "seams-orient",
+    "seams-overview",
+    "seams-plan",
+    "seams-propose",
+    "seams-quickstart",
+    "seams-reconcile",
+    "seams-shape",
+    "seams-track",
+  ].sort();
+  const workflowGroup = [
+    "seams-adopt",
+    "seams-document",
+    "seams-orient",
+    "seams-quickstart",
+    "seams-route",
+    "seams-shape",
+    "seams-track",
+    "seams-work",
+  ].sort();
+
+  /** The distinct skills an install report targets, sorted. */
+  function selected(report: { targets: { skill: string }[] }): string[] {
+    return [...new Set(report.targets.map((target) => target.skill))].sort();
+  }
+
+  it("the default and both flags select every bundled skill", async () => {
+    const project = mkdtempSync(path.join(tmpdir(), "seams-groups-"));
+    try {
+      const defaults = await installSkills({ cwd: project, scope: "project", mode: "copy" });
+      assert.deepEqual(selected(defaults), allBundledSkills);
+      rmSync(project, { recursive: true, force: true });
+
+      mkdirSync(project, { recursive: true });
+      const both = await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "copy",
+        groups: ["docs", "workflow"],
+      });
+      assert.deepEqual(selected(both), allBundledSkills);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("each single flag selects exactly its closure", async () => {
+    const project = mkdtempSync(path.join(tmpdir(), "seams-groups-"));
+    try {
+      const docs = await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "copy",
+        groups: ["docs"],
+      });
+      assert.deepEqual(selected(docs), docsGroup);
+      rmSync(project, { recursive: true, force: true });
+
+      mkdirSync(project, { recursive: true });
+      const workflow = await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "copy",
+        groups: ["workflow"],
+      });
+      assert.deepEqual(selected(workflow), workflowGroup);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("a dry run through the CLI reports the workflow closure", () => {
+    const env = makeEnv();
+    const report = runJson(env, ["--json", "skills", "install", "--workflow", "--agent", "pi", "--dry-run"]);
+    assert.deepEqual(
+      [...new Set(report.targets.map((t: { skill: string }) => t.skill))].sort(),
+      workflowGroup,
+    );
+    assert.deepEqual(readdirSync(env.project).sort(), [], "a dry run writes nothing");
+  });
+
+  it("explicit skills join a group selection by union, and unknown names still fail", async () => {
+    const project = mkdtempSync(path.join(tmpdir(), "seams-groups-"));
+    try {
+      const report = await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "copy",
+        groups: ["workflow"],
+        skills: ["seams-overview", "seams-shape"],
+        dryRun: true,
+      });
+      assert.deepEqual(selected(report), [...workflowGroup, "seams-overview"].sort());
+      await assert.rejects(
+        installSkills({ cwd: project, scope: "project", mode: "copy", groups: ["docs"], skills: ["nope"] }),
+        /Unknown skill: nope/,
+      );
+      await assert.rejects(
+        installSkills({ cwd: project, scope: "project", mode: "copy", groups: ["bogus"] }),
+        /Unknown skill group: bogus/,
+      );
+      assert.deepEqual(readdirSync(project).sort(), [], "nothing was written");
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("an install never removes an unselected or previously installed skill", async () => {
+    const env = makeEnv();
+    runJson(env, ["--json", "skills", "install", "--agent", "pi"]);
+    runJson(env, ["--json", "skills", "install", "--docs", "--agent", "pi"]);
+
+    const installed = path.join(env.project, ".agents", "skills");
+    assert.deepEqual(readdirSync(installed).sort(), allBundledSkills);
+    // The metadata records the latest selection, not the union of history.
+    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
+    assert.deepEqual(meta.groups, ["docs"]);
+  });
+
+  it("the metadata distinguishes full, docs-only, workflow-only, and explicit-only selections", () => {
+    const metaGroups = (args: string[]): string[] => {
+      const env = makeEnv();
+      runJson(env, ["--json", "skills", "install", "--agent", "pi", ...args]);
+      return JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8")).groups;
+    };
+    assert.deepEqual(metaGroups([]), ["docs", "workflow"], "a full install records both");
+    assert.deepEqual(metaGroups(["--docs"]), ["docs"]);
+    assert.deepEqual(metaGroups(["--workflow"]), ["workflow"]);
+    assert.deepEqual(metaGroups(["--skill", "seams-orient"]), [], "an explicit-only install records an empty list");
+  });
+
+  it("a pre-group installation (no groups field) still reads and records on the next install", () => {
+    const env = makeEnv();
+    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
+    mkdirSync(path.dirname(metaPath), { recursive: true });
+    writeFileSync(
+      metaPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        package: "@grrrck/seams",
+        packageVersion: "0.0.0",
+        scope: "project",
+        skills: {},
+      }),
+    );
+    runJson(env, ["--json", "skills", "install", "--agent", "pi"]);
+    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
+    assert.deepEqual(meta.groups, ["docs", "workflow"], "the full selection is recorded");
+    assert.ok(meta.skills["seams-orient"], "the skill records are there too");
   });
 });
 

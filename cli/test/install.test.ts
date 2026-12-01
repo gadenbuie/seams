@@ -32,6 +32,30 @@ const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
 /** Every bundled skill is an install target, so the count follows the source. */
 const SKILL_COUNT = listBundledSkills().length;
 
+/** The closures the accepted proposal fixes (0011, "The groups"), pinned here like the skills install tests pin them. */
+const docsClosure = [
+  "seams-adopt",
+  "seams-document",
+  "seams-orient",
+  "seams-overview",
+  "seams-plan",
+  "seams-propose",
+  "seams-quickstart",
+  "seams-reconcile",
+  "seams-shape",
+  "seams-track",
+].sort();
+const workflowClosure = [
+  "seams-adopt",
+  "seams-document",
+  "seams-orient",
+  "seams-quickstart",
+  "seams-route",
+  "seams-shape",
+  "seams-track",
+  "seams-work",
+].sort();
+
 /** One isolated environment: a temporary home and a temporary project. */
 interface TestEnv {
   home: string;
@@ -179,6 +203,18 @@ describe("seams install", () => {
     assert.equal(report.targets.length, SKILL_COUNT);
     assert.ok(report.targets.every((target: { action: string }) => target.action === "install"));
     assert.deepEqual(readdirSync(env.project).sort(), []);
+  });
+
+  it("--docs and --workflow select their closures like skills install", () => {
+    const docs = runJson(makeEnv(), ["--json", "install", "--agent", "pi", "--docs", "--dry-run"]);
+    const workflow = runJson(makeEnv(), ["--json", "install", "--agent", "pi", "--workflow", "--dry-run"]);
+    const both = runJson(makeEnv(), ["--json", "install", "--agent", "pi", "--docs", "--workflow", "--dry-run"]);
+    const names = (report: { targets: { skill: string }[] }): string[] =>
+      [...new Set(report.targets.map((target: { skill: string }) => target.skill))].sort();
+
+    assert.deepEqual(names(docs), docsClosure, "--docs selects the documentation closure");
+    assert.deepEqual(names(workflow), workflowClosure, "--workflow selects the workflow closure");
+    assert.equal(names(both).length, SKILL_COUNT, "both flags select the complete collection");
   });
 
   it("exits 1 with a clear message when nothing is detected and no agent is given", () => {

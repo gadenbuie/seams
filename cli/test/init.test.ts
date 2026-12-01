@@ -39,6 +39,7 @@ import {
   chooseInitMode,
   formatBundledSkill,
   humanNextSteps,
+  initSelection,
   initSkillNames,
   insideAgentSignals,
   promptForChoices,
@@ -286,6 +287,36 @@ describe("initSkillNames", () => {
   it("a global install takes every bundled skill, so it passes no list", () => {
     assert.equal(initSkillNames("global"), undefined);
   });
+
+  it("a group selection selects its closure, seams-adopt still only at global scope", () => {
+    const docsClosure = [
+      "seams-adopt",
+      "seams-document",
+      "seams-orient",
+      "seams-overview",
+      "seams-plan",
+      "seams-propose",
+      "seams-quickstart",
+      "seams-reconcile",
+      "seams-shape",
+      "seams-track",
+    ].sort();
+    assert.deepEqual(initSkillNames("project", ["docs"]), docsClosure.filter((n) => n !== "seams-adopt"));
+    assert.deepEqual(initSkillNames("global", ["docs"]), docsClosure);
+    // Both flags select the complete collection, still without seams-adopt
+    // at project scope.
+    assert.deepEqual(initSkillNames("project", ["docs", "workflow"]), projectSkills);
+    assert.deepEqual(initSkillNames("global", ["docs", "workflow"]), allSkills);
+  });
+});
+
+describe("initSelection", () => {
+  it("one flag selects its mode; both or neither select the complete collection", () => {
+    assert.equal(initSelection(true, false), "docs");
+    assert.equal(initSelection(false, true), "workflow");
+    assert.equal(initSelection(true, true), "complete");
+    assert.equal(initSelection(false, false), "complete");
+  });
 });
 
 describe("seams init (agent mode)", () => {
@@ -474,6 +505,63 @@ describe("seams init (agent mode)", () => {
       "a global-scope dry run reports every bundled skill",
     );
     assert.deepEqual(readdirSync(env.project).sort(), []);
+  });
+
+  it("a --docs dry run selects the documentation closure without the workflow skills or seams-adopt", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    const report = runJson(env, ["--json", "init", "--agent", "--docs", "--scope", "project", "--dry-run"]);
+    const selected = [...new Set(report.install.targets.map((target: { skill: string }) => target.skill))].sort();
+
+    assert.deepEqual(selected, [
+      "seams-document",
+      "seams-orient",
+      "seams-overview",
+      "seams-plan",
+      "seams-propose",
+      "seams-quickstart",
+      "seams-reconcile",
+      "seams-shape",
+      "seams-track",
+    ]);
+    assert.ok(!selected.includes("seams-route"), "seams-route is workflow-only");
+    assert.ok(!selected.includes("seams-work"), "seams-work is workflow-only");
+    assert.ok(!selected.includes("seams-adopt"), "seams-adopt is never installed at project scope");
+    assert.deepEqual(readdirSync(env.project).sort(), [], "a dry run writes nothing");
+  });
+
+  it("--docs --workflow selects the complete collection, still without project-scope seams-adopt", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    const report = runJson(env, ["--json", "init", "--agent", "--docs", "--workflow", "--dry-run"]);
+    const selected = [...new Set(report.install.targets.map((target: { skill: string }) => target.skill))].sort();
+    assert.deepEqual(selected, projectSkills);
+  });
+
+  it("a real --docs install writes the closure and never project-scope seams-adopt", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    const result = run(env, ["init", "--agent", "--docs"]);
+    assert.equal(result.status, 0, result.stderr);
+    const installed = readdirSync(path.join(env.project, ".agents", "skills")).sort();
+    assert.ok(!installed.includes("seams-adopt"), "seams-adopt is never installed at project scope");
+    assert.ok(!installed.includes("seams-route"), "seams-route is not in the docs closure");
+    assert.ok(installed.includes("seams-document"), "the documentation skill installs");
+    // The metadata records the selected group.
+    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
+    assert.deepEqual(meta.groups, ["docs"]);
+  });
+
+  it("the instructions carry the selected mode as a factual line", () => {
+    const line = (args: string[]): string => {
+      const env = makeEnv();
+      markers(env, { pi: true });
+      return runJson(env, ["--json", "init", "--agent", ...args]).instructions as string;
+    };
+    assert.match(line(["--docs"]), /^Installed skill selection: documentation and planning\.$/m);
+    assert.match(line(["--workflow"]), /^Installed skill selection: implementation workflow\.$/m);
+    assert.match(line([]), /^Installed skill selection: complete\.$/m);
+    assert.match(line(["--docs", "--workflow"]), /^Installed skill selection: complete\.$/m);
   });
 
   it("instructions note skipped or failed targets instead of claiming success", () => {
