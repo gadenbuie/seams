@@ -70,6 +70,9 @@ const SKILL_FOLDERS = readdirSync(REPO_SKILLS, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 const SKILL_COUNT = SKILL_FOLDERS.length;
+/** What a project-scope init installs: every bundled skill except seams-adopt. */
+const INIT_SKILL_FOLDERS = SKILL_FOLDERS.filter((name) => name !== "seams-adopt");
+const INIT_SKILL_COUNT = INIT_SKILL_FOLDERS.length;
 
 /** Relative file paths (forward slashes) of every file under `root`, sorted. */
 function relativeFiles(root: string): string[] {
@@ -470,33 +473,33 @@ describe("the installed tarball", () => {
     const result = runSeams(project, ["init", "--agent", "--scope", "project"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Agents detected: pi/);
-    assert.match(result.stdout, new RegExp(`Installed ${SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
+    assert.match(result.stdout, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
     assert.match(result.stdout, /The `seams-adopt` skill now guides adoption of seams\./);
     assert.ok(
-      existsSync(path.join(project, ".agents", "skills", "seams-adopt", "SKILL.md")),
-      "seams-adopt was not installed",
+      !existsSync(path.join(project, ".agents", "skills", "seams-adopt")),
+      "seams-adopt must not be installed at project scope",
     );
     assert.deepEqual(
       readdirSync(path.join(project, ".agents", "skills")).sort(),
-      SKILL_FOLDERS,
-      "not every bundled skill was installed",
+      INIT_SKILL_FOLDERS,
+      "the project install must select every bundled skill except seams-adopt",
     );
     const meta = JSON.parse(readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(Object.keys(meta.skills).length, SKILL_COUNT);
+    assert.equal(Object.keys(meta.skills).length, INIT_SKILL_COUNT);
     assert.equal(meta.packageVersion, PACKAGE_VERSION);
   });
 
   it("skills check classifies every installed copy as ok", () => {
     const result = runSeams(project, ["skills", "check"]);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, new RegExp(`Checked ${SKILL_COUNT} copies: ${SKILL_COUNT} ok\\.`));
+    assert.match(result.stdout, new RegExp(`Checked ${INIT_SKILL_COUNT} copies: ${INIT_SKILL_COUNT} ok\\.`));
   });
 
   it("doctor reports the setup state of the installed skills", () => {
     const result = runSeams(project, ["doctor"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Runtime: ok/);
-    assert.match(result.stdout, new RegExp(`project: ${SKILL_COUNT} ok`));
+    assert.match(result.stdout, new RegExp(`project: ${INIT_SKILL_COUNT} ok`));
     assert.match(result.stdout, /Doctor reports setup state/);
   });
 
@@ -577,11 +580,11 @@ describe("the installed tarball", () => {
       assert.equal(status, 0, `init under the pty failed. ${diagnostic}`);
       assert.match(text, /Install the seams skills for this project or globally\?/);
       assert.match(text, /Install the skills for which agent harnesses\?/);
-      assert.match(text, new RegExp(`Installed ${SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
+      assert.match(text, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
       assert.match(text, /Next steps: ask your agent to run the `seams-adopt` skill\./);
       assert.ok(
-        existsSync(path.join(humanProject, ".agents", "skills", "seams-adopt", "SKILL.md")),
-        "the chosen agent's skills were not installed",
+        !existsSync(path.join(humanProject, ".agents", "skills", "seams-adopt")),
+        "seams-adopt must not be installed at project scope",
       );
       assert.ok(existsSync(path.join(humanProject, ".agents", "seams-skills.json")), "no skills metadata was written");
     },
@@ -633,7 +636,7 @@ describe("skills update across two package versions", () => {
     writeFileSync(editedSkill, edited);
 
     const before = new Map(
-      SKILL_FOLDERS.map((name) => [
+      INIT_SKILL_FOLDERS.map((name) => [
         name,
         skillFolderHash(path.join(project, ".agents", "skills", name)),
       ]),
@@ -666,7 +669,7 @@ describe("skills update across two package versions", () => {
     );
     // ...and nothing else changed: the hand-edited copy keeps its hash, and
     // every other copy still matches its unchanged bundle.
-    for (const name of SKILL_FOLDERS) {
+    for (const name of INIT_SKILL_FOLDERS) {
       if (name === "seams-orient") continue;
       assert.equal(
         skillFolderHash(path.join(project, ".agents", "skills", name)),
@@ -689,6 +692,6 @@ describe("skills update across two package versions", () => {
     assert.equal(check.status, 1);
     assert.match(check.stdout, /seams-orient · pi: ok/);
     assert.match(check.stdout, /seams-work · pi: modified/);
-    assert.match(check.stdout, new RegExp(`Checked ${SKILL_COUNT} copies: 1 modified, ${SKILL_COUNT - 1} ok\\.`));
+    assert.match(check.stdout, new RegExp(`Checked ${INIT_SKILL_COUNT} copies: 1 modified, ${INIT_SKILL_COUNT - 1} ok\\.`));
   });
 });
