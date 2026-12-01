@@ -431,8 +431,8 @@ function run(ctx: CommandContext): number {
   if (emitted.length === 0 && candidates.length === 0 && excluded === 0) {
     printText(`No matches for '${query}'.`);
   }
-  // Types and documents appear in ranked order. A type states a shared
-  // authority once; mixed statuses keep the authority with each document.
+  // Types and documents appear in ranked order. Authority stays in JSON and
+  // in commands such as list; find's text output omits the repeated advice.
   const lines: string[] = [];
   const typeGroups = new Map<DocType, Candidate[]>();
   for (const result of emitted) {
@@ -444,12 +444,6 @@ function run(ctx: CommandContext): number {
   for (const [type, typeResults] of typeGroups) {
     if (lines.length > 0) lines.push("");
     lines.push(`# ${TYPE_HEADINGS[type]}`, "");
-    const authorities = new Set(typeResults.map((result) => result.authority));
-    const sharedAuthority =
-      authorities.size === 1 ? authorities.values().next().value : undefined;
-    if (sharedAuthority !== undefined) {
-      lines.push(`Authority: ${squashWhitespace(sharedAuthority)}`, "");
-    }
 
     const documentGroups = new Map<string, Candidate[]>();
     for (const result of typeResults) {
@@ -461,9 +455,6 @@ function run(ctx: CommandContext): number {
     for (const [documentPath, results] of documentGroups) {
       if (documentIndex > 0) lines.push("");
       lines.push(`## \`${documentPath}\``, "");
-      if (sharedAuthority === undefined) {
-        lines.push(`Authority: ${squashWhitespace(results[0].authority)}`, "");
-      }
 
       // A fence longer than every backtick run in its excerpts keeps all
       // quoted document text literal, however a Markdown renderer reads it.

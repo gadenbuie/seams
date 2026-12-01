@@ -288,7 +288,7 @@ describe("seams find", () => {
     assert.equal(result.status, 0);
     const lines = result.stdout.split("\n");
     assert.equal(lines[0], "# Canon");
-    assert.equal(lines[2], "Authority: canon");
+    assert.equal(lines.some((line) => line.startsWith("Authority:")), false);
     const first = lines.indexOf("## `docs/design/authority.md`");
     assert.ok(first !== -1, `missing document heading in:\n${result.stdout}`);
     assert.equal(lines[first + 2], "```");
@@ -312,15 +312,14 @@ describe("seams find", () => {
     assert.equal(lines.filter((line) => line === "```").length, 2);
   });
 
-  it("states a type's shared authority once under its heading", () => {
+  it("omits authority advice from text output", () => {
     const cwd = copyFixture("find-project");
-    const result = run(["find", "authority", "--type", "canon"], cwd);
+    const result = run(["find", "authority", "--include-all"], cwd);
     assert.equal(result.status, 0);
     const lines = result.stdout.split("\n");
     assert.equal(lines[0], "# Canon");
-    assert.equal(lines[2], "Authority: canon");
-    assert.equal(lines.filter((line) => line === "Authority: canon").length, 1);
-    assert.equal(lines.some((line) => line.includes(" · canon")), false);
+    assert.equal(lines[2], "## `docs/design/authority.md`");
+    assert.equal(lines.some((line) => line.startsWith("Authority:")), false);
   });
 
   it("says in text output when results were omitted", () => {
@@ -379,14 +378,14 @@ describe("seams find, notes", () => {
     assert.equal(result.stderr, "");
     const lines = result.stdout.split("\n");
     assert.equal(lines[0], "# Notes");
-    assert.equal(lines[2], "Authority: note (not authorization)");
-    assert.equal(lines[4], "## `_dev/notes/scratch.md`");
-    assert.equal(lines[6], "```");
+    assert.equal(lines[2], "## `_dev/notes/scratch.md`");
+    assert.equal(lines[4], "```");
     // The section match starts on line 3. The excerpt can quote the note's
     // leading heading without an escape because it is literal fence content.
-    assert.match(lines[7] ?? "", /^3\|# Scratch pad .+wobbly experiment/);
-    assert.equal(lines[7]?.includes("\\#"), false);
-    assert.equal(lines[8], "```");
+    assert.match(lines[5] ?? "", /^3\|# Scratch pad .+wobbly experiment/);
+    assert.equal(lines[5]?.includes("\\#"), false);
+    assert.equal(lines[6], "```");
+    assert.equal(lines.some((line) => line.startsWith("Authority:")), false);
 
     const { json } = findJson(["wobbly", "--type", "notes"], cwd);
     assert.deepEqual(json.warnings, []);
@@ -409,10 +408,10 @@ describe("seams find, notes", () => {
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
     const lines = result.stdout.split("\n");
+    assert.equal(lines[4], "````");
+    assert.match(lines[5] ?? "", /^2\|```text backtickneedle early in a backtick fence ```$/);
+    assert.equal(lines[5]?.includes("\\```"), false);
     assert.equal(lines[6], "````");
-    assert.match(lines[7] ?? "", /^2\|```text backtickneedle early in a backtick fence ```$/);
-    assert.equal(lines[7]?.includes("\\```"), false);
-    assert.equal(lines[8], "````");
 
     const { json } = findJson(["backtickneedle", "--type", "notes"], cwd);
     assert.equal(json.results.length, 1);
@@ -432,12 +431,12 @@ describe("seams find, notes", () => {
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
     const lines = result.stdout.split("\n");
-    assert.equal(lines[6], "```");
+    assert.equal(lines[4], "```");
     assert.equal(
-      lines[7],
+      lines[5],
       "1|<div> htmlneedle sits inside an html block and the block is short </div>",
     );
-    assert.equal(lines[8], "```");
+    assert.equal(lines[6], "```");
 
     const { json } = findJson(["htmlneedle", "--type", "notes"], cwd);
     assert.equal(json.results[0].excerpt.startsWith("<div>"), true);
@@ -460,8 +459,8 @@ describe("seams find, notes", () => {
     const result = run(["find", "clippedneedle", "--type", "notes"], cwd);
     assert.equal(result.status, 0);
     const lines = result.stdout.split("\n");
-    assert.equal(lines[7], `1|${excerpt}`);
-    assert.equal(lines[8], "```");
+    assert.equal(lines[5], `1|${excerpt}`);
+    assert.equal(lines[6], "```");
   });
 
   it("finds a note through its optional frontmatter", () => {
