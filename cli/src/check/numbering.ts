@@ -1,25 +1,26 @@
 /**
- * The `numbering` check: proposal files are named `NNNN-slug.md` and no two
+ * The `numbering` check: proposal documents are named `NNNN-slug` in the form
+ * they take, `NNNN-slug.md` as a file and `NNNN-slug` as a folder, and no two
  * proposals share a number. Gaps in the numbering are allowed: a missing
  * number only says a proposal was deleted or never written, so it is not a
  * finding.
  */
-import { readdirSync } from "node:fs";
 import path from "node:path";
 import type { Project } from "../config.ts";
+import { topLevelMarkdownEntries } from "../docs/discover.ts";
 import type { Check, Finding } from "./types.ts";
 
 /** The proposal file shape: four digits, a dash, and a non-empty slug. */
-const NUMBERED = /^(\d{4})-.+\.md$/;
+const NUMBERED_FILE = /^(\d{4})-.+\.md$/;
+
+/** The proposal folder shape: four digits, a dash, and a non-empty slug. */
+const NUMBERED_FOLDER = /^(\d{4})-.+$/;
 
 function run(project: Project): Finding[] {
   const dir = project.paths.proposals;
-  let files: string[];
+  let entries;
   try {
-    files = readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-      .map((entry) => entry.name)
-      .sort();
+    entries = topLevelMarkdownEntries(dir, { folderIndexes: true });
   } catch {
     return []; // The manifest check warns about homes that do not exist.
   }
@@ -27,15 +28,18 @@ function run(project: Project): Finding[] {
   const findings: Finding[] = [];
 
   const numberOwners = new Map<string, string>();
-  for (const name of files) {
-    const repoPath = path.join(path.relative(project.root, dir), name).split(path.sep).join("/");
-    const match = NUMBERED.exec(name);
+  for (const entry of entries) {
+    const repoPath = path.relative(project.root, entry.file).split(path.sep).join("/");
+    const name = path.basename(entry.folder ?? entry.file);
+    const match = entry.folder ? NUMBERED_FOLDER.exec(name) : NUMBERED_FILE.exec(name);
     if (match === null) {
       findings.push({
         id: "numbering",
         severity: "error",
         path: repoPath,
-        message: `proposal file name is not NNNN-slug.md, got '${name}'`,
+        message: entry.folder
+          ? `proposal folder name is not NNNN-slug, got '${name}'`
+          : `proposal file name is not NNNN-slug.md, got '${name}'`,
       });
       continue;
     }

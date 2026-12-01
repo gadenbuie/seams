@@ -104,7 +104,7 @@ Options:
 Create a new proposal, plan, or overview.
 
 ```sh
-seams new <proposal|plan|overview> <slug> [--title <t>] [--description <d>] [--update-index] [--force]
+seams new <proposal|plan|overview> <slug> [--title <t>] [--description <d>] [--folder] [--update-index] [--force]
 ```
 
 Options:
@@ -112,6 +112,7 @@ Options:
 - `--title <t>`: The title for the document's frontmatter, when it should differ from the slug.
 - `--description <d>`: The description for the document's frontmatter.
 - `--update-index`: For an overview, also append one link line to the overviews index.
+- `--folder`: Create the document as a folder `name/index.md` instead of a single file, for proposals and plans only.
 - `--force`: Create the document even when a similar open proposal already exists.
 
 ## `seams read`

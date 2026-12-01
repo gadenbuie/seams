@@ -303,3 +303,60 @@ describe("discoverDocuments, notes", () => {
     assert.equal(documents.some((doc) => doc.path.startsWith("_dev/notes")), false);
   });
 });
+
+describe("discoverDocuments folder documents", () => {
+  it("lists a proposal folder's index.md with its frontmatter metadata", () => {
+    const { documents, warnings } = discoverFixture("folder-project");
+    assert.deepEqual(warnings, []);
+    const folder = byPath(documents, ".agents/proposals/0009-folder-form/index.md");
+    assert.equal(folder.type, "proposal");
+    assert.equal(folder.title, "Folder Form");
+    assert.equal(folder.status, "draft");
+    assert.equal(folder.authority, "draft proposal (not authorization)");
+    assert.deepEqual(folder.problems, []);
+  });
+
+  it("lists a plan folder's index.md", () => {
+    const { documents } = discoverFixture("folder-project");
+    const plan = byPath(documents, ".agents/plans/shaped/index.md");
+    assert.equal(plan.type, "plan");
+    assert.equal(plan.title, "Shaped Plan");
+    assert.equal(plan.status, "draft");
+  });
+
+  it("never lists a folder's supporting files or walks its subfolders", () => {
+    const { documents } = discoverFixture("folder-project");
+    assert.equal(
+      documents.some((doc) => doc.path.endsWith("0009-folder-form/notes.md")),
+      false,
+    );
+    assert.equal(
+      documents.some((doc) => doc.path.includes("0009-folder-form/deep")),
+      false,
+    );
+  });
+
+  it("treats a child folder without an index.md as no document and no warning", () => {
+    const { documents, warnings } = discoverFixture("folder-project");
+    assert.equal(
+      documents.some((doc) => doc.path.startsWith(".agents/proposals/plain-folder")),
+      false,
+    );
+    assert.deepEqual(warnings, []);
+  });
+
+  it("does not treat canon or overview folders as folder documents", () => {
+    const { documents } = discoverFixture("folder-project");
+    // A child folder with an index.md in the canon home is not a canon
+    // document, and a nested overviews index stays a skipped navigation page:
+    // neither appears in the catalog as any type.
+    assert.equal(
+      documents.some((doc) => doc.path === "docs/design/parts/index.md"),
+      false,
+    );
+    assert.equal(
+      documents.some((doc) => doc.path === "docs/design/overviews/nested/index.md"),
+      false,
+    );
+  });
+});

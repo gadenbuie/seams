@@ -22,6 +22,7 @@ Aim for principles that answer whole kinds of questions, not a list of one-off d
 
 - Proposals live in `.agents/proposals/`, unless the project's `AGENTS.md` names another folder.
 - Name each one `NNNN-<kebab-cased-slug>.md`, where `NNNN` is the next unused number, e.g., `0004-offline-sync.md`.
+  When the proposal needs supporting files beside it, make it a folder `NNNN-<kebab-cased-slug>/` whose `index.md` is the document, instead of a single file.
 - Start from `assets/proposal.md`.
   When the seams CLI is installed, `seams new proposal <slug>` creates the numbered draft from the bundled template, fills the frontmatter `title`, `description`, `status: draft`, and `created`, and stops instead of overwriting an existing file.
   Without the CLI, copy `assets/proposal.md` and pick the next unused number yourself.

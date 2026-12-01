@@ -45,7 +45,11 @@ The overview label says that requirement on the face of every result.
 Catalogs never read hand-maintained index entries. `discoverDocuments` in `cli/src/docs/discover.ts` walks the five documentation homes and reads each document's YAML frontmatter with `parseFrontmatter` in `cli/src/docs/frontmatter.ts`: the title, the description, and for proposals and plans the status and creation date.
 A missing or empty title falls back to the first H1 and then to the file name, and the gap is reported as a problem so it stays visible.
 Notes are the exception: they need no metadata, a note's title falls back to the first H1 and then the file name without reporting a problem, and the notes home itself is optional, contributing no documents and no warning when it is absent.
-The navigation `index.md` files are excluded from the catalog, so a stale index cannot put wrong titles or descriptions in front of an agent.
+A proposal or plan may also be a folder: a direct child folder of its home that contains an `index.md` is a document of that home, reported at the `index.md` path, so every consumer of the metadata works unchanged (`topLevelMarkdownEntries` in `cli/src/docs/discover.ts`, covered by `cli/test/discover.test.ts`).
+Discovery reads only that `index.md` and never walks the folder, so the supporting files beside it are never documents and `find` and `list` stay bounded; the document text links to them when an agent should read them.
+A child folder without an `index.md` is not a document and produces no warning.
+The folder rule lives in one shared helper: `nextNumber`, `usesNumbering`, and `openProposals` in `cli/src/commands/new.ts` and the numbering check in `cli/src/check/numbering.ts` reuse it instead of restating it, so a folder proposal reserves its number and is seen by the slug-collision check. `resolveDocuments` in `cli/src/commands/read.ts` resolves a bare name and a direct folder path to the `index.md` inside the folder, under the same root and symlink checks as any path.
+The navigation `index.md` files of canon and overviews are excluded from the catalog, so a stale index cannot put wrong titles or descriptions in front of an agent; in the proposals and plans homes, a folder document's `index.md` is the document itself, not a navigation page.
 Indexes remain reading guides for people and agents, and commands do not consult them. `cli/test/discover.test.ts` covers discovery and its fallbacks.
 
 ## The project manifest and the conventional fallback
@@ -83,10 +87,10 @@ It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-
 
 ## What each command refuses to do
 
-- `read` refuses a document that resolves outside the repository root, including through a symlink (`resolveDocuments` in `cli/src/commands/read.ts`).
+- `read` refuses a document that resolves outside the repository root, including through a symlink (`resolveDocuments` in `cli/src/commands/read.ts`); a folder path resolves to the `index.md` inside it only in the proposals and plans homes.
 - General `list` and `find` omit notes, so an ordinary documentation read never surfaces them; only `--type notes` selects notes, and notes never appear in `impact` or `reconcile` reference reports.
 - `find` bounds its output with `--limit` and `--max-bytes`, says when results were left out, and hides draft, rejected, deferred, and withdrawn proposals and draft and abandoned plans unless asked.
-- `new` never overwrites an existing file, never creates or edits canon, stops at a slug that resembles an open proposal unless `--force` is given, and touches the overviews index only with `--update-index`.
+- `new` never overwrites an existing file or folder, refuses a folder form when a file or folder of the same name already exists, never creates or edits canon, stops at a slug that resembles an open proposal unless `--force` is given, creates the folder form `name/index.md` only for proposals and plans and only when `--folder` is given, and touches the overviews index only with `--update-index` (`cli/src/commands/new.ts`, covered by `cli/test/new.test.ts`).
 - `impact` reports candidate documents, never a verdict; the reader judges whether a document is stale.
 - `reconcile` never edits a document and never advances `lastReconciledRevision`; it writes only the file `--manifest-out` names.
 - `check` runs only the mechanical checks in `cli/src/check/index.ts` (frontmatter, numbering, status, manifest, links, index coverage, skill references); the frontmatter, manifest, and links checks leave the optional notes home alone, requiring no note metadata, warning about no missing notes directory, and not scanning notes' links, because a dangling link in uncommitted scratch is not a finding; formatting and project-specific checks stay with the project's own tooling.

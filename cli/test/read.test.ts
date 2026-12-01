@@ -419,3 +419,64 @@ describe("seams read, notes", () => {
     assert.equal(existsSync(path.join(cwd, "_dev", "notes")), false);
   });
 });
+
+describe("seams read folder documents", () => {
+  const folderIndex = ".agents/proposals/0009-folder-form/index.md";
+  const folderHeader = `${folderIndex} · draft proposal (not authorization) · lines 1-10`;
+
+  it("resolves a bare name, the folder path, and the index path to one document", () => {
+    const cwd = copyFixture("folder-project");
+    const expected = fixtureFile(cwd, folderIndex);
+    for (const arg of [
+      "0009-folder-form",
+      ".agents/proposals/0009-folder-form",
+      folderIndex,
+    ]) {
+      const result = run(["read", arg], cwd);
+      assert.equal(result.status, 0, arg);
+      assert.ok(result.stdout.startsWith(folderHeader + "\n"), arg);
+      assert.equal(result.stdout.slice(folderHeader.length + 1), expected, arg);
+    }
+  });
+
+  it("resolves a plan folder the same way, with its authority", () => {
+    const cwd = copyFixture("folder-project");
+    for (const arg of ["shaped", ".agents/plans/shaped", ".agents/plans/shaped/index.md"]) {
+      const result = run(["read", arg], cwd);
+      assert.equal(result.status, 0, arg);
+      assert.ok(
+        result.stdout.startsWith(".agents/plans/shaped/index.md · draft plan ·"),
+        arg,
+      );
+    }
+  });
+
+  it("prints the same outline for the folder's index.md as for its paths", () => {
+    const cwd = copyFixture("folder-project");
+    const byPath = run(["read", "outline", folderIndex], cwd);
+    const byFolder = run(["read", "outline", ".agents/proposals/0009-folder-form"], cwd);
+    assert.equal(byPath.status, 0);
+    assert.equal(byFolder.status, 0);
+    assert.equal(
+      byFolder.stdout.replace(folderIndex, "FOLDER"),
+      byPath.stdout.replace(folderIndex, "FOLDER"),
+    );
+  });
+
+  it("exits 1 for a folder path without an index.md", () => {
+    const cwd = copyFixture("folder-project");
+    const result = run(["read", ".agents/proposals/plain-folder"], cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Document not found/);
+  });
+
+  it("rejects a proposal folder that resolves outside the repository root", () => {
+    const cwd = copyFixture("folder-project");
+    const outside = mkdtempSync(path.join(tmpdir(), "seams-outside-"));
+    writeFileSync(path.join(outside, "index.md"), "# Outside\n");
+    symlinkSync(outside, path.join(cwd, ".agents/proposals/0099-escape"));
+    const result = run(["read", ".agents/proposals/0099-escape"], cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /outside the repository root/);
+  });
+});

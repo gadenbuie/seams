@@ -77,15 +77,47 @@ export function resolveDocuments(project: Project, input: string): string[] {
     return statSync(real).isFile() ? real : null;
   };
 
+  /**
+   * The candidate folder's `index.md` when it holds one, else null. The same
+   * existence, root, and symlink checks apply to the index file itself.
+   */
+  const asFolderIndex = (candidate: string): string | null =>
+    asFile(path.join(candidate, "index.md"));
+
+  /**
+   * The homes where a document may be a folder's `index.md`. Only proposals
+   * and plans have the folder form; the other homes keep their flat shape.
+   */
+  const folderHomeKeys = ["proposals", "plans"] as const;
+  const folderIndexInHomes = (candidate: string): string | null => {
+    for (const key of folderHomeKeys) {
+      let home: string;
+      try {
+        home = realpathSync(project.paths[key]);
+      } catch {
+        continue; // the home does not exist; nothing inside it can resolve
+      }
+      const rel = path.relative(home, candidate);
+      if (rel.startsWith("..") || path.isAbsolute(rel)) continue;
+      const index = asFolderIndex(candidate);
+      if (index !== null) return index;
+    }
+    return null;
+  };
+
   const direct = path.resolve(project.root, input);
   const directRel = path.relative(project.root, direct);
   if (directRel.startsWith("..") || path.isAbsolute(directRel)) {
     throw new Error(`'${input}' resolves outside the repository root.`);
   }
 
-  // A repo-relative path that exists is the document, unambiguously.
+  // A repo-relative path that exists is the document, unambiguously. A
+  // repo-relative folder path inside the proposals or plans home resolves to
+  // the `index.md` inside it, so a folder document is readable by its folder.
   const directReal = asFile(direct);
   if (directReal !== null) return [directReal];
+  const directFolder = folderIndexInHomes(direct);
+  if (directFolder !== null) return [directFolder];
 
   // Bare names resolve in the shared homes first, and the notes home is a
   // fallback only: a note that happens to share a name with a shared
@@ -93,8 +125,13 @@ export function resolveDocuments(project: Project, input: string): string[] {
   // when asked for.
   const shared: string[] = [];
   for (const key of SHARED_PATH_KEYS) {
-    const real = asFile(path.resolve(project.paths[key], input));
+    const home = path.resolve(project.paths[key], input);
+    const real = asFile(home);
     if (real !== null && !shared.includes(real)) shared.push(real);
+    if (key === "proposals" || key === "plans") {
+      const folder = asFolderIndex(home);
+      if (folder !== null && !shared.includes(folder)) shared.push(folder);
+    }
   }
   if (shared.length > 0) return shared;
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -255,5 +255,68 @@ describe("seams check, notes", () => {
     assert.equal(result.stderr, "");
     assert.deepEqual(lines(result.stdout), ["No findings."]);
     assert.equal(existsSync(path.join(cwd, "_dev", "notes")), false);
+  });
+});
+
+describe("seams check numbering for folder proposals", () => {
+  it("reports no findings for a correctly named folder proposal", () => {
+    const cwd = copyFixture("check-good");
+    mkdirSync(path.join(cwd, ".agents/proposals/0007-folder-form"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, ".agents/proposals/0007-folder-form/index.md"),
+      "---\ntitle: Folder Form\nstatus: draft\ncreated: 2026-12-01\n---\n\n# Proposal: Folder Form\n",
+    );
+    // A folder without an index.md is not a document and stays unchecked.
+    mkdirSync(path.join(cwd, ".agents/proposals/not-a-document"), { recursive: true });
+    writeFileSync(path.join(cwd, ".agents/proposals/not-a-document/scratch.txt"), "support\n");
+    const { status, json } = runJson(cwd);
+    assert.equal(status, 0);
+    assert.deepEqual(json.findings, []);
+  });
+
+  it("reports an error for a non-NNNN proposal folder and a duplicated number", () => {
+    const cwd = copyFixture("check-good");
+    mkdirSync(path.join(cwd, ".agents/proposals/wrong-name"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, ".agents/proposals/wrong-name/index.md"),
+      "---\ntitle: Wrong Name\nstatus: draft\ncreated: 2026-12-01\n---\n\n# Proposal: Wrong Name\n",
+    );
+    const { status, json } = runJson(cwd);
+    assert.equal(status, 1);
+    const numbering = json.findings.filter((finding) => finding.id === "numbering");
+    assert.deepEqual(
+      numbering.map((finding) => [finding.path, finding.severity, finding.message]),
+      [
+        [
+          ".agents/proposals/wrong-name/index.md",
+          "error",
+          "proposal folder name is not NNNN-slug, got 'wrong-name'",
+        ],
+      ],
+    );
+
+    // A number shared between a file and a folder is a duplicate, reported on
+    // the folder in name order, beside the folder-name error above.
+    mkdirSync(path.join(cwd, ".agents/proposals/0003-third"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, ".agents/proposals/0003-third/index.md"),
+      "---\ntitle: Third Again\nstatus: draft\ncreated: 2026-12-01\n---\n\n# Proposal: Third Again\n",
+    );
+    const dup = runJson(cwd);
+    assert.equal(dup.status, 1);
+    const dupNumbering = dup.json.findings.filter((finding) => finding.id === "numbering");
+    assert.deepEqual(
+      dupNumbering.map((finding) => [finding.path, finding.message]),
+      [
+        [
+          ".agents/proposals/0003-third/index.md",
+          "proposal number 0003 is already used by .agents/proposals/0003-third.md",
+        ],
+        [
+          ".agents/proposals/wrong-name/index.md",
+          "proposal folder name is not NNNN-slug, got 'wrong-name'",
+        ],
+      ],
+    );
   });
 });

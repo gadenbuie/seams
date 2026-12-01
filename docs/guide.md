@@ -187,6 +187,7 @@ You still review the result.
 
 A proposal is a short document in `.agents/proposals/` that you write with an agent.
 It records the question, the options you looked at, what you agreed, what you set aside, and what is still open.
+A proposal or plan can also be a folder, `NNNN-slug/index.md` in the same home, when it needs supporting files beside it.
 Every proposal ends with one of these statuses:
 
 - **Accepted** means the work is selected.
