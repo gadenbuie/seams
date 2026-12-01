@@ -49,7 +49,7 @@ Every command takes `--json`, and `seams --help` lists them all.
 
 Creating:
 
-- `seams new <proposal | plan | overview> <slug>`: create a new proposal, plan, or overview in its home; `--folder` creates a folder document, `--update-index` also adds the overview to the overviews index, and `--force` creates a proposal even when a similar open proposal exists.
+- `seams new <proposal | plan | overview> <slug>`: create a new proposal, plan, or overview in its home; `--folder` creates a proposal or plan as a folder document, `--update-index` also adds the overview to the overviews index, and `--force` creates a proposal even when a similar open proposal exists.
 
 Reading:
 
