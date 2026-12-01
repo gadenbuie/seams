@@ -14,6 +14,11 @@
  * never edits a document, and writes no file unless `--manifest-out` is
  * given. It does not interpret drift: the closing line points to the
  * `seams-reconcile` skill for those judgments.
+ *
+ * Text output is Markdown: a `##` heading per section, bullets for the
+ * changed files and the findings, and the reference groups as `###`
+ * headings with one bullet per document and second-level reference-line
+ * bullets. JSON output is a stable manifest with exact paths and commands.
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -30,7 +35,15 @@ import {
   type DocumentReferences,
   type ReferenceLine,
 } from "../docs/references.ts";
-import { jsonEnvelope, printJson, printText } from "../output.ts";
+import {
+  jsonEnvelope,
+  markdownBullet,
+  markdownHeading,
+  printJson,
+  printText,
+  referenceGroupLines,
+  squashWhitespace,
+} from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const DEFAULT_LIMIT = 50;
@@ -495,60 +508,68 @@ function run(ctx: CommandContext): number {
 
   printText(`Reconcile evidence from ${manifest.since.requested} (${manifest.since.resolved}) to HEAD (${manifest.head}).`);
 
-  printText(`Committed changes since ${manifest.since.requested}:`);
-  for (const file of manifest.changedFiles.committed.items) {
-    printText(`  ${file.status} ${file.origPath !== undefined ? `${file.origPath} -> ${file.path}` : file.path}`);
-  }
-  if (manifest.changedFiles.committed.items.length === 0) printText("  none");
-  if (manifest.changedFiles.committed.omitted > 0) {
-    printText(`  (${manifest.changedFiles.committed.omitted} more omitted)`);
-  }
+  // The section headings are fixed labels from the code. The summary line
+  // above already states the revision range once, so the committed-changes
+  // heading does not repeat the requested revision.
+  printChangedFiles(markdownHeading("Committed changes"), manifest.changedFiles.committed);
+  printChangedFiles(markdownHeading("Uncommitted changes"), manifest.changedFiles.uncommitted);
 
-  printText("Uncommitted changes:");
-  for (const file of manifest.changedFiles.uncommitted.items) {
-    printText(`  ${file.status} ${file.origPath !== undefined ? `${file.origPath} -> ${file.path}` : file.path}`);
-  }
-  if (manifest.changedFiles.uncommitted.items.length === 0) printText("  none");
-  if (manifest.changedFiles.uncommitted.omitted > 0) {
-    printText(`  (${manifest.changedFiles.uncommitted.omitted} more omitted)`);
-  }
-
-  printText("References:");
-  if (grouped.groups.length === 0) printText("  none");
+  printText(markdownHeading("References"));
+  if (grouped.groups.length === 0) printText("none");
   for (const group of grouped.groups) {
-    printText(`${group.label}:`);
-    for (const entry of group.entries) {
-      printText(`  ${entry.path} · ${entry.authority}${entry.status ? ` · ${entry.status}` : ""}`);
-      for (const line of entry.lines) {
-        printText(`    ${line.line}: ${line.text}`);
-      }
+    // The groups sit under the References heading, so their own headings
+    // nest one level deeper than impact's.
+    for (const line of referenceGroupLines(group.label, group.entries, 3)) {
+      printText(line);
     }
   }
   if (grouped.total - grouped.shown > 0) {
+    // The notice follows the list, so a blank line keeps it its own
+    // paragraph instead of a lazy continuation of the last bullet.
+    printText("");
     printText(`Showing ${grouped.shown} of ${grouped.total} references.`);
   }
 
-  printText("Broken links:");
+  printText(markdownHeading("Broken links"));
   printFindings(brokenLinks);
-  printText("Index coverage:");
+  printText(markdownHeading("Index coverage"));
   printFindings(indexCoverage);
 
-  printText("Candidates for review:");
-  if (manifest.candidates.items.length === 0) printText("  none");
+  printText(markdownHeading("Candidates for review"));
+  if (manifest.candidates.items.length === 0) printText("none");
   for (const candidate of manifest.candidates.items) {
-    printText(`  ${candidate.path} · ${candidate.authority}`);
-    printText(`    ${candidate.reason}`);
+    // Candidates are a flat list of proposals and plans whose statuses vary,
+    // so every row keeps its authority label.
+    printText(markdownBullet(`\`${candidate.path}\` — ${squashWhitespace(candidate.authority)}`));
+    printText(`  ${markdownBullet(squashWhitespace(candidate.reason))}`);
     for (const line of candidate.lines) {
-      printText(`    ${line.line}: ${line.text}`);
+      printText(`  ${markdownBullet(`\`${line.line}\` — ${line.text}`)}`);
     }
     if (candidate.linesOmitted > 0) {
-      printText(`    (${candidate.linesOmitted} more reference line${candidate.linesOmitted === 1 ? "" : "s"})`);
+      printText(
+        `  ${markdownBullet(
+          `(${candidate.linesOmitted} more reference line${candidate.linesOmitted === 1 ? "" : "s"})`,
+        )}`,
+      );
     }
   }
   if (manifest.candidates.omitted > 0) {
-    printText(`  (${manifest.candidates.omitted} more omitted)`);
+    printText("");
+    printText(`(${manifest.candidates.omitted} more omitted)`);
   }
 
+  // The closing notices follow the lists, so a blank line keeps them their
+  // own paragraphs instead of lazy continuations of the last bullet.
+  if (
+    manifest.changedFiles.committed.items.length > 0 ||
+    manifest.changedFiles.uncommitted.items.length > 0 ||
+    grouped.groups.length > 0 ||
+    brokenLinks.items.length > 0 ||
+    indexCoverage.items.length > 0 ||
+    manifest.candidates.items.length > 0
+  ) {
+    printText("");
+  }
   if (values["manifest-out"] !== undefined) {
     printText(`Manifest written to ${path.resolve(process.cwd(), values["manifest-out"])}.`);
   }
@@ -557,22 +578,53 @@ function run(ctx: CommandContext): number {
   return errors ? 1 : 0;
 }
 
-/** Print one bounded findings section, grouped by file like `seams check`. */
-function printFindings(section: Section<ManifestFinding>): void {
+/** One changed-file bullet: `M \`path\``, a rename as `R100 \`old\` -> \`new\``. */
+function changedFileRow(file: ChangedFile): string {
+  // The status letter is what git reports; the paths are backticked so a
+  // path cannot break the bullet.
+  return file.origPath !== undefined
+    ? `${file.status} \`${file.origPath}\` -> \`${file.path}\``
+    : `${file.status} \`${file.path}\``;
+}
+
+/** One section's changed files as bullets, or the plain none line. */
+function printChangedFiles(heading: string, section: Section<ChangedFile>): void {
+  printText(heading);
   if (section.items.length === 0) {
-    printText("  none");
+    printText("none");
   } else {
-    let currentPath = "";
-    for (const finding of section.items) {
-      if (finding.path !== currentPath) {
-        currentPath = finding.path;
-        printText(`  ${currentPath}:`);
-      }
-      const at = finding.line === undefined ? "" : `${finding.line}: `;
-      printText(`    ${at}[${finding.severity}] ${finding.message}`);
+    for (const file of section.items) {
+      printText(markdownBullet(changedFileRow(file)));
     }
   }
-  if (section.omitted > 0) printText(`  (${section.omitted} more omitted)`);
+  if (section.omitted > 0) {
+    // The notice follows the list, so a blank line keeps it its own
+    // paragraph instead of a lazy continuation of the last bullet.
+    printText("");
+    printText(`(${section.omitted} more omitted)`);
+  }
+}
+
+/** One finding as a flat bullet in find's row shape: `path` or `path:line`,
+ *  then the severity and the message. */
+function findingRow(finding: ManifestFinding): string {
+  const at = finding.line === undefined ? finding.path : `${finding.path}:${finding.line}`;
+  return `\`${at}\` — [${finding.severity}] ${squashWhitespace(finding.message)}`;
+}
+
+/** Print one bounded findings section as flat bullets, or the plain none line. */
+function printFindings(section: Section<ManifestFinding>): void {
+  if (section.items.length === 0) {
+    printText("none");
+  } else {
+    for (const finding of section.items) {
+      printText(markdownBullet(findingRow(finding)));
+    }
+  }
+  if (section.omitted > 0) {
+    printText("");
+    printText(`(${section.omitted} more omitted)`);
+  }
 }
 
 export const reconcileCommand: Command = {

@@ -82,19 +82,23 @@ export interface ReferenceGroupEntry {
 }
 
 /**
- * The lines of one grouped reference report: a `##` heading from the fixed
+ * The lines of one grouped reference report: a group heading from the fixed
  * group label, one bullet per document beginning with its backticked path,
  * and each document's referencing lines as second-level bullets. Nothing
  * nests deeper.
  *
  * When every entry shares one authority label, the heading states it once
  * (`hoisted`); a group that mixes labels keeps ` — <authority>` on each row.
- * The hoisted value can embed document text, so markdownHeading collapses it
- * to one line and it cannot add structure.
+ * The hoisted value can embed document text, so it is collapsed to one line
+ * and cannot add structure, the way markdownHeading collapses it.
+ *
+ * `headingLevel` picks `##` (top-level groups, the markdownHeading level) or
+ * `###` (groups nested under another section's heading, as in reconcile).
  */
 export function referenceGroupLines(
   label: string,
   entries: ReadonlyArray<ReferenceGroupEntry>,
+  headingLevel: 2 | 3 = 2,
 ): string[] {
   let shared: string | undefined = undefined;
   for (const entry of entries) {
@@ -104,7 +108,13 @@ export function referenceGroupLines(
       break;
     }
   }
-  const lines = [markdownHeading(label, shared)];
+  const hashes = "#".repeat(headingLevel);
+  const collapsed = shared?.replace(/\s+/g, " ").trim();
+  const suffix =
+    collapsed !== undefined && collapsed !== "" && collapsed.toLowerCase() !== label.toLowerCase()
+      ? ` — ${collapsed}`
+      : "";
+  const lines = [`${hashes} ${label}${suffix}`];
   for (const entry of entries) {
     let row = `\`${entry.path}\``;
     if (shared === undefined) row += ` — ${squashWhitespace(entry.authority)}`;
