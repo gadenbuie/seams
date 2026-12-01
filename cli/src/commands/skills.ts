@@ -431,11 +431,17 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
             ? `would skip (${target.reason})${detail}`
             : target.reason === "adoptable"
               ? "would adopt (identical copy)"
-              : `would update (${target.reason})`
+              : target.reason === "required"
+                ? "would add (required shared skill)"
+                : `would update (${target.reason})`
           : target.action === "updated"
-            ? `updated (${target.reason})`
+            ? target.reason === "required"
+              ? "added (required shared skill)"
+              : `updated (${target.reason})`
             : target.action === "adopted"
-              ? "adopted (identical copy, no files written)"
+              ? target.reason === "required"
+                ? "adopted (required shared skill, identical copy)"
+                : "adopted (identical copy, no files written)"
               : `${target.action} (${target.reason})${detail}`;
         return [target.skill, target.agent, action, target.path];
       }),
