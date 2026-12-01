@@ -19,10 +19,11 @@ An invariant that existing code doesn't satisfy yet enters canon marked **Planne
 
 Think of the proposal as a Python Enhancement Proposal (PEP) for the project.
 Focus on the problem, scope, decisions, limitations, and whether the idea fits the project.
-Do not let the discussion turn into an implementation plan.
-Agents and coding harnesses often reach for files, functions, interfaces, and work steps too early.
-Those details make it harder for the operator to decide what to build and whether it belongs in the project.
-The planner adds implementation detail after acceptance.
+Read the code and think through implementation consequences when they can inform those decisions.
+Use what you learn to explain effects on users, system guarantees, costs, risks, and limitations.
+Do not turn the discussion with the operator into an implementation plan.
+The operator should be able to choose a direction without reviewing files, functions, or work steps.
+The planner adds detailed implementation design after acceptance.
 
 Put the effort here.
 Later stages run without the operator only if the proposal and canon answer the questions agents will meet.
