@@ -129,3 +129,15 @@ The operator reads the documentation to judge whether the resulting system match
 seams defines what a work tracker has to hold, and it leaves the choice of tracker to the project.
 A tracker only has to say where things live, e.g., how it marks an open question on a work item.
 The seams skills decide when things happen and who does them.
+
+## Make room for existing workflows
+
+Documentation, planning, and implementation form a connected path, and the boundary between them is not always sharp.
+Preserve genuine shared procedures and hand-offs rather than forcing every skill or document into a separate category.
+
+Operators often have strong preferences about how their work gets done, shaped by their projects and habits.
+Make seams' core value available without asking operators to replace an existing workflow entirely.
+A project should be able to use the parts that help it and keep the rest of its workflow intact.
+
+Offer the complete path as the default because the workflow skills add value, but do not make adopting that path a precondition for benefiting from seams.
+When a boundary would make a shared procedure less useful or duplicate it, keep the procedure shared and make the hand-off clear.

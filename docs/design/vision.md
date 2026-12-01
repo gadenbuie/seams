@@ -39,6 +39,7 @@ A project can reach a finished product before the operator has used any part of 
 - Questions that need the operator reach them as decisions they can make.
   Questions that canon already answers don't reach them.
 - The operator can try each piece of work as it lands, so they keep learning while agents build.
+- A project can use seams' documentation and planning skills with its existing implementation process, or use seams' implementation workflow with ready work from another planning process.
 
 ## Non-goals
 
