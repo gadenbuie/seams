@@ -594,6 +594,52 @@ describe("skills update", () => {
     }
   });
 
+  it("counts a planned refresh as done when a dry run judges an adoption's layout", async () => {
+    // Review regression (roborev 2682, finding 1): the record says symlink
+    // mode, the shared canonical folder is outdated, and claude's adoptable
+    // symlink points at a byte-identical copy of the newer bundle elsewhere.
+    // The plan refreshes the canonical folder, so the dry run judges the
+    // post-refresh layout and plans the same adoption the real run does.
+    const project = tempProject();
+    try {
+      await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "symlink",
+        agents: ["pi"],
+        sourceDir: FIXTURE_V1,
+      });
+      const stash = path.join(project, "stash", "seams-orient");
+      mkdirSync(path.dirname(stash), { recursive: true });
+      cpSync(path.join(FIXTURE_V2, "seams-orient"), stash, { recursive: true });
+      mkdirSync(path.join(project, ".claude", "skills"), { recursive: true });
+      symlinkSync(stash, path.join(project, ".claude", "skills", "seams-orient"));
+
+      const dry = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2, dryRun: true });
+      assert.deepEqual(
+        dry.targets.map((t) => [t.agent, t.reason, t.action]),
+        [
+          ["claude-code", "adoptable", "planned"],
+          ["pi", "outdated", "planned"],
+        ],
+      );
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.deepEqual(
+        report.targets.map((t) => [t.agent, t.reason, t.action]),
+        [
+          ["claude-code", "adoptable", "adopted"],
+          ["pi", "outdated", "updated"],
+        ],
+      );
+
+      const after = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
+      assert.equal(after.entries.every((e) => e.state === "ok"), true);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
   it("does not adopt an identical copy while the record holds an older hash", async () => {
     // pi's copy is hand-edited, so the record cannot move to the v2 hash, and
     // adopting claude's identical copy would relabel pi's copy as modified.

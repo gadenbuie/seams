@@ -531,7 +531,10 @@ const ADOPT_LAYOUT_DETAIL =
  * adoption's no-write promise. A record's own mode governs when one exists;
  * otherwise the first mode that fits every adoptable destination of the
  * skill in this run is chosen, so the one-mode-per-skill record stays
- * consistent across the agents adopted together.
+ * consistent across the agents adopted together. `assumeEqual` names real
+ * paths a plan already refreshes: a dry run judges the post-refresh layout,
+ * counting the refreshed content as the directory equal to the bundle it
+ * will be, the same assumption its hash guard makes.
  */
 async function adoptionMode(
   cwd: string,
@@ -540,14 +543,27 @@ async function adoptionMode(
   adoptable: readonly UpdateTarget[],
   facts: { hash: string },
   recordMode: InstallMode | undefined,
+  assumeEqual?: ReadonlySet<string>,
 ): Promise<InstallMode | undefined> {
   const candidates: readonly InstallMode[] = recordMode === undefined ? ["copy", "symlink"] : [recordMode];
   for (const mode of candidates) {
     let fits = true;
     for (const target of adoptable) {
       const destination = await skillDestination(cwd, scope, mode, target.agent, skill);
-      const { state } = classifyRecorded(mode, destination, facts.hash, facts);
-      if (state !== "ok") {
+      let ok: boolean;
+      if (assumeEqual !== undefined && assumeEqual.has(realpathSafe(destination.content))) {
+        // The content path is one this plan refreshes, so after the refresh
+        // it is a directory equal to the bundle. Only the link side is left
+        // to judge, as it is now, the way the real run will see it.
+        const linkKind: LinkKind = destination.link === undefined ? "none" : pathKind(destination.link);
+        const link = destination.link !== undefined && linkKind === "directory"
+          ? folderFacts(destination.link, facts.hash)
+          : { relation: "n/a" as const, hash: undefined };
+        ok = DESTINATION_TABLE[`directory|${linkKind}|equal|${link.relation}`]?.basis === "equal";
+      } else {
+        ok = classifyRecorded(mode, destination, facts.hash, facts).state === "ok";
+      }
+      if (!ok) {
         fits = false;
         break;
       }
@@ -684,16 +700,34 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
 
   // A dry run is the preflight alone: no library call, no metadata write.
   // Its plan is what the real run would do, so the adoption guards run here
-  // too. The one-hash guard sees the record as it stands now, with one
-  // approximation the real run does not need: a skill this plan also
-  // refreshes counts as refreshed, because the real run adopts only after
-  // its refresh has actually rewritten the record.
+  // too. Both guards count a refresh this plan makes as already done, because
+  // the real run refreshes before it adopts: the hash guard treats a skill
+  // with a planned refresh as recorded at the bundled hash, and the layout
+  // guard treats the paths the refresh rewrites as already matching the
+  // bundle. A refresh that fails in the real run makes the real run skip the
+  // adoption instead, which is an outcome a plan cannot promise anyway.
   if (dryRun) {
     const refreshed = new Set(
       targets
         .filter((target) => target.reason === "outdated" || target.reason === "missing")
         .map((target) => target.skill),
     );
+    // The real paths this plan refreshes: one entry per refresh target's
+    // content path, so the layout guard can judge the post-refresh world.
+    const refreshedContent = new Set<string>();
+    for (const target of targets) {
+      if (target.reason !== "outdated" && target.reason !== "missing") continue;
+      const record = recordedMeta?.skills[target.skill];
+      if (record === undefined) continue; // refresh targets are recorded skills
+      const destination = await skillDestination(
+        cwd,
+        classification.scope,
+        record.mode,
+        target.agent,
+        target.skill,
+      );
+      refreshedContent.add(realpathSafe(destination.content));
+    }
     for (const [skill, group] of adoptableBySkill) {
       const facts = bundled.get(skill);
       if (facts === undefined) continue; // adoptable implies a bundled counterpart
@@ -704,7 +738,15 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
         }
         continue;
       }
-      const mode = await adoptionMode(cwd, classification.scope, skill, group, facts, record?.mode);
+      const mode = await adoptionMode(
+        cwd,
+        classification.scope,
+        skill,
+        group,
+        facts,
+        record?.mode,
+        refreshedContent,
+      );
       if (mode === undefined) {
         for (const target of group) {
           Object.assign(target, { action: "skipped" as const, detail: ADOPT_LAYOUT_DETAIL });
