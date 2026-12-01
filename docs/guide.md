@@ -367,6 +367,9 @@ What the project commits is your choice.
 Adoption holds one conversation about it when your project has no clear pattern already, and the defaults are advice you can override: commit canon and accepted proposals, leave plans uncommitted since plans usually live in the tracker, and keep notes uncommitted.
 Every path that stays out of your repository is recorded in `.gitignore` with a short comment naming what it is and why it stays local, so future agents can see what is committable without asking.
 
+Adoption can end with a guided tour of your new setup, which the skill offers after its report.
+On the tour you read each file yourself, predict what it does, and explain it, one stop at a time, and you can skip a stop or end the tour at any point.
+
 ## Where the ideas come from
 
 Each idea in seams comes from an older field, e.g., software architecture, human factors, organization theory, or lean product development.

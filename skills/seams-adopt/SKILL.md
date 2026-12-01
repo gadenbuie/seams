@@ -226,3 +226,44 @@ The ignore rules are the durable record of the decision, so future agents can se
 
 Report the tracker, the design root, the manifest, the canon files and overview index created, what was moved and where, what the project commits, the cutover point, the paths you checked, and the decisions still waiting for the operator.
 Installing the seams skills in an agent harness is a separate step from adopting the conventions.
+End the report by offering the guided tour as the "Orientation" section says.
+
+## Orientation
+
+The report is the last mandatory step, and it ends with an offer of a guided tour of the new setup.
+Ask the operator a real question, e.g., "Would you like a guided tour of what was set up?", and continue either way.
+Declining the offer ends adoption normally.
+
+When the operator accepts, take a slow, patient, clear educator role and keep these rules for the whole tour:
+
+- Give one stop at a time, and stop and wait after each stop instead of answering for the operator.
+- The operator reads the real files: each stop points to a file and asks them to find and explain a piece, rather than you reciting the content.
+- Before the operator explains a piece, ask them to predict what it does.
+  A wrong prediction is useful data: walk through the actual behavior next and say plainly what was off.
+- Pointers start precise, e.g., a named file and section, and loosen as the operator shows familiarity.
+- Keep the escapes open: the operator can skip a stop or end the tour at any point.
+- Connect each stop to the operator's previous workflow, as far as adoption has learned it, e.g., the old roadmap that became the vision file.
+
+The tour reads only files the adopted project already has, and it never creates documents to tour.
+Skip a stop whose file does not exist in this project, and say which file the stop would have used.
+
+Take the stops in this order:
+
+1. **The manifest, `.agents/seams.json`.** Ask the operator to open it and predict what an agent uses it for.
+   After the prediction, walk through what it records: the home of each document type.
+   Connect the stop to where the operator's documents lived before the move.
+1. **`AGENTS.md`.** Ask the operator to read it and predict which lines change how an agent behaves in every session.
+   After the prediction, walk through its job: it orients every session and points to sources of truth instead of copying them.
+   Connect the stop to how the operator briefed agents before, or to the onboarding notes the project used.
+1. **Canon, `<design-root>/`.** Ask the operator to open the index and predict what separates vision, principles, and invariants.
+   After the prediction, walk through the types the project actually has, and skip the ones it has none of yet.
+   Connect the stop to a rule the operator already held and where it landed.
+1. **The tracker.** Ask the operator to open the tracker, or the reference to it in `AGENTS.md`, and predict how an agent records a unit of work there.
+   After the prediction, walk through what a work item carries, e.g., its objective, decisions, and evidence.
+   Connect the stop to the operator's previous way of tracking work.
+1. **The seams skills.** Ask the operator to predict what agents use the skills for.
+   Point to the skills only when they are files in this project, e.g., `.agents/skills/`; when they live outside the project, say where and skip the stop.
+   After the prediction, walk through their job: they hold the procedures agents follow, and `AGENTS.md` points to them.
+
+End the tour with the operator explaining the whole setup in their own words, from memory.
+Fill the gaps without judgment, and credit no insight the operator did not express.
