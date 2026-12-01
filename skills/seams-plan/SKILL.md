@@ -118,6 +118,7 @@ Create the units with the commands in the tracker's reference.
 Write bodies from `assets/templates.md`.
 When the tracker is a Markdown plan document, start the document from `assets/plan.md`.
 When the seams CLI is installed, `seams new plan <slug>` creates it in the project's plans home from the bundled template, with the frontmatter filled; without the CLI, copy `assets/plan.md` into the plans home.
+When the plan needs supporting files beside it, `seams new plan <slug> --folder` creates it as a folder whose `index.md` is the document.
 
 A plan document's frontmatter `status` is its one status source.
 It takes these values:
