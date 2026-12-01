@@ -80,6 +80,7 @@ It can help you find the records, assess their value, and direct agents to maint
 A project may also keep local working notes for short-lived experiments, research, and background.
 Notes are the lowest-weight memory.
 They authorize nothing, stay uncommitted by default, and stay out of general listings and searches until you ask for them.
+Your project records its own choice in its `.gitignore`.
 Adoption looks for your existing notes convention, suggests `_dev/notes/` when there is none, and you confirm the home before anything is recorded.
 
 Maintaining memory takes deliberate effort.
@@ -91,6 +92,9 @@ Especially in greenfield work, information flows from **proposals to plans to de
 The proposal holds the selected direction, and the plan organizes execution.
 As agents implement the design, they move the lasting explanation into the owning design overview.
 The proposal and plan remain history, while the overview describes the current system.
+A proposal records why a decision was made, and it stays useful long after the decision, so it is worth keeping forever.
+A plan records the path to one outcome.
+The work makes the plan real in the code, and the code and the work record then carry what was decided, so a plan rarely needs to be read again once the work lands.
 Not every proposal or unit needs an overview.
 
 Drift is a change in the project's direction that you never accepted.
@@ -358,6 +362,10 @@ When repo-level `docs/` is unavailable, use `.agents/design/` with the same stru
 Start small. A new project needs a short `AGENTS.md`, a few lines of vision, and a tracker.
 Add principles and invariants when real decisions produce them.
 Create individual design overviews when the system has connections, constraints, or reasoning that code and user documentation can't explain cheaply on their own.
+
+What the project commits is your choice.
+Adoption holds one conversation about it when your project has no clear pattern already, and the defaults are advice you can override: commit canon and accepted proposals, leave plans uncommitted since plans usually live in the tracker, and keep notes uncommitted.
+Every path that stays out of your repository is recorded in `.gitignore` with a short comment naming what it is and why it stays local, so future agents can see what is committable without asking.
 
 ## Where the ideas come from
 
