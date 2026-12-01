@@ -309,3 +309,116 @@ describe("seams new safety", () => {
     assert.equal(index, "- [first-overview.md](first-overview.md)\n");
   });
 });
+
+describe("seams new --folder", () => {
+  it("creates a proposal folder holding index.md, with the next number", () => {
+    const cwd = copyFixture("new-project");
+    const result = run(["new", "proposal", "try-it", "--folder", "--json"], cwd);
+    assert.equal(result.status, 0);
+    const json = JSON.parse(result.stdout) as NewJson;
+    assert.equal(json.path, ".agents/proposals/0004-try-it/index.md");
+    assert.equal(json.number, 4);
+
+    const file = path.join(cwd, ".agents/proposals/0004-try-it/index.md");
+    const { data } = parseFrontmatter(readFileSync(file, "utf8"));
+    assert.equal(data.title, "Try It");
+    assert.equal(data.status, "draft");
+    assert.equal(data.created, todayLocal());
+    assert.match(readFileSync(file, "utf8"), /^# Proposal: Try It$/m);
+  });
+
+  it("counts folder proposals when numbering the next document", () => {
+    const cwd = copyFixture("new-project");
+    mkdirSync(path.join(cwd, ".agents/proposals/0004-reserved"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, ".agents/proposals/0004-reserved/index.md"),
+      "---\ntitle: Reserved\nstatus: draft\n---\n\n# Proposal: Reserved\n",
+    );
+    const result = run(["new", "proposal", "after-folder", "--json"], cwd);
+    assert.equal(result.status, 0);
+    assert.equal(
+      (JSON.parse(result.stdout) as NewJson).path,
+      ".agents/proposals/0005-after-folder.md",
+    );
+  });
+
+  it("stops at a similar open proposal in folder form unless --force", () => {
+    const cwd = copyFixture("new-project");
+    mkdirSync(path.join(cwd, ".agents/proposals/0004-unified-framework"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, ".agents/proposals/0004-unified-framework/index.md"),
+      "---\ntitle: Unified Framework\nstatus: draft\n---\n\n# Proposal: Unified Framework\n",
+    );
+    const result = run(["new", "proposal", "framework", "--json"], cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Similar open proposals already exist/);
+    assert.match(result.stderr, /0004-unified-framework\/index\.md/);
+    assert.equal(existsSync(path.join(cwd, ".agents/proposals/0005-framework")), false);
+
+    const forced = run(["new", "proposal", "framework", "--folder", "--force", "--json"], cwd);
+    assert.equal(forced.status, 0);
+    assert.equal(
+      (JSON.parse(forced.stdout) as NewJson).path,
+      ".agents/proposals/0005-framework/index.md",
+    );
+  });
+
+  it("refuses when the folder already exists, and writes nothing inside it", () => {
+    const cwd = copyFixture("new-project");
+    mkdirSync(path.join(cwd, ".agents/proposals/0004-try-it"));
+    const result = run(["new", "proposal", "try-it", "--folder"], cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Refusing to overwrite an existing folder/);
+    assert.equal(existsSync(path.join(cwd, ".agents/proposals/0004-try-it/index.md")), false);
+  });
+
+  it("refuses when a file of the same name already exists", () => {
+    const cwd = copyFixture("new-project");
+    // An empty numbered plans home stays unnumbered, so the slug names the
+    // folder directly and the same-named file blocks it.
+    for (const name of readdirSync(path.join(cwd, ".agents/plans"))) {
+      rmSync(path.join(cwd, ".agents/plans", name));
+    }
+    writeFileSync(path.join(cwd, ".agents/plans/my-plan.md"), "# kept\n");
+    const result = run(["new", "plan", "my-plan", "--folder"], cwd);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Refusing to overwrite an existing file/);
+    assert.equal(readFileSync(path.join(cwd, ".agents/plans/my-plan.md"), "utf8"), "# kept\n");
+    assert.equal(existsSync(path.join(cwd, ".agents/plans/my-plan")), false);
+  });
+
+  it("creates a numbered plan folder when the plans home numbers its files", () => {
+    const cwd = copyFixture("new-project");
+    const result = run(["new", "plan", "my-plan", "--folder", "--json"], cwd);
+    assert.equal(result.status, 0);
+    const json = JSON.parse(result.stdout) as NewJson;
+    assert.equal(json.path, ".agents/plans/0002-my-plan/index.md");
+    assert.equal(json.number, 2);
+    const { data } = parseFrontmatter(
+      readFileSync(path.join(cwd, ".agents/plans/0002-my-plan/index.md"), "utf8"),
+    );
+    assert.equal(data.status, "draft");
+    assert.equal(data.created, todayLocal());
+  });
+
+  it("creates an unnumbered plan folder when the plans home has no files", () => {
+    const cwd = copyFixture("new-project");
+    for (const name of readdirSync(path.join(cwd, ".agents/plans"))) {
+      rmSync(path.join(cwd, ".agents/plans", name));
+    }
+    const result = run(["new", "plan", "my-plan", "--folder", "--json"], cwd);
+    assert.equal(result.status, 0);
+    const json = JSON.parse(result.stdout) as NewJson;
+    assert.equal(json.path, ".agents/plans/my-plan/index.md");
+    assert.equal(json.number, undefined);
+  });
+
+  it("refuses --folder for an overview with a usage error", () => {
+    const cwd = copyFixture("new-project");
+    const result = run(["new", "overview", "alpha", "--folder"], cwd);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--folder applies to proposals and plans only/);
+    assert.match(result.stderr, /Usage: seams new/);
+    assert.equal(existsSync(path.join(cwd, "docs/design/overviews/alpha.md")), false);
+  });
+});
