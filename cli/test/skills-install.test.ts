@@ -479,6 +479,19 @@ describe("group selection", () => {
     assert.deepEqual(readdirSync(env.project).sort(), [], "a dry run writes nothing");
   });
 
+  it("repeated --skill joins the closure and deduplicates against it", () => {
+    const env = makeEnv();
+    const report = runJson(env, [
+      "--json", "skills", "install", "--workflow",
+      "--skill", "seams-shape", "--skill", "seams-overview",
+      "--agent", "pi", "--dry-run",
+    ]);
+    assert.deepEqual(
+      [...new Set(report.targets.map((t: { skill: string }) => t.skill))].sort(),
+      [...workflowGroup, "seams-overview"].sort(),
+    );
+  });
+
   it("explicit skills join a group selection by union, and unknown names still fail", async () => {
     const project = mkdtempSync(path.join(tmpdir(), "seams-groups-"));
     try {
@@ -512,9 +525,49 @@ describe("group selection", () => {
 
     const installed = path.join(env.project, ".agents", "skills");
     assert.deepEqual(readdirSync(installed).sort(), allBundledSkills);
-    // The metadata records the latest selection, not the union of history.
+    // The record grows with the installation: the workflow skills remain on
+    // disk, so the record keeps both groups.
     const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.deepEqual(meta.groups, ["docs"]);
+    assert.deepEqual(meta.groups, ["docs", "workflow"]);
+  });
+
+  it("an explicit-skill install adds to the recorded selection instead of erasing it", () => {
+    const env = makeEnv();
+    runJson(env, ["--json", "skills", "install", "--agent", "pi"]);
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
+    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
+    assert.deepEqual(meta.groups, ["docs", "workflow"], "the recorded selection survives a repair");
+  });
+
+  it("a group install unions with the groups already recorded", () => {
+    const env = makeEnv();
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--docs"]);
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--workflow"]);
+    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
+    assert.deepEqual(meta.groups, ["docs", "workflow"]);
+  });
+
+  it("a run that records nothing leaves no metadata file in a fresh project", () => {
+    const env = makeEnv();
+    markers(env, { claude: true, pi: true });
+    // Both destinations exist but are read-only, so every write fails.
+    const claudeSkills = path.join(env.project, ".claude", "skills");
+    const canonical = path.join(env.project, ".agents");
+    mkdirSync(claudeSkills, { recursive: true });
+    mkdirSync(canonical, { recursive: true });
+    chmodSync(claudeSkills, 0o555);
+    chmodSync(canonical, 0o555);
+    try {
+      const result = run(env, ["--json", "skills", "install", "--agent", "claude-code", "--agent", "pi"]);
+      assert.equal(result.status, 1, "failed targets are findings");
+      const report = JSON.parse(result.stdout);
+      assert.ok(report.targets.length > 0);
+      assert.ok(report.targets.every((t: { action: string }) => t.action === "failed"));
+      assert.ok(!existsSync(path.join(env.project, ".agents", "seams-skills.json")), "no metadata without records");
+    } finally {
+      chmodSync(claudeSkills, 0o755);
+      chmodSync(canonical, 0o755);
+    }
   });
 
   it("the metadata distinguishes full, docs-only, workflow-only, and explicit-only selections", () => {
@@ -547,6 +600,26 @@ describe("group selection", () => {
     const meta = JSON.parse(readFileSync(metaPath, "utf8"));
     assert.deepEqual(meta.groups, ["docs", "workflow"], "the full selection is recorded");
     assert.ok(meta.skills["seams-orient"], "the skill records are there too");
+  });
+
+  it("a pre-group installation keeps its absence for an explicit-skill-only install", () => {
+    const env = makeEnv();
+    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
+    mkdirSync(path.dirname(metaPath), { recursive: true });
+    writeFileSync(
+      metaPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        package: "@grrrck/seams",
+        packageVersion: "0.0.0",
+        scope: "project",
+        skills: {},
+      }),
+    );
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
+    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
+    assert.equal(meta.groups, undefined, "absence is not narrowed into an empty list");
+    assert.ok(meta.skills["seams-orient"], "the skill record is there");
   });
 });
 

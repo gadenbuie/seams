@@ -289,6 +289,29 @@ function uniqueInOrder<T>(values: T[]): T[] {
   return [...new Set(values)];
 }
 
+/**
+ * The recorded groups after an install adds `selected` to `existing`.
+ *
+ * An install never removes a skill, so a selection can only grow: an
+ * explicit-skill install adds to the recorded selection instead of erasing
+ * it, and a group install unions with the groups already on disk. A record
+ * without groups (a pre-group installation) keeps its absence when the
+ * install is explicit-skill-only, and otherwise records this selection.
+ */
+function mergeRecordedGroups(
+  existing: string[] | undefined,
+  selected: string[],
+): string[] | undefined {
+  if (existing === undefined) return selected.length > 0 ? [...selected] : undefined;
+  return uniqueInOrder([...existing, ...selected]);
+}
+
+/** Whether two recorded-group lists hold the same names in the same order. */
+function sameGroups(a: string[] | undefined, b: string[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((name, index) => name === b[index]);
+}
+
 /** The skill's own version, from SKILL.md frontmatter metadata. */
 export function versionOf(source: SkillSource, name: string): string | undefined {
   const skill = source.skills.find((entry) => entry.name === name);
@@ -425,10 +448,11 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
   }
 
   /**
-   * The groups the metadata records for this selection: exactly the selected
-   * flags, both for a selection without group flags or explicit skills, and
-   * an empty list for an explicit-skill-only custom selection. A caller that
-   * expands the groups itself passes them as `selectedGroups` instead.
+   * The groups this selection brings with it: exactly the selected flags,
+   * both for a selection without group flags or explicit skills, and an
+   * empty list for an explicit-skill-only custom selection. A caller that
+   * expands the groups itself passes them as `selectedGroups` instead. The
+   * merge with the recorded selection happens at the metadata write.
    */
   const recordedGroups =
     options.selectedGroups !== undefined
@@ -508,19 +532,6 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
 
   const now = new Date().toISOString();
   let metaDirty = false;
-
-  // Record this install's selection when it differs from the recorded one,
-  // even when no copy changes: the metadata owns the selection as much as
-  // the per-skill records. A pre-group installation (no groups field) picks
-  // the recorded selection up on its next install this way.
-  if (
-    meta.groups === undefined ||
-    meta.groups.length !== recordedGroups.length ||
-    meta.groups.some((name, index) => name !== recordedGroups[index])
-  ) {
-    meta.groups = recordedGroups;
-    metaDirty = true;
-  }
 
   // One library call per agent, passing only that agent's planned skills.
   for (const agent of agents) {
@@ -605,6 +616,20 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
       continue;
     }
     if (upsertRecord(meta, target.skill, facts, target.agent, options.mode, now)) metaDirty = true;
+  }
+
+  // The selection rides with the metadata: merge this install's groups into
+  // what the record already holds, and write the merged value when the run
+  // wrote metadata anyway or the record already describes installed skills.
+  // An install that records nothing leaves the metadata file alone, so a
+  // failed run in a fresh project never leaves a selection with no records.
+  const mergedGroups = mergeRecordedGroups(meta.groups, recordedGroups);
+  if (
+    !sameGroups(meta.groups, mergedGroups) &&
+    (metaDirty || Object.keys(meta.skills).length > 0)
+  ) {
+    meta.groups = mergedGroups;
+    metaDirty = true;
   }
 
   if (metaDirty) writeSkillsMeta(cwd, options.scope, meta);
