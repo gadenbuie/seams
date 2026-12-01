@@ -11,6 +11,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { parseFrontmatter } from "../src/docs/frontmatter.ts";
@@ -78,6 +79,33 @@ describe("seams quickstart", () => {
     assert.ok(result.stdout.includes("live in `handbook/design/overviews/`"));
     assert.ok(!result.stdout.includes("docs/design/"), "the overridden home is gone");
     assert.ok(!result.stdout.includes("seams:locations"));
+  });
+
+  it("prints the same text as the no-manifest case when the manifest records the default homes", () => {
+    // The generated block restates the skill block's wording, the accepted
+    // cost of wholesale replacement. A manifest whose paths equal the
+    // conventional defaults must print exactly what the no-manifest case
+    // prints, so wording drift between the two blocks fails this test.
+    const manifestProject = fixtureProject("default");
+    mkdirSync(path.join(manifestProject, ".agents"), { recursive: true });
+    writeFileSync(
+      path.join(manifestProject, ".agents", "seams.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        seamsVersion: "0.1.0",
+        paths: {
+          design: "docs/design",
+          overviews: "docs/design/overviews",
+          proposals: ".agents/proposals",
+          plans: ".agents/plans",
+          notes: "_dev/notes",
+        },
+      }),
+    );
+    const withManifest = run(manifestProject, ["quickstart"]);
+    assert.equal(withManifest.status, 0);
+    const withoutManifest = run(fixtureProject("default"), ["quickstart"]);
+    assert.equal(withManifest.stdout, withoutManifest.stdout);
   });
 
   it("wraps the text in the standard JSON envelope with --json", () => {
