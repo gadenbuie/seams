@@ -660,9 +660,9 @@ describe("skills update across two package versions", () => {
 
     const result = runSeams(project, ["skills", "update"], { cli: installedCli(project) });
     assert.equal(result.status, 1, "the kept modified copy should make update exit 1");
-    assert.match(result.stdout, /seams-orient → pi: updated \(outdated\) /);
+    assert.match(result.stdout, /\| seams-orient \| pi \| updated \(outdated\) \|/);
     assert.match(result.stdout, /Left for manual reconciliation:/);
-    assert.match(result.stdout, /seams-work · pi: modified/);
+    assert.match(result.stdout, /- `seams-work` — pi: modified/);
     assert.match(result.stdout, /Updated 1, skipped 0, failed 0, kept 1 for manual reconciliation\./);
 
     // The modified copy was never touched.
@@ -697,8 +697,8 @@ describe("skills update across two package versions", () => {
     // A check from the newer package finds only the modified copy.
     const check = runSeams(project, ["skills", "check"], { cli: installedCli(project) });
     assert.equal(check.status, 1);
-    assert.match(check.stdout, /seams-orient · pi: ok/);
-    assert.match(check.stdout, /seams-work · pi: modified/);
+    assert.match(check.stdout, /- `seams-orient` — pi: ok/);
+    assert.match(check.stdout, /- `seams-work` — pi: modified/);
     assert.match(check.stdout, new RegExp(`Checked ${SKILL_COUNT} copies: 1 modified, ${SKILL_COUNT - 1} ok\\.`));
   });
 });
