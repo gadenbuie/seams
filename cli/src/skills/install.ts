@@ -18,7 +18,8 @@
  * - A byte-identical copy that was never recorded is adopted: its destination
  *   is recorded in the seams metadata, and no file is written. A skill
  *   already recorded at an older hash is not adopted into (one hash per
- *   skill): its identical copy stays adoptable for `skills update`.
+ *   skill): its identical copy stays adoptable for `skills update`, and the
+ *   unchanged target carries a reason saying the copy was not recorded.
  * - Dry run is the preflight alone: it prints what would be written and
  *   changes nothing.
  * - Whole-call library errors (unknown agent id, unknown skill, missing
@@ -224,7 +225,7 @@ export interface InstallTarget {
   path: string;
   /** The skill-folder hash of the existing copy, when one exists. */
   hash?: string;
-  /** Why the target was skipped (for library skips). */
+  /** Why the target was skipped, or why an unchanged copy was not recorded. */
   reason?: string;
   /** The library's diagnostic code, for failures. */
   code?: string;
@@ -539,13 +540,18 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
   // recording this agent at the bundled hash would relabel that copy as
   // modified and take away its repair path. The identical copy then stays
   // adoptable instead, and `skills update` adopts it once the record catches
-  // up with the running bundle.
+  // up with the running bundle; the declined target says so, so the output
+  // matches the metadata.
   for (const target of targets) {
     if (target.action !== "unchanged") continue;
     const facts = bundled.get(target.skill);
     if (facts === undefined) continue;
     const record = meta.skills[target.skill];
-    if (record !== undefined && record.hash !== facts.hash) continue;
+    if (record !== undefined && record.hash !== facts.hash) {
+      target.reason =
+        "identical copy not recorded: the recorded copy of this skill is at an older version; run seams skills update";
+      continue;
+    }
     if (upsertRecord(meta, target.skill, facts, target.agent, options.mode, now)) metaDirty = true;
   }
 

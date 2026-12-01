@@ -542,10 +542,15 @@ describe("install layer internals", () => {
         sourceDir: FIXTURE_V2,
       });
       // The preflight calls the byte-identical copy unchanged, but the
-      // record keeps pi's hash and claude is not recorded.
+      // record keeps pi's hash and claude is not recorded. The declined
+      // target says so, so the install output matches the metadata.
       assert.deepEqual(
-        report.targets.map((t) => [t.agent, t.action]),
-        [["claude-code", "unchanged"]],
+        report.targets.map((t) => [t.agent, t.action, t.reason]),
+        [[
+          "claude-code",
+          "unchanged",
+          "identical copy not recorded: the recorded copy of this skill is at an older version; run seams skills update",
+        ]],
       );
       const meta = JSON.parse(
         readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"),
