@@ -186,6 +186,27 @@ const SELECTION_LABELS: Record<InitSelection, string> = {
   workflow: "implementation workflow",
 };
 
+/**
+ * The adoption mode each selection hands to `seams-adopt`, and the one-line
+ * path the running agent should follow (the skill's "Determine the
+ * installation mode" step gives the details). The mode line names the value
+ * the skill tells the agent to read from this hand-off.
+ */
+const SELECTION_MODES: Record<InitSelection, { mode: string; path: string }> = {
+  complete: {
+    mode: "complete",
+    path: "Keep the connected path from proposals and plans through the tracker to `seams-route` and `seams-work`.",
+  },
+  docs: {
+    mode: "documentation-only",
+    path: "Set up the documentation and planning homes and the tracker, and point ready work to the project's existing implementation process.",
+  },
+  workflow: {
+    mode: "workflow-only",
+    path: "Set up or reuse the shared documentation foundation and the tracker, and take ready work from the project's existing decision and planning process.",
+  },
+};
+
 /** One skill's full text, formatted exactly as `seams skills get` prints it. */
 export function formatBundledSkill(
   skill: NonNullable<ReturnType<typeof readBundledSkill>>,
@@ -231,8 +252,10 @@ function installStatusLine(report: InstallReport): string {
 /**
  * The instruction text printed to the running agent in agent mode: the
  * seams-adopt handoff with the skill's full text inlined, the same content
- * as `seams skills get seams-adopt`. The selected mode rides along as one
- * factual line, so the adoption hand-off can follow the selection.
+ * as `seams skills get seams-adopt`. The selection arrives as its label, its
+ * adoption mode, and the one-line path to follow, so the adoption hand-off
+ * can follow the selection (the skill's "Determine the installation mode"
+ * step reads the mode from here).
  */
 export function agentInstructions(report: InstallReport, selection: InitSelection): string {
   const skill = readBundledSkill("seams-adopt");
@@ -244,6 +267,9 @@ export function agentInstructions(report: InstallReport, selection: InitSelectio
       installStatusLine(report),
       "",
       `Installed skill selection: ${SELECTION_LABELS[selection]}.`,
+      `Adoption mode: ${SELECTION_MODES[selection].mode}.`,
+      SELECTION_MODES[selection].path,
+      "Follow this mode's path in the `seams-adopt` skill below.",
       "",
       "The `seams-adopt` skill now guides adoption of seams.",
       "If your harness has not loaded the newly installed skills yet, the skill's full text follows inline,",

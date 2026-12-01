@@ -32,6 +32,9 @@ Write `.agents/seams.json` exactly in this shape, with the chosen paths:
   Use the example values when the project uses the default layout.
 - `paths.notes` is optional: set it to the notes home the operator confirmed, as `<skills>/seams-adopt/SKILL.md` describes.
   When the manifest omits `notes`, the CLI still discovers an existing `_dev/notes/`, and when that folder is absent the project simply has no notes.
+- `paths.proposals` and `paths.plans` also accept `null`: the project deliberately keeps no such home, so the CLI treats the home as unused instead of missing.
+  Workflow-only adoption writes `null` for both when the project has no proposal or plan homes of its own, and records the project's existing homes when it has them.
+  Documentation-only and complete adoption use the chosen homes instead of `null`.
 - Set `seamsVersion` to the installed package version when the CLI is available, e.g. from `seams --version`; otherwise leave `0.1.0`.
 - Leave `reconcile.lastReconciledRevision` as `null`.
 - Keep the `$schema` URL as written; editors use it.

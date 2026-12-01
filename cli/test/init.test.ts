@@ -552,16 +552,45 @@ describe("seams init (agent mode)", () => {
     assert.deepEqual(meta.groups, ["docs"]);
   });
 
-  it("the instructions carry the selected mode as a factual line", () => {
-    const line = (args: string[]): string => {
+  it("the instructions name the selected mode and its adoption path", () => {
+    const instructions = (args: string[]): string => {
       const env = makeEnv();
       markers(env, { pi: true });
       return runJson(env, ["--json", "init", "--agent", ...args]).instructions as string;
     };
-    assert.match(line(["--docs"]), /^Installed skill selection: documentation and planning\.$/m);
-    assert.match(line(["--workflow"]), /^Installed skill selection: implementation workflow\.$/m);
-    assert.match(line([]), /^Installed skill selection: complete\.$/m);
-    assert.match(line(["--docs", "--workflow"]), /^Installed skill selection: complete\.$/m);
+    // The hand-off's mode lines sit before the inlined skill text, so the
+    // mode lines can be checked on their own.
+    const skill = readBundledSkill("seams-adopt");
+    assert.ok(skill !== undefined, "seams-adopt is bundled");
+    const modeLines = (text: string): string =>
+      text.slice(0, text.length - formatBundledSkill(skill).length);
+
+    const docs = modeLines(instructions(["--docs"]));
+    assert.match(docs, /^Installed skill selection: documentation and planning\.$/m);
+    assert.match(docs, /^Adoption mode: documentation-only\.$/m);
+    assert.match(docs, /point ready work to the project's existing implementation process/);
+    assert.match(docs, /Follow this mode's path in the `seams-adopt` skill below\./);
+    assert.ok(!docs.includes("seams-route"), "the docs hand-off never names an uninstalled workflow skill");
+    assert.ok(!docs.includes("seams-work"), "the docs hand-off never names an uninstalled workflow skill");
+
+    const workflow = modeLines(instructions(["--workflow"]));
+    assert.match(workflow, /^Installed skill selection: implementation workflow\.$/m);
+    assert.match(workflow, /^Adoption mode: workflow-only\.$/m);
+    assert.match(workflow, /take ready work from the project's existing decision and planning process/);
+    assert.ok(
+      !workflow.includes("seams-propose"),
+      "the workflow hand-off never names an uninstalled planning skill",
+    );
+    assert.ok(!workflow.includes("seams-plan"), "the workflow hand-off never names an uninstalled planning skill");
+
+    const complete = modeLines(instructions([]));
+    assert.match(complete, /^Installed skill selection: complete\.$/m);
+    assert.match(complete, /^Adoption mode: complete\.$/m);
+    assert.match(complete, /`seams-route` and `seams-work`/);
+
+    const both = modeLines(instructions(["--docs", "--workflow"]));
+    assert.match(both, /^Installed skill selection: complete\.$/m);
+    assert.match(both, /^Adoption mode: complete\.$/m);
   });
 
   it("instructions note skipped or failed targets instead of claiming success", () => {
