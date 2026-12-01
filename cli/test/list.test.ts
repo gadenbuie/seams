@@ -15,38 +15,66 @@ function lines(stdout: string): string[] {
   return stdout.split("\n").filter((line) => line.length > 0);
 }
 
+/** The group headings in order, without a hoisted authority suffix. */
+function headingLabels(stdout: string): string[] {
+  return lines(stdout)
+    .filter((line) => line.startsWith("## "))
+    .map((line) => line.replace(/^## /, "").replace(/ — .*$/, ""));
+}
+
+/** The Markdown row for one document path, or undefined. */
+function row(stdout: string, docPath: string): string | undefined {
+  return lines(stdout).find((line) => line.includes(docPath));
+}
+
 describe("seams list", () => {
-  it("lists documents grouped by type, one line each", () => {
+  it("lists documents as Markdown grouped under a heading per type", () => {
     const cwd = copyFixture("list-project");
     const result = run(["list"], cwd);
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
 
     const out = lines(result.stdout);
-    const headers = out.filter((line) => line.endsWith(":"));
-    assert.deepEqual(headers, ["canon:", "overviews:", "proposals:", "plans:"]);
+    assert.deepEqual(headingLabels(result.stdout), [
+      "Canon",
+      "Overviews",
+      "Proposals",
+      "Plans",
+    ]);
 
-    const canonStart = out.indexOf("canon:");
-    const overviewsStart = out.indexOf("overviews:");
+    const canonStart = out.indexOf("## Canon");
+    const overviewsStart = out.findIndex((line) => line.startsWith("## Overviews"));
     assert.ok(canonStart < overviewsStart);
 
-    const vision = out.find((line) => line.includes("docs/design/vision.md"));
-    assert.ok(vision, "expected a line for docs/design/vision.md");
-    assert.match(vision ?? "", /Vision · \d+ bytes · canon · What seams is for\./);
+    // The canon group shares one authority, so the heading states it and no
+    // row repeats it.
+    const vision = row(result.stdout, "docs/design/vision.md");
+    assert.match(
+      vision ?? "",
+      /^- `docs\/design\/vision\.md` — Vision \(\d+(\.\d+)? B\) · What seams is for\.$/,
+    );
+    assert.equal(vision?.includes("canon"), false);
 
-    const accepted = out.find((line) => line.includes(".agents/proposals/0001-first.md"));
+    const overviews = out.find((line) => line.startsWith("## Overviews"));
+    assert.equal(overviews, "## Overviews — memory (verify against code)");
+    const system = row(result.stdout, "docs/design/overviews/system.md");
+    assert.match(
+      system ?? "",
+      /^- `docs\/design\/overviews\/system\.md` — System overview \(\d+(\.\d+)? B\) · How the pieces fit together\.$/,
+    );
+    assert.equal(system?.includes("memory (verify against code)"), false);
+
+    // The proposals group mixes statuses, so each row keeps its label.
+    const accepted = row(result.stdout, ".agents/proposals/0001-first.md");
     assert.match(
       accepted ?? "",
-      /0001-first\.md · First proposal · \d+ bytes · accepted proposal · An accepted proposal\./,
+      /^- `\.agents\/proposals\/0001-first\.md` — First proposal \(\d+(\.\d+)? B\) · accepted proposal · An accepted proposal\.$/,
     );
 
-    const unlabeled = out.find((line) => line.includes(".agents/proposals/0004-unlabeled.md"));
-    assert.match(unlabeled ?? "", /proposal \(not authorization\)/);
+    const unlabeled = row(result.stdout, ".agents/proposals/0004-unlabeled.md");
+    assert.match(unlabeled ?? "", / · proposal \(not authorization\)/);
 
-    const overview = out.find((line) => line.includes("docs/design/overviews/system.md"));
-    assert.match(overview ?? "", /memory \(verify against code\)/);
-
-    // One line per document, plus one header per non-empty group.
+    // One bullet per document, plus one heading per non-empty group.
     const json = JSON.parse(run(["list", "--json"], cwd).stdout);
     const groups = new Set(
       (json.documents as { type: string }[]).map((doc) => doc.type),
@@ -54,29 +82,25 @@ describe("seams list", () => {
     assert.equal(out.length, json.documents.length + groups);
   });
 
-  it("keeps one text line per document even for multi-line descriptions", () => {
+  it("keeps one Markdown row per document even for multi-line descriptions", () => {
     const cwd = copyFixture("list-project");
     const result = run(["list"], cwd);
     assert.equal(result.status, 0);
-    const multiline = lines(result.stdout).find((line) =>
-      line.includes(".agents/proposals/0005-multiline.md"),
-    );
+    const multiline = row(result.stdout, ".agents/proposals/0005-multiline.md");
     assert.match(
       multiline ?? "",
-      /0005-multiline\.md · Multiline proposal · \d+ bytes · draft proposal \(not authorization\) · First line of the description\. Second line of the description\./,
+      /^- `\.agents\/proposals\/0005-multiline\.md` — Multiline proposal \(\d+(\.\d+)? B\) · draft proposal \(not authorization\) · First line of the description\. Second line of the description\.$/,
     );
   });
 
-  it("shows title fallbacks and problems on the document line", () => {
+  it("shows title fallbacks and problems on the document row", () => {
     const cwd = copyFixture("list-project");
     const result = run(["list"], cwd);
     assert.equal(result.status, 0);
 
-    const notes = lines(result.stdout).find((line) =>
-      line.includes("docs/design/no-frontmatter.md"),
-    );
-    assert.match(notes ?? "", /Loose notes/);
-    assert.match(notes ?? "", /\[problems: missing frontmatter\]$/);
+    const loose = row(result.stdout, "docs/design/no-frontmatter.md");
+    assert.match(loose ?? "", /^- `docs\/design\/no-frontmatter\.md` — Loose notes /);
+    assert.match(loose ?? "", /\[problems: missing frontmatter\]$/);
   });
 
   it("prints a stable JSON envelope with documents and warnings", () => {
@@ -139,10 +163,12 @@ describe("seams list", () => {
     assert.equal(proposals.status, 0);
     const out = lines(proposals.stdout);
     assert.deepEqual(
-      out.filter((line) => line.endsWith(":")),
-      ["proposals:"],
+      out.filter((line) => line.startsWith("## ")),
+      ["## Proposals"],
     );
-    assert.ok(out.every((line) => line.includes(".agents/proposals/") || line === "proposals:"));
+    assert.ok(
+      out.every((line) => line.includes(".agents/proposals/") || line.startsWith("## ")),
+    );
 
     const canon = run(["list", "--type", "canon", "--json"], cwd);
     assert.equal(canon.status, 0);
@@ -176,8 +202,12 @@ describe("seams list, notes", () => {
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
     assert.equal(result.stdout.includes("_dev/notes"), false);
-    const headers = lines(result.stdout).filter((line) => line.endsWith(":"));
-    assert.deepEqual(headers, ["canon:", "overviews:", "proposals:", "plans:"]);
+    assert.deepEqual(headingLabels(result.stdout), [
+      "Canon",
+      "Overviews",
+      "Proposals",
+      "Plans",
+    ]);
 
     const json = JSON.parse(run(["list", "--json"], cwd).stdout);
     assert.equal(json.documents.some((doc) => doc.type === "note"), false);
@@ -192,19 +222,20 @@ describe("seams list, notes", () => {
 
     const out = lines(result.stdout);
     assert.deepEqual(
-      out.filter((line) => line.endsWith(":")),
-      ["notes:"],
+      out.filter((line) => line.startsWith("## ")),
+      ["## Notes — note (not authorization)"],
     );
-    const scratch = out.find((line) => line.includes("_dev/notes/scratch.md"));
+    // The note authority is stated once in the heading, not on every row.
+    const scratch = row(result.stdout, "_dev/notes/scratch.md");
     assert.match(
       scratch ?? "",
-      /_dev\/notes\/scratch\.md · Scratch pad · \d+ bytes · note \(not authorization\)/,
+      /^- `_dev\/notes\/scratch\.md` — Scratch pad \(\d+(\.\d+)? B\)$/,
     );
     // A plain note's title falls back to the first H1 or the file name.
-    const idea = out.find((line) => line.includes("_dev/notes/nested/idea.md"));
+    const idea = row(result.stdout, "_dev/notes/nested/idea.md");
     assert.match(
       idea ?? "",
-      /_dev\/notes\/nested\/idea\.md · idea · \d+ bytes · note \(not authorization\)/,
+      /^- `_dev\/notes\/nested\/idea\.md` — idea \(\d+(\.\d+)? B\)$/,
     );
   });
 
