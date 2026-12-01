@@ -21,7 +21,13 @@ import path from "node:path";
 import { findRoot, loadProject, type Project } from "../config.ts";
 import { discoverDocuments, type DocType, type DocumentMeta } from "../docs/discover.ts";
 import { outline, type DocLine, type Heading } from "../docs/outline.ts";
-import { jsonEnvelope, printJson, printText } from "../output.ts";
+import {
+  jsonEnvelope,
+  markdownBullet,
+  printJson,
+  printText,
+  squashWhitespace,
+} from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const TYPE_FLAGS = ["canon", "overviews", "proposals", "plans", "notes"] as const;
@@ -167,11 +173,6 @@ function buildSection(
   return section;
 }
 
-/** Collapse internal whitespace so one excerpt stays on one text line. */
-function squashWhitespace(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
-
 /**
  * An excerpt of at most EXCERPT_CHARS characters around `offset`, with
  * context kept before the match and an ellipsis on each clipped side.
@@ -184,6 +185,16 @@ function excerptAround(text: string, offset: number): string {
   if (start > 0) excerpt = `…${excerpt}`;
   if (end < text.length) excerpt = `${excerpt}…`;
   return squashWhitespace(excerpt);
+}
+
+/**
+ * Escape a leading Markdown block marker with a backslash, so an excerpt
+ * cannot open a heading, quote, or list of its own inside its bullet. The
+ * excerpt in JSON output keeps the raw text.
+ */
+function escapeLeadingBlockMarker(excerpt: string): string {
+  if (/^[#+>\-*]/.test(excerpt)) return `\\${excerpt}`;
+  return excerpt.replace(/^(\d+)([.)])(?= |$)/, "$1\\$2");
 }
 
 /**
@@ -423,12 +434,27 @@ function run(ctx: CommandContext): number {
   if (emitted.length === 0 && candidates.length === 0 && excluded === 0) {
     printText(`No matches for '${query}'.`);
   }
-  for (const result of emitted) {
-    printText(
-      `${result.path}:${result.line} · ${result.authority} · ${result.heading ?? "(no heading)"}`,
-    );
-    printText(`  ${result.excerpt}`);
+  // The one authority every emitted result shares, or undefined when they
+  // mix or there are no results. A shared label is stated once above the
+  // list instead of on every row; the authority label carries the status for
+  // proposals and plans, so a draft never reads as accepted and an overview
+  // never reads as canon.
+  const authorities = new Set(emitted.map((result) => result.authority));
+  const sharedAuthority = authorities.size === 1 ? authorities.values().next().value : undefined;
+  if (sharedAuthority !== undefined) {
+    printText(`Authority: ${squashWhitespace(sharedAuthority)}`);
   }
+  for (const result of emitted) {
+    let row = `\`${result.path}:${result.line}\` — ${squashWhitespace(result.heading ?? "(no heading)")}`;
+    if (sharedAuthority === undefined) row += ` · ${squashWhitespace(result.authority)}`;
+    printText(markdownBullet(row));
+    // The excerpt is a nested bullet quoting the matched document text, so
+    // its leading block marker is escaped and it cannot change the list.
+    printText(`  ${markdownBullet(escapeLeadingBlockMarker(result.excerpt))}`);
+  }
+  // The notices follow the list, so a blank line keeps them their own
+  // paragraphs instead of lazy continuations of the last bullet.
+  if (emitted.length > 0 && (excluded > 0 || omitted > 0)) printText("");
   if (excluded > 0) printText(`Excluded by status: ${excluded} results.`);
   if (omitted > 0) printText(`Showing ${emitted.length} of ${candidates.length} results.`);
   for (const warning of warnings) {

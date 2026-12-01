@@ -282,22 +282,41 @@ describe("seams find", () => {
     );
   });
 
-  it("prints one result line and an excerpt line per match in text output", () => {
+  it("prints one result bullet and an excerpt bullet per match in text output", () => {
     const cwd = copyFixture("find-project");
     const result = run(["find", "authority"], cwd);
     assert.equal(result.status, 0);
     const lines = result.stdout.split("\n");
-    const first = lines.indexOf("docs/design/authority.md:5 · canon · Authority");
-    assert.ok(first !== -1, `missing result line in:\n${result.stdout}`);
-    assert.match(lines[first + 1] ?? "", /^  .+authority/i);
-    assert.ok(lines.includes("Excluded by status: 2 results."));
+    // The results mix authorities, so each row keeps its label.
+    const first = lines.indexOf("- `docs/design/authority.md:5` — Authority · canon");
+    assert.ok(first !== -1, `missing result bullet in:\n${result.stdout}`);
+    assert.match(lines[first + 1] ?? "", /^  - .+authority/i);
+    assert.equal(lines.includes("Excluded by status: 2 results."), true);
+    assert.equal(lines.some((line) => line.startsWith("Authority:")), false);
+  });
+
+  it("states the authority once above the list when every result shares it", () => {
+    const cwd = copyFixture("find-project");
+    const result = run(["find", "authority", "--type", "canon"], cwd);
+    assert.equal(result.status, 0);
+    const lines = result.stdout.split("\n");
+    assert.equal(lines[0], "Authority: canon");
+    const rows = lines.filter((line) => line.startsWith("- `"));
+    assert.ok(rows.length > 0, `expected result bullets in:\n${result.stdout}`);
+    assert.equal(rows.some((row) => row.includes(" · canon")), false);
   });
 
   it("says in text output when results were omitted", () => {
     const cwd = copyFixture("find-project");
     const result = run(["find", "authority", "--limit", "1"], cwd);
     assert.equal(result.status, 0);
-    assert.ok(result.stdout.includes("Showing 1 of 6 results."), result.stdout);
+    // A blank line separates the notices from the list, so they render as
+    // their own paragraphs instead of continuations of the last bullet.
+    assert.match(
+      result.stdout,
+      /\n\nExcluded by status: 2 results\.\nShowing 1 of 6 results\./,
+      result.stdout,
+    );
   });
 
   it("exits 2 on usage errors", () => {
@@ -341,12 +360,20 @@ describe("seams find, notes", () => {
     const result = run(["find", "wobbly", "--type", "notes"], cwd);
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
-    const [first, ...rest] = result.stdout.split("\n");
-    assert.equal(rest.filter((line) => line.length > 0).length, 1);
-    assert.match(rest[0], /wobbly experiment/);
+    const [hoisted, ...rest] = result.stdout.split("\n");
+    // One bullet and its nested excerpt bullet.
+    assert.equal(rest.filter((line) => line.length > 0).length, 2);
+    assert.match(rest[1], /wobbly experiment/);
+    // One result shares its authority trivially, so the label hoists above
+    // the list and the row keeps only the heading.
+    assert.equal(hoisted, "Authority: note (not authorization)");
     // The section match sits in the Scratch pad section, whose heading line
     // belongs to the section, so the anchor is the line the match starts on.
-    assert.match(first, /_dev\/notes\/scratch\.md:3 · note \(not authorization\) · Scratch pad/);
+    assert.match(rest[0], /^- `_dev\/notes\/scratch\.md:3` — Scratch pad$/);
+    // The excerpt starts with the note's first heading, so its leading `#` is
+    // escaped and cannot render as a heading inside the bullet.
+    assert.doesNotMatch(rest[1] ?? "", /^  - #/);
+    assert.match(rest[1] ?? "", /^  - \\# Scratch pad /);
 
     const { json } = findJson(["wobbly", "--type", "notes"], cwd);
     assert.deepEqual(json.warnings, []);
