@@ -41,7 +41,7 @@ export function printText(text: string): void {
  * already states the value.
  */
 export function markdownHeading(label: string, hoisted?: string): string {
-  const collapsed = hoisted?.replace(/\s+/g, " ").trim();
+  const collapsed = hoisted !== undefined ? squashWhitespace(hoisted) : undefined;
   const suffix =
     collapsed !== undefined && collapsed !== "" && collapsed.toLowerCase() !== label.toLowerCase()
       ? ` — ${collapsed}`

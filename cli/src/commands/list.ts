@@ -16,6 +16,7 @@ import {
   markdownHeading,
   printJson,
   printText,
+  squashWhitespace,
 } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
@@ -93,11 +94,6 @@ function docRow(
     row += ` [problems: ${doc.problems.join("; ")}]`;
   }
   return row;
-}
-
-/** Collapse internal whitespace so one document stays on one text line. */
-function squashWhitespace(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
 }
 
 function run(ctx: CommandContext): number {
