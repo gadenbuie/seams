@@ -73,7 +73,13 @@ State in one line which files you read, then continue.
 
 ## 2. Shape
 
-Choose the smallest tree that carries the work:
+Right-size the work before choosing a tree.
+When it is one unit one session can carry, leaves no consequential decision open, needs no canon change, and needs no coordination across several areas of the project, it skips the plan: confirm the sizing and the approach with the operator in one exchange, e.g., "here is what I would build and what proves it; this skips the plan", wait for the operator's confirmation, create the single work item in the tracker with its **Verify:** criteria, and hand off.
+No plan document and no read-back document are produced.
+The operator reviews the approach wherever the project reviews work; conversation in the chat is the assumed default, and the project or operator can name another shape.
+The hand-off is generally the operator's decision: offer the next steps, e.g., `/seams-work` on the work item, and let the operator choose.
+Only when running autonomously, with no operator to ask, hand off on your own.
+Otherwise, choose the smallest tree that carries the work:
 
 - **One unit** when one session can carry it.
   Never an epic for one coherent change.

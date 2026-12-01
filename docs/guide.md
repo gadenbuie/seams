@@ -190,6 +190,15 @@ A direct request from you, e.g., "rename this function" or "fix this failing tes
 The work still gets a record in the tracker, and the agent asks you directly if it encounters a question canon doesn't answer.
 You still review the result.
 
+How far a task goes through the stages depends on the decisions it leaves open, not on its size.
+A consequential decision is one about product behavior, persistent data, public or shared interfaces, safety, or acceptance, and a task that needs a canon change always takes a proposal.
+Work whose parts must stay consistent across several areas of the project also keeps the proposal.
+A task that leaves no consequential decision open, needs no canon change, and needs no coordination across several areas skips the proposal and goes to planning.
+A task that also fits one session skips the plan as well and goes straight to a work item.
+On either skip path, the agent states the sizing and the approach in one exchange, and you confirm before any work starts.
+The agent then offers the next steps, and you choose how the work continues.
+An agent running on its own, with no operator to ask, hands the work off by the sizing instead.
+
 ### Stage 2: Propose
 
 A proposal is a short document in `.agents/proposals/` that you write with an agent.
