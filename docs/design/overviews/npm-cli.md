@@ -103,7 +103,10 @@ Everything it cannot do safely is seams' own preflight in `cli/src/skills/instal
   Install reports it as `skipped (modified)`, and update leaves it for manual reconciliation.
   A byte-identical copy is `unchanged`.
   A byte-identical copy that was never recorded is adopted: install and update record its destination in the metadata and write no file.
-  Adoption waits while the skill is recorded at an older hash, because the record holds one hash for all of a skill's destinations and adopting at the bundled hash would relabel the recorded copies as modified (`cli/src/skills/install.ts`, `cli/src/skills/check.ts`).
+  Adoption waits while the skill is recorded at an older hash, because the record holds one hash for all of a skill's destinations and adopting at the bundled hash would relabel the recorded copies as modified.
+  Adoption also waits when no install mode fits the copy's on-disk layout, so an adoption never sets up a later rewrite of the copy: update records the record's own mode, or the first mode under which every adoptable destination of the skill classifies `ok` when there is no record, and skips the adoption with a reason when none fits.
+  Install names a copy it declined to record in the target's reason, so its output matches the metadata.
+  A dry run plans exactly the adoptions the real run would do, because the plan applies the same guards (`cli/src/skills/install.ts`, `cli/src/skills/check.ts`).
 - The library is only called with an explicit `agents` array from the supported allowlist in `SUPPORTED_AGENTS`, because with none detected it targets every supported agent and creates their directories.
   Telemetry is disabled with `DISABLE_TELEMETRY` before the lazy library import in `library()`.
 - Dry run is the preflight alone: it prints what would be written and changes nothing.

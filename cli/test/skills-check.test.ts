@@ -26,6 +26,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -565,6 +566,17 @@ describe("skills update", () => {
       mkdirSync(path.dirname(stray), { recursive: true });
       cpSync(path.join(FIXTURE_V2, "seams-orient"), stray, { recursive: true });
 
+      // The dry run plans both the refresh and the adoption, because the
+      // refresh is what lets the real run's guard pass.
+      const dry = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2, dryRun: true });
+      assert.deepEqual(
+        dry.targets.map((t) => [t.agent, t.reason, t.action]),
+        [
+          ["claude-code", "adoptable", "planned"],
+          ["pi", "outdated", "planned"],
+        ],
+      );
+
       const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
       assert.deepEqual(
         report.targets.map((t) => [t.agent, t.reason, t.action]),
@@ -597,6 +609,18 @@ describe("skills update", () => {
       const metaFile = path.join(project, ".agents", "seams-skills.json");
       const metaBefore = readFileSync(metaFile, "utf8");
 
+      // The dry run plans the same skip: a plan never promises an adoption
+      // the real run would not do.
+      const dry = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2, dryRun: true });
+      assert.deepEqual(
+        dry.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [["seams-orient", "claude-code", "adoptable", "skipped"]],
+      );
+      assert.match(
+        dry.targets[0].detail ?? "",
+        /the recorded copy of this skill is not at the bundled version; reconcile it first/,
+      );
+
       const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
       const adopt = report.targets.find((t) => t.reason === "adoptable");
       assert.deepEqual(
@@ -614,6 +638,121 @@ describe("skills update", () => {
       assert.deepEqual(
         after.entries.filter((e) => e.skill === "seams-orient").map((e) => [e.agent, e.state]),
         [["claude-code", "adoptable"], ["pi", "divergent"]],
+      );
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("adopts a lost symlink-mode install by inferring the mode from the layout", async () => {
+    // Review regression (roborev 2678, finding 1): the metadata file is lost
+    // after a symlink-mode install, and the copies on disk are byte-identical
+    // to the bundle. Adoption records the layout it finds, not a default:
+    // claude's copy is a symlink, so recording copy mode would relabel it
+    // missing on the next check and let a later update rewrite it. The
+    // record says symlink mode, and every copy lands ok.
+    const project = tempProject();
+    try {
+      const canonical = path.join(project, ".agents", "skills", "seams-orient");
+      mkdirSync(path.dirname(canonical), { recursive: true });
+      cpSync(path.join(FIXTURE_V1, "seams-orient"), canonical, { recursive: true });
+      mkdirSync(path.join(project, ".claude", "skills"), { recursive: true });
+      const link = path.join(project, ".claude", "skills", "seams-orient");
+      symlinkSync(canonical, link);
+      const contentBefore = readFileSync(path.join(canonical, "SKILL.md"), "utf8");
+
+      const before = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
+      assert.deepEqual(
+        before.entries.map((e) => [e.agent, e.state]),
+        [["claude-code", "adoptable"], ["codex", "adoptable"], ["pi", "adoptable"]],
+      );
+
+      const dry = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1, dryRun: true });
+      assert.deepEqual(
+        dry.targets.map((t) => [t.agent, t.reason, t.action]),
+        [
+          ["claude-code", "adoptable", "planned"],
+          ["codex", "adoptable", "planned"],
+          ["pi", "adoptable", "planned"],
+        ],
+      );
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
+      assert.deepEqual(
+        report.targets.map((t) => [t.agent, t.reason, t.action]),
+        [
+          ["claude-code", "adoptable", "adopted"],
+          ["codex", "adoptable", "adopted"],
+          ["pi", "adoptable", "adopted"],
+        ],
+      );
+      assert.equal(report.metaUpdated, true);
+      assert.equal(lstatSync(link).isSymbolicLink(), true);
+      assert.equal(readFileSync(path.join(canonical, "SKILL.md"), "utf8"), contentBefore);
+      const meta = readMeta(project, "project");
+      assert.equal(meta.skills["seams-orient"].mode, "symlink");
+      assert.deepEqual(meta.skills["seams-orient"].agents, ["claude-code", "codex", "pi"]);
+
+      const after = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
+      assert.equal(after.entries.every((e) => e.state === "ok"), true);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("does not adopt a copy whose layout does not match the record's mode", async () => {
+    // Review regression (roborev 2678, finding 1): the record says symlink
+    // mode, and claude has a stray real folder where the symlink would sit.
+    // Adopting it would relabel the folder missing on the next check and let
+    // a later update convert it, so the adoption waits with a reason and the
+    // folder stays adoptable. A plain install converts a byte-identical
+    // folder losslessly, which is the reason's way out.
+    const project = tempProject();
+    try {
+      await installSkills({
+        cwd: project,
+        scope: "project",
+        mode: "symlink",
+        agents: ["pi"],
+        sourceDir: FIXTURE_V1,
+      });
+      const stray = path.join(project, ".claude", "skills", "seams-orient");
+      mkdirSync(path.dirname(stray), { recursive: true });
+      cpSync(path.join(FIXTURE_V1, "seams-orient"), stray, { recursive: true });
+      const metaFile = path.join(project, ".agents", "seams-skills.json");
+      const metaBefore = readFileSync(metaFile, "utf8");
+
+      const before = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
+      assert.deepEqual(
+        before.entries.filter((e) => e.skill === "seams-orient").map((e) => [e.agent, e.state]),
+        [["claude-code", "adoptable"], ["pi", "ok"]],
+      );
+
+      // The dry run plans the same skip, so the plan never promises an
+      // adoption the real run would not do.
+      const dry = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1, dryRun: true });
+      assert.deepEqual(
+        dry.targets.map((t) => [t.agent, t.reason, t.action]),
+        [["claude-code", "adoptable", "skipped"]],
+      );
+      assert.match(
+        dry.targets[0].detail ?? "",
+        /the copy's layout does not match the install mode seams would record; run seams skills install to convert it/,
+      );
+
+      const report = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
+      assert.deepEqual(
+        report.targets.map((t) => [t.agent, t.reason, t.action]),
+        [["claude-code", "adoptable", "skipped"]],
+      );
+      assert.equal(report.kept.length, 0);
+      // The record is untouched: pi keeps its symlink-mode record, and
+      // claude's folder stays adoptable for a converting install.
+      assert.equal(readFileSync(metaFile, "utf8"), metaBefore);
+      const after = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
+      assert.deepEqual(
+        after.entries.filter((e) => e.skill === "seams-orient").map((e) => [e.agent, e.state]),
+        [["claude-code", "adoptable"], ["pi", "ok"]],
       );
     } finally {
       rmSync(project, { recursive: true, force: true });
@@ -1049,6 +1188,48 @@ describe("seams skills check and update (commands)", () => {
     assert.deepEqual(meta.skills["seams-orient"].agents, ["claude-code", "pi"]);
 
     assert.equal(run(env, ["skills", "check", "--agent", "claude-code", "--agent", "pi"]).status, 0);
+  });
+
+  it("plans no adoption the real run would not do, and says why", () => {
+    // Review regression (roborev 2678, findings 1 and 2): the record says
+    // symlink mode, and claude has a byte-identical real folder where the
+    // symlink would sit. The dry run plans the same skip the real run
+    // does, with the reason, so the plan never promises an adoption that
+    // rewrites the copy later.
+    const env = makeEnv();
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--symlink", "--skill", "seams-orient"]);
+    const stray = path.join(env.project, ".claude", "skills", "seams-orient");
+    mkdirSync(path.dirname(stray), { recursive: true });
+    cpSync(path.join(bundledSkillsDir(), "seams-orient"), stray, { recursive: true });
+    const metaFile = path.join(env.project, ".agents", "seams-skills.json");
+    const metaBefore = readFileSync(metaFile, "utf8");
+
+    const dry = run(env, ["skills", "update", "--agent", "claude-code", "--agent", "pi", "--dry-run"]);
+    assert.equal(dry.status, 0);
+    assert.match(
+      dry.stdout,
+      /\| seams-orient \| claude-code \| would skip \(adoptable\) \(the copy's layout does not match the install mode seams would record; run seams skills install to convert it\) \|/,
+    );
+    assert.equal(readFileSync(metaFile, "utf8"), metaBefore);
+
+    const update = run(env, ["skills", "update", "--agent", "claude-code", "--agent", "pi"]);
+    assert.equal(update.status, 1);
+    assert.match(
+      update.stdout,
+      /\| seams-orient \| claude-code \| skipped \(adoptable\) \(the copy's layout does not match the install mode seams would record; run seams skills install to convert it\) \|/,
+    );
+    assert.match(update.stdout, /Updated 0, adopted 0, skipped 1, failed 0\./);
+    assert.equal(readFileSync(metaFile, "utf8"), metaBefore);
+
+    // The folder was not recorded, so it stays adoptable.
+    const check = run(env, ["--json", "skills", "check", "--agent", "claude-code", "--agent", "pi"]);
+    assert.equal(check.status, 1);
+    assert.deepEqual(
+      JSON.parse(check.stdout).entries.map(
+        (e: { skill: string; agent: string; state: string }) => [e.skill, e.agent, e.state],
+      ),
+      [["seams-orient", "claude-code", "adoptable"], ["seams-orient", "pi", "ok"]],
+    );
   });
 
   it("an explicit --agent selection limits check to that agent", () => {

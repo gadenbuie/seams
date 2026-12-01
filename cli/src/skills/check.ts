@@ -22,7 +22,9 @@
  *   copy of the same name. Check reports it as its own state and it is never
  *   counted in the manual-reconciliation warning; install and update adopt
  *   it by recording its destination in the metadata, without writing files.
- *   A differing unmanaged copy carries the note that the hash cannot
+ *   An adoption records a mode the destination already matches, and waits
+ *   with a reason when none does or the record holds an older hash. A
+ *   differing unmanaged copy carries the note that the hash cannot
  *   distinguish an older version from a local edit.
  * - `outdated`: installed == recorded, but the running package bundles a
  *   different hash.
@@ -40,7 +42,11 @@
  * are exactly the ones that are absent or still byte-identical to what seams
  * last wrote, so no user edit can be lost. Update also adopts `adoptable`
  * copies: the destination is recorded in the metadata, no file is written
- * and the library is never called for it. `modified`, `unmanaged`, and
+ * and the library is never called for it, and only when the destination
+ * already classifies `ok` under the mode being recorded (the record's own
+ * mode, or the first mode that fits the on-disk layout when there is no
+ * record), so an adoption never sets up a later rewrite of the copy.
+ * `modified`, `unmanaged`, and
  * `divergent` copies are never passed to the library (it would silently
  * overwrite them; spike-verified); they are reported for manual
  * reconciliation with the paths of both versions. Update never deletes
@@ -509,12 +515,54 @@ export async function checkSkills(options: CheckOptions): Promise<CheckReport> {
 /** Why update selected a copy: it is outdated, missing, or adoptable. */
 export type UpdateReason = "outdated" | "missing" | "adoptable";
 
+/** Why adoption waits: the record holds an older hash for the skill. */
+const ADOPT_RECONCILE_DETAIL =
+  "the recorded copy of this skill is not at the bundled version; reconcile it first";
+/** Why adoption waits: no install mode fits the copy's on-disk layout. */
+const ADOPT_LAYOUT_DETAIL =
+  "the copy's layout does not match the install mode seams would record; run seams skills install to convert it";
+
+/**
+ * The install mode an adoption of `skill` would record, or undefined when no
+ * candidate mode fits. Adoption writes no files, so the destination must
+ * already classify as `ok` under the mode being recorded: a record whose
+ * mode does not match the on-disk layout would relabel the copy `missing` on
+ * the next check and let a later update rewrite it, the opposite of
+ * adoption's no-write promise. A record's own mode governs when one exists;
+ * otherwise the first mode that fits every adoptable destination of the
+ * skill in this run is chosen, so the one-mode-per-skill record stays
+ * consistent across the agents adopted together.
+ */
+async function adoptionMode(
+  cwd: string,
+  scope: Scope,
+  skill: string,
+  adoptable: readonly UpdateTarget[],
+  facts: { hash: string },
+  recordMode: InstallMode | undefined,
+): Promise<InstallMode | undefined> {
+  const candidates: readonly InstallMode[] = recordMode === undefined ? ["copy", "symlink"] : [recordMode];
+  for (const mode of candidates) {
+    let fits = true;
+    for (const target of adoptable) {
+      const destination = await skillDestination(cwd, scope, mode, target.agent, skill);
+      const { state } = classifyRecorded(mode, destination, facts.hash, facts);
+      if (state !== "ok") {
+        fits = false;
+        break;
+      }
+    }
+    if (fits) return mode;
+  }
+  return undefined;
+}
+
 /** One (skill, agent) copy update, planned (dry run) or executed. */
 export interface UpdateTarget {
   skill: string;
   agent: AgentId;
   reason: UpdateReason;
-  /** `planned` in a dry run; the outcome otherwise. */
+  /** `planned` in a dry run, or `skipped` when the plan itself declines; the outcome otherwise. */
   action: "planned" | "updated" | "adopted" | "skipped" | "failed";
   /** The destination path the update refers to. */
   path: string;
@@ -560,10 +608,13 @@ export interface UpdateReport {
 /**
  * `skills update`: bring `outdated` and `missing` copies up to date with the
  * skills bundled in the running package, and adopt `adoptable` copies by
- * recording their destinations in the metadata without writing files.
- * Modified, unmanaged, and divergent copies are left alone and listed for
- * manual reconciliation. Nothing is deleted. With `dryRun`, nothing is
- * written at all.
+ * recording their destinations in the metadata without writing files. An
+ * adoption happens only when the destination already classifies `ok` under
+ * the mode being recorded, so the copy lands `ok` and nothing is rewritten;
+ * otherwise the adoption is skipped with a reason. Modified, unmanaged, and
+ * divergent copies are left alone and listed for manual reconciliation.
+ * Nothing is deleted. With `dryRun`, nothing is written at all, and the plan
+ * applies the same adoption guards the real run does.
  */
 export async function updateSkills(options: UpdateOptions): Promise<UpdateReport> {
   const classification = await classifySkills(options);
@@ -619,8 +670,49 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
     entries,
     metaUpdated: false,
   };
+
+  // Adoption is decided per skill, because the record holds one mode per
+  // skill: every adoptable destination of the skill must fit the one mode
+  // chosen for it.
+  const adoptableBySkill = new Map<string, UpdateTarget[]>();
+  for (const target of targets) {
+    if (target.reason !== "adoptable") continue;
+    const group = adoptableBySkill.get(target.skill) ?? [];
+    group.push(target);
+    adoptableBySkill.set(target.skill, group);
+  }
+
   // A dry run is the preflight alone: no library call, no metadata write.
-  if (dryRun) return report;
+  // Its plan is what the real run would do, so the adoption guards run here
+  // too. The one-hash guard sees the record as it stands now, with one
+  // approximation the real run does not need: a skill this plan also
+  // refreshes counts as refreshed, because the real run adopts only after
+  // its refresh has actually rewritten the record.
+  if (dryRun) {
+    const refreshed = new Set(
+      targets
+        .filter((target) => target.reason === "outdated" || target.reason === "missing")
+        .map((target) => target.skill),
+    );
+    for (const [skill, group] of adoptableBySkill) {
+      const facts = bundled.get(skill);
+      if (facts === undefined) continue; // adoptable implies a bundled counterpart
+      const record = recordedMeta?.skills[skill];
+      if (record !== undefined && record.hash !== facts.hash && !refreshed.has(skill)) {
+        for (const target of group) {
+          Object.assign(target, { action: "skipped" as const, detail: ADOPT_RECONCILE_DETAIL });
+        }
+        continue;
+      }
+      const mode = await adoptionMode(cwd, classification.scope, skill, group, facts, record?.mode);
+      if (mode === undefined) {
+        for (const target of group) {
+          Object.assign(target, { action: "skipped" as const, detail: ADOPT_LAYOUT_DETAIL });
+        }
+      }
+    }
+    return report;
+  }
 
   const lib = await library();
   const now = new Date().toISOString();
@@ -715,27 +807,34 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
 
   // Adoption: an adoptable copy is byte-identical to the bundled copy, so
   // recording the destination in the metadata is the whole adoption; no
-  // skill file is written and the library is never called. The guard keeps
-  // the one-hash-per-skill record honest: when another agent's recorded copy
-  // is still at an older hash, recording this agent at the bundled hash would
-  // relabel that copy as modified and take away its repair path. The copy
-  // then stays adoptable until the recorded copies are reconciled or
-  // refreshed (this run may just have refreshed them).
-  for (const target of targets) {
-    if (target.reason !== "adoptable") continue;
-    const facts = bundled.get(target.skill);
+  // skill file is written and the library is never called. Two guards keep
+  // the record honest. The hash guard: when another agent's recorded copy is
+  // still at an older hash, recording this agent at the bundled hash would
+  // relabel that copy as modified and take away its repair path (this run
+  // may just have refreshed it). The layout guard (`adoptionMode`): the
+  // destination must already classify `ok` under the mode being recorded,
+  // so adoption never sets up a later rewrite of the copy.
+  for (const [skill, group] of adoptableBySkill) {
+    const facts = bundled.get(skill);
     if (facts === undefined) continue; // adoptable implies a bundled counterpart
-    const record = meta.skills[target.skill];
+    const record = meta.skills[skill];
     if (record !== undefined && record.hash !== facts.hash) {
-      Object.assign(target, {
-        action: "skipped" as const,
-        detail: "the recorded copy of this skill is not at the bundled version; reconcile it first",
-      });
+      for (const target of group) {
+        Object.assign(target, { action: "skipped" as const, detail: ADOPT_RECONCILE_DETAIL });
+      }
       continue;
     }
-    const mode: InstallMode = record?.mode ?? "copy";
-    if (upsertRecord(meta, target.skill, facts, target.agent, mode, now)) {
-      metaDirty = true;
+    const mode = await adoptionMode(cwd, classification.scope, skill, group, facts, record?.mode);
+    if (mode === undefined) {
+      for (const target of group) {
+        Object.assign(target, { action: "skipped" as const, detail: ADOPT_LAYOUT_DETAIL });
+      }
+      continue;
+    }
+    for (const target of group) {
+      if (upsertRecord(meta, skill, facts, target.agent, mode, now)) {
+        metaDirty = true;
+      }
     }
   }
 

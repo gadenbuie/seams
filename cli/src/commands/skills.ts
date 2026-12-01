@@ -423,9 +423,11 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
       report.targets.map((target) => {
         const detail = target.detail === undefined ? "" : ` (${target.detail})`;
         const action = report.dryRun
-          ? target.reason === "adoptable"
-            ? "would adopt (identical copy)"
-            : `would update (${target.reason})`
+          ? target.action === "skipped"
+            ? `would skip (${target.reason})${detail}`
+            : target.reason === "adoptable"
+              ? "would adopt (identical copy)"
+              : `would update (${target.reason})`
           : target.action === "updated"
             ? `updated (${target.reason})`
             : target.action === "adopted"
