@@ -310,7 +310,13 @@ describe("seams find", () => {
     const cwd = copyFixture("find-project");
     const result = run(["find", "authority", "--limit", "1"], cwd);
     assert.equal(result.status, 0);
-    assert.ok(result.stdout.includes("Showing 1 of 6 results."), result.stdout);
+    // A blank line separates the notices from the list, so they render as
+    // their own paragraphs instead of continuations of the last bullet.
+    assert.match(
+      result.stdout,
+      /\n\nExcluded by status: 2 results\.\nShowing 1 of 6 results\./,
+      result.stdout,
+    );
   });
 
   it("exits 2 on usage errors", () => {
@@ -364,6 +370,10 @@ describe("seams find, notes", () => {
     // The section match sits in the Scratch pad section, whose heading line
     // belongs to the section, so the anchor is the line the match starts on.
     assert.match(rest[0], /^- `_dev\/notes\/scratch\.md:3` — Scratch pad$/);
+    // The excerpt starts with the note's first heading, so its leading `#` is
+    // escaped and cannot render as a heading inside the bullet.
+    assert.doesNotMatch(rest[1] ?? "", /^  - #/);
+    assert.match(rest[1] ?? "", /^  - \\# Scratch pad /);
 
     const { json } = findJson(["wobbly", "--type", "notes"], cwd);
     assert.deepEqual(json.warnings, []);

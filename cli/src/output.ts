@@ -64,3 +64,8 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} kB`;
   return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 }
+
+/** Collapse internal whitespace so one dynamic value stays on one line. */
+export function squashWhitespace(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}

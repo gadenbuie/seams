@@ -19,7 +19,13 @@ import { findRoot, loadProject, PATH_KEYS, SHARED_PATH_KEYS, type Project } from
 import { authorityOf, type DocType } from "../docs/discover.ts";
 import { parseFrontmatter } from "../docs/frontmatter.ts";
 import { outline, type DocLine, type Heading } from "../docs/outline.ts";
-import { jsonEnvelope, formatBytes, printJson, printText } from "../output.ts";
+import {
+  formatBytes,
+  jsonEnvelope,
+  printJson,
+  printText,
+  squashWhitespace,
+} from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const USAGE = [
@@ -206,11 +212,6 @@ function printSelection(
   process.stdout.write(content);
   if (!content.endsWith("\n")) process.stdout.write("\n");
   return 0;
-}
-
-/** Collapse internal whitespace so one heading stays one table row. */
-function squashWhitespace(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
 }
 
 function printOutline(
