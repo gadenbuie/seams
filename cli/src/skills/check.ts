@@ -51,7 +51,9 @@
  * absence, and a recorded selection stays exactly what it says. At each
  * destination the backfill reuses the same preflight: a byte-identical copy
  * is adopted without writing files, a modified or divergent copy is kept for
- * manual reconciliation, and only an absent destination is installed. Update also adopts `adoptable`
+ * manual reconciliation, and only an absent destination is installed.
+ *
+ * Update also adopts `adoptable`
  * copies: the destination is recorded in the metadata, no file is written
  * and the library is never called for it, and only when the destination
  * already classifies `ok` under the mode being recorded (the record's own
