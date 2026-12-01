@@ -42,6 +42,12 @@ export interface SkillsMeta {
   package: string;
   packageVersion: string;
   scope: Scope;
+  /**
+   * The groups the installation selected, zero or more of `docs` and
+   * `workflow` in stable order. Absence means a pre-group installation,
+   * treated as a full selection for update compatibility.
+   */
+  groups?: string[];
   skills: Record<string, SkillRecord>;
 }
 

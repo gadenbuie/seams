@@ -43,11 +43,14 @@ import { parseArgs } from "node:util";
 import { readBundledSkill, listBundledSkills } from "../skills/bundled.ts";
 import { installSkills, isSupportedAgent, library, SUPPORTED_AGENTS } from "../skills/install.ts";
 import type { AgentId, InstallReport, Scope } from "../skills/install.ts";
+import { expandSkillGroups, skillGroupFlags, SKILL_GROUP_NAMES } from "../skills/skillGroups.ts";
+import type { SkillGroupName } from "../skills/skillGroups.ts";
 import { jsonEnvelope, printJson, printText } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 import { installExitCode, installPayload, installReportLines, parseScopeValue } from "./install.ts";
 
-const USAGE = "Usage: seams init [--scope project|global] [--dry-run] [--agent]";
+const USAGE =
+  "Usage: seams init [--scope project|global] [--docs] [--workflow] [--dry-run] [--agent]";
 
 function usageError(message: string): number {
   process.stderr.write([message, USAGE, ""].join("\n"));
@@ -149,16 +152,39 @@ const PROJECT_EXCLUDED_SKILL = "seams-adopt";
 
 /**
  * The skills `init` installs for one scope, as the `skills` option of
- * `installSkills` takes them. A project install selects every bundled skill
- * except `seams-adopt`; a global install takes every bundled skill, so it
- * passes no list.
+ * `installSkills` takes them. With `groups`, the selection is the groups'
+ * closure (see `skillGroups.ts`); without, it is every bundled skill. A
+ * project install always leaves out `seams-adopt`; a global install keeps
+ * it, and a global install without groups passes no list at all.
  */
-export function initSkillNames(scope: Scope): string[] | undefined {
-  if (scope === "global") return undefined;
-  return listBundledSkills()
-    .map((skill) => skill.name)
-    .filter((name) => name !== PROJECT_EXCLUDED_SKILL);
+export function initSkillNames(scope: Scope, groups?: SkillGroupName[]): string[] | undefined {
+  if (scope === "global" && groups === undefined) return undefined;
+  const names =
+    groups === undefined
+      ? listBundledSkills().map((skill) => skill.name)
+      : expandSkillGroups(groups);
+  return scope === "project" ? names.filter((name) => name !== PROJECT_EXCLUDED_SKILL) : names;
 }
+
+/** The adoption mode the selected group flags describe, for the agent hand-off. */
+export type InitSelection = "complete" | "docs" | "workflow";
+
+/**
+ * The mode for the hand-off: one group flag selects its mode; both flags or
+ * neither select the complete collection.
+ */
+export function initSelection(docs: boolean, workflow: boolean): InitSelection {
+  if (docs && !workflow) return "docs";
+  if (workflow && !docs) return "workflow";
+  return "complete";
+}
+
+/** The hand-off's factual wording for each selection mode. */
+const SELECTION_LABELS: Record<InitSelection, string> = {
+  complete: "complete",
+  docs: "documentation and planning",
+  workflow: "implementation workflow",
+};
 
 /** One skill's full text, formatted exactly as `seams skills get` prints it. */
 export function formatBundledSkill(
@@ -205,9 +231,10 @@ function installStatusLine(report: InstallReport): string {
 /**
  * The instruction text printed to the running agent in agent mode: the
  * seams-adopt handoff with the skill's full text inlined, the same content
- * as `seams skills get seams-adopt`.
+ * as `seams skills get seams-adopt`. The selected mode rides along as one
+ * factual line, so the adoption hand-off can follow the selection.
  */
-export function agentInstructions(report: InstallReport): string {
+export function agentInstructions(report: InstallReport, selection: InitSelection): string {
   const skill = readBundledSkill("seams-adopt");
   if (skill === undefined) {
     throw new Error("The seams-adopt skill is not bundled with this package.");
@@ -215,6 +242,8 @@ export function agentInstructions(report: InstallReport): string {
   return (
     [
       installStatusLine(report),
+      "",
+      `Installed skill selection: ${SELECTION_LABELS[selection]}.`,
       "",
       "The `seams-adopt` skill now guides adoption of seams.",
       "If your harness has not loaded the newly installed skills yet, the skill's full text follows inline,",
@@ -348,6 +377,8 @@ export async function promptForChoices(
 const OPTIONS = {
   agent: { type: "boolean" },
   scope: { type: "string" },
+  docs: { type: "boolean" },
+  workflow: { type: "boolean" },
   "dry-run": { type: "boolean" },
 } as const;
 
@@ -364,6 +395,16 @@ export const initCommand: Command = {
       value: "<scope>",
       choices: ["project", "global"],
       description: "Install for this project or for the current user.",
+    },
+    {
+      name: "docs",
+      description:
+        "Select the shared foundation, documentation and planning, and shared shaping and hand-off skills. Giving both flags, or neither, selects the complete collection.",
+    },
+    {
+      name: "workflow",
+      description:
+        "Select the shared foundation, shared shaping and hand-off, and implementation workflow skills. Giving both flags, or neither, selects the complete collection.",
     },
     {
       name: "dry-run",
@@ -385,6 +426,12 @@ export const initCommand: Command = {
     // --agent reaches init both ways: as init's own flag after the command
     // name, or as the global agent-mode flag before it.
     const agentFlag = values.agent === true || ctx.agent;
+    const groups = skillGroupFlags(values.docs === true, values.workflow === true);
+    const selection = initSelection(values.docs === true, values.workflow === true);
+    // init expands the groups itself (initSkillNames leaves seams-adopt out
+    // at project scope), so it hands the installer the expanded list and the
+    // groups to record, not the groups to expand again.
+    const selectedGroups = groups ?? [...SKILL_GROUP_NAMES];
     const isTty = process.stdin.isTTY === true;
 
     // The inside signals are only read to choose the mode when a TTY is
@@ -399,7 +446,8 @@ export const initCommand: Command = {
         report = await installSkills({
           scope: scope ?? "project",
           mode: "copy",
-          skills: initSkillNames(scope ?? "project"),
+          skills: initSkillNames(scope ?? "project", groups),
+          selectedGroups,
           dryRun,
         });
       } catch (error) {
@@ -430,7 +478,8 @@ export const initCommand: Command = {
           scope: choices.scope,
           mode: "copy",
           agents: choices.agents,
-          skills: initSkillNames(choices.scope),
+          skills: initSkillNames(choices.scope, groups),
+          selectedGroups,
           dryRun,
         });
       } catch (error) {
@@ -439,7 +488,8 @@ export const initCommand: Command = {
       }
     }
 
-    const instructions = decision.mode === "agent" ? agentInstructions(report) : humanNextSteps(report);
+    const instructions =
+      decision.mode === "agent" ? agentInstructions(report, selection) : humanNextSteps(report);
 
     if (ctx.json) {
       printJson(

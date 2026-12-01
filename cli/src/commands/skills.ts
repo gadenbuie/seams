@@ -30,6 +30,7 @@ import { checkSkills, updateSkills } from "../skills/check.ts";
 import type { CheckEntry, UpdateTarget } from "../skills/check.ts";
 import { UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
 import type { AgentId, InstallMode, Scope } from "../skills/install.ts";
+import { skillGroupFlags } from "../skills/skillGroups.ts";
 import {
   colorEnabled,
   colorText,
@@ -165,6 +166,8 @@ function runGet(ctx: CommandContext, args: string[]): number {
 
 const INSTALL_OPTIONS = {
   scope: { type: "string" },
+  docs: { type: "boolean" },
+  workflow: { type: "boolean" },
   agent: { type: "string", multiple: true },
   skill: { type: "string", multiple: true },
   symlink: { type: "boolean" },
@@ -193,6 +196,7 @@ async function runInstall(ctx: CommandContext, args: string[]): Promise<number> 
     report = await installSkills({
       scope: scopeResult,
       mode,
+      groups: skillGroupFlags(values.docs === true, values.workflow === true),
       agents: values.agent === undefined ? undefined : agents,
       skills: values.skill === undefined ? undefined : values.skill,
       dryRun: values["dry-run"] === true,

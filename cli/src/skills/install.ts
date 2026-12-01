@@ -38,6 +38,11 @@ import path from "node:path";
 import { bundledSkillsDir } from "./bundled.ts";
 import { skillFolderHash } from "./hash.ts";
 import {
+  expandSkillGroups,
+  normalizeSkillGroups,
+  SKILL_GROUP_NAMES,
+} from "./skillGroups.ts";
+import {
   PACKAGE_NAME,
   packageVersion,
   readSkillsMeta,
@@ -238,8 +243,22 @@ export interface InstallOptions {
   mode: InstallMode;
   /** Explicit agent selection; when omitted, agents are detected. */
   agents?: AgentId[];
-  /** Skill names; when omitted, every bundled skill is selected. */
+  /** Skill names; combined with `groups` by union and deduplication. */
   skills?: string[];
+  /**
+   * The installation groups (`docs`, `workflow`) to select; their closure
+   * expands to skill names at the selection point below. When neither
+   * `groups` nor `skills` is given, every bundled skill is selected.
+   */
+  groups?: string[];
+  /**
+   * The groups the metadata records, for a caller that expands the groups
+   * itself and passes the result as `skills`: `seams init` leaves
+   * `seams-adopt` out of a project-scope selection, so it cannot hand the
+   * groups to the union below. When omitted, the record follows `groups`
+   * and the presence of `skills`, as the selection point derives it.
+   */
+  selectedGroups?: string[];
   /**
    * The directory to install from. Defaults to the skills bundled with the
    * running package; tests point it at a fixture directory so a v1 → v2
@@ -268,6 +287,29 @@ export interface InstallReport {
 
 function uniqueInOrder<T>(values: T[]): T[] {
   return [...new Set(values)];
+}
+
+/**
+ * The recorded groups after an install adds `selected` to `existing`.
+ *
+ * An install never removes a skill, so a selection can only grow: an
+ * explicit-skill install adds to the recorded selection instead of erasing
+ * it, and a group install unions with the groups already on disk. A record
+ * without groups (a pre-group installation) keeps its absence when the
+ * install is explicit-skill-only, and otherwise records this selection.
+ */
+function mergeRecordedGroups(
+  existing: string[] | undefined,
+  selected: string[],
+): string[] | undefined {
+  if (existing === undefined) return selected.length > 0 ? [...selected] : undefined;
+  return uniqueInOrder([...existing, ...selected]);
+}
+
+/** Whether two recorded-group lists hold the same names in the same order. */
+function sameGroups(a: string[] | undefined, b: string[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((name, index) => name === b[index]);
 }
 
 /** The skill's own version, from SKILL.md frontmatter metadata. */
@@ -392,14 +434,34 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
   // Throws before any write when the source directory is missing (seams#sn2t).
   const source = await lib.resolveSource(sourceDir);
   const available = source.skills.map((skill) => skill.name);
+  // The single selection point: the group closures expand to skill names
+  // here, explicit --skill names join them by union, and neither given means
+  // every bundled skill. Explicit names keep the unknown-skill error.
   let selected: string[];
-  if (options.skills !== undefined) {
-    selected = uniqueInOrder(options.skills);
+  if (options.groups !== undefined || options.skills !== undefined) {
+    const fromGroups = options.groups === undefined ? [] : expandSkillGroups(options.groups);
+    selected = uniqueInOrder([...fromGroups, ...(options.skills ?? [])]);
     const unknown = selected.filter((name) => !available.includes(name));
     if (unknown.length > 0) throw new UnknownSkillError(unknown, available);
   } else {
     selected = available;
   }
+
+  /**
+   * The groups this selection brings with it: exactly the selected flags,
+   * both for a selection without group flags or explicit skills, and an
+   * empty list for an explicit-skill-only custom selection. A caller that
+   * expands the groups itself passes them as `selectedGroups` instead. The
+   * merge with the recorded selection happens at the metadata write.
+   */
+  const recordedGroups =
+    options.selectedGroups !== undefined
+      ? normalizeSkillGroups(options.selectedGroups)
+      : options.groups === undefined
+        ? options.skills === undefined
+          ? [...SKILL_GROUP_NAMES]
+          : []
+        : normalizeSkillGroups(options.groups);
 
   // The bundled copy's facts, for preflight comparison and the metadata record.
   const bundled = new Map<string, { hash: string; version?: string }>();
@@ -418,6 +480,7 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
       package: PACKAGE_NAME,
       packageVersion: packageVersion(),
       scope: options.scope,
+      groups: recordedGroups,
       skills: {},
     };
   const mismatched = selected.flatMap((name) => {
@@ -553,6 +616,20 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
       continue;
     }
     if (upsertRecord(meta, target.skill, facts, target.agent, options.mode, now)) metaDirty = true;
+  }
+
+  // The selection rides with the metadata: merge this install's groups into
+  // what the record already holds, and write the merged value when the run
+  // wrote metadata anyway or the record already describes installed skills.
+  // An install that records nothing leaves the metadata file alone, so a
+  // failed run in a fresh project never leaves a selection with no records.
+  const mergedGroups = mergeRecordedGroups(meta.groups, recordedGroups);
+  if (
+    !sameGroups(meta.groups, mergedGroups) &&
+    (metaDirty || Object.keys(meta.skills).length > 0)
+  ) {
+    meta.groups = mergedGroups;
+    metaDirty = true;
   }
 
   if (metaDirty) writeSkillsMeta(cwd, options.scope, meta);

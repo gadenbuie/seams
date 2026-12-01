@@ -26,6 +26,13 @@ export interface BundledSkill {
   name: string;
   /** The description from the skill's SKILL.md frontmatter, or "" when absent. */
   description: string;
+  /**
+   * The skill's `metadata.group` from SKILL.md, when the frontmatter carries
+   * one. Selection (`skillGroups.ts`) reads it to expand the installation
+   * groups; a missing or unknown value there throws instead of silently
+   * installing the wrong set.
+   */
+  group?: string;
   /** Every file in the skill folder, in sorted path order (`SKILL.md` first). */
   files: BundledFile[];
   /**
@@ -102,9 +109,15 @@ export function listBundledSkills(): BundledSkill[] {
     const { data } = parseFrontmatter(
       readFileSync(path.join(skillDir, "SKILL.md"), "utf8"),
     );
+    const metadata = data.metadata;
     return {
       name,
       description: typeof data.description === "string" ? data.description : "",
+      group:
+        typeof metadata === "object" && metadata !== null &&
+        typeof (metadata as { group?: unknown }).group === "string"
+          ? (metadata as { group: string }).group
+          : undefined,
       files,
       hash: contentHash(contents),
     };

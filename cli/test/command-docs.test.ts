@@ -161,3 +161,16 @@ for (const file of FILES) {
     }
   });
 }
+
+test("the generated page documents the group flags for the install entry points", () => {
+  const page = readFileSync(path.resolve(commandsDir, "..", "..", "..", "docs", "cli.md"), "utf8");
+  // The three installation entry points share the selection; `skills` is
+  // exempt from the option comparison and its subcommands are documented by
+  // name only, so the generated page carries the flags for init and install.
+  for (const command of ["init", "install"]) {
+    const section = page.split(`## \`seams ${command}\``)[1] ?? "";
+    assert.match(section, /`--docs`: Select the shared foundation, documentation and planning, and shared shaping and hand-off skills\./);
+    assert.match(section, /`--workflow`: Select the shared foundation, shared shaping and hand-off, and implementation workflow skills\./);
+    assert.match(section, /Giving both flags, or neither, selects the complete collection\./);
+  }
+});

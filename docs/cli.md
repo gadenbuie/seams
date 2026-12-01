@@ -60,7 +60,7 @@ Options:
 Install the seams skills and hand adoption to the agent.
 
 ```sh
-seams init [--scope project|global] [--dry-run] [--agent]
+seams init [--scope project|global] [--docs] [--workflow] [--dry-run] [--agent]
 ```
 
 Options:
@@ -69,6 +69,10 @@ Options:
   Also available as a global flag before the command name.
 - `--scope <scope>`: Install for this project or for the current user.
   The value is one of project, global.
+- `--docs`: Select the shared foundation, documentation and planning, and shared shaping and hand-off skills.
+  Giving both flags, or neither, selects the complete collection.
+- `--workflow`: Select the shared foundation, shared shaping and hand-off, and implementation workflow skills.
+  Giving both flags, or neither, selects the complete collection.
 - `--dry-run`: Run the preflight and write nothing.
 
 ## `seams install`
@@ -76,7 +80,7 @@ Options:
 Install the bundled skills (today: exactly `seams skills install`).
 
 ```sh
-seams install [--scope project|global] [--agent <id>...] [--dry-run]
+seams install [--scope project|global] [--docs] [--workflow] [--agent <id>...] [--dry-run]
 ```
 
 Options:
@@ -84,6 +88,10 @@ Options:
 - `--scope <scope>`: Install for this project or for the current user.
   The value is one of project, global.
   The default is `project`.
+- `--docs`: Select the shared foundation, documentation and planning, and shared shaping and hand-off skills.
+  Giving both flags, or neither, selects the complete collection.
+- `--workflow`: Select the shared foundation, shared shaping and hand-off, and implementation workflow skills.
+  Giving both flags, or neither, selects the complete collection.
 - `--agent <id>`: Install for these harnesses instead of the detected ones, repeating the option for more than one.
 - `--dry-run`: Run the preflight and write nothing.
 
