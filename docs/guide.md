@@ -130,6 +130,9 @@ The conventions become a workflow when you or an agent invokes a skill.
 A skill is a procedure that the coding agent loads at a particular moment.
 It isn't a program that runs on its own.
 
+`seams-quickstart` orients whoever arrives in a project that already uses seams.
+You or a fresh agent can run it to get a short tour of the project's information and the CLI.
+
 You run these skills yourself:
 
 | Skill             | Use it to                                                                                                    |
