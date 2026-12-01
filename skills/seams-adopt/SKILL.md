@@ -51,9 +51,12 @@ AGENTS.md            where things live, which tracker to use, how to run checks
     flow_<flow-slug>.md      optional standalone cross-subsystem flow
 .agents/proposals/   proposals (seams-propose)
 .agents/plans/       plans
-_dev/notes/          local working notes, uncommitted by default
+_dev/notes/          local working notes
 <tracker>            work items: kata, GitHub issues, Markdown, or another tracker
 ```
+
+Whether each home is committed is the project's choice.
+The seams guide states the commit defaults as advice, and the project's `.gitignore` records the choice (see "What adoption commits").
 
 The named root files and optional `invariants/` folder are canon.
 Everything under `overviews/` is memory.
@@ -75,8 +78,10 @@ Follow `<skills>/seams-adopt/references/manifest.md` for the manifest shape and 
 ## The notes home
 
 Working notes hold short-lived experiments, research, and background.
-They are local, uncommitted by default, and they authorize nothing.
-A project does not need them, so adoption never chooses a notes home on its own.
+They are local, and they authorize nothing.
+Whether a project commits them is the project's choice.
+The seams guide states the default as advice, and the project's `.gitignore` records the choice.
+A project does not need notes, so adoption never chooses a notes home on its own.
 
 Before suggesting a home, search the project's existing conventions:
 
@@ -90,22 +95,27 @@ The operator confirms the home before you create it or record it.
 Once the operator confirms the home:
 
 1. Record it as the manifest's `paths.notes` entry, and name it in `AGENTS.md` as the lowest-weight project memory, which authorizes nothing.
-1. Offer an ignore rule for the confirmed notes directory, so notes stay uncommitted.
-   Ignore that directory only; never ignore unrelated files or the whole folder that contains it.
 1. Create the directory only when the operator wants a home now.
    The CLI reads an existing notes folder and never creates one.
+
+The commit conversation ("What adoption commits") records whether the notes home stays out of the repository.
 
 ## AGENTS.md
 
 `AGENTS.md` is read in every session, so every line should change how an agent behaves.
 Keep it short, and point to files instead of copying them.
+When the project already has an `AGENTS.md`, follow its established patterns instead of replacing its shape.
+Keep the file token efficient, because every agent session loads it.
+Orient and constrain only: advice that matters to one role, e.g., advice only a planner needs, belongs in the skills.
+Point to sources of truth instead of restating them, so linking to canon beats repeating canon.
+
 Include:
 
 - one or two sentences on what the project is;
 - where canon lives, and the rule that only the operator changes it;
 - where design overviews and user documentation live;
 - where proposals and plans live, and that they authorize nothing until accepted;
-- the local notes home, and that notes are uncommitted by default and authorize nothing;
+- the local notes home, that notes authorize nothing, and that the project's `.gitignore` records whether notes are committed;
 - the manifest `.agents/seams.json` as the machine-readable record of the documentation homes;
 - the tracker, and the `seams-track` reference to use;
 - setup and check commands;
@@ -127,7 +137,7 @@ Leave out feature lists, architecture essays, and anything already in canon.
 1. Write `AGENTS.md`.
 1. Write `.agents/seams.json` as `<skills>/seams-adopt/references/manifest.md` says.
 1. Create `.agents/proposals/` and `.agents/plans/`.
-1. Choose the notes home with the operator following the rules above, and record it in the manifest, `AGENTS.md`, and the ignore rules.
+1. Choose the notes home with the operator following the rules above, and record it in the manifest and `AGENTS.md`.
 1. Pick the first piece of work with the operator.
    Use `seams-propose` if it needs discussion, or `seams-work` if it is a clear change.
 
@@ -189,7 +199,27 @@ Walk at least these paths as a fresh agent would:
 Run the project's checks.
 Report unresolved conflicts and any check you could not run.
 
+## What adoption commits
+
+Hold one commit conversation with the operator, after the homes and the tracker are settled and before the final report.
+It runs once, and it covers the seams homes: canon, accepted proposals, plans, and notes.
+
+First look for an existing pattern.
+Read `.gitignore` and the project's commit history for a convention on these homes.
+When a pattern exists, follow it and say so in the report instead of asking.
+
+When no pattern exists, ask the operator, and present the defaults as advice the operator can override:
+
+- commit canon and accepted proposals;
+- leave plans uncommitted, since plans usually live in the tracker;
+- leave notes uncommitted.
+
+Record the operator's answers in `.gitignore` as ordinary file edits.
+Every path that stays out of the repository gets one ignore rule with a short comment naming what it is and why it stays local.
+Add ignore rules for no other paths.
+The ignore rules are the durable record of the decision, so future agents can see what is committable without asking.
+
 ## Output
 
-Report the tracker, the design root, the manifest, the canon files and overview index created, what was moved and where, the cutover point, the paths you checked, and the decisions still waiting for the operator.
+Report the tracker, the design root, the manifest, the canon files and overview index created, what was moved and where, what the project commits, the cutover point, the paths you checked, and the decisions still waiting for the operator.
 Installing the seams skills in an agent harness is a separate step from adopting the conventions.
