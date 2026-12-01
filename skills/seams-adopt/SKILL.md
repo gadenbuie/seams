@@ -138,6 +138,7 @@ Leave out feature lists, architecture essays, and anything already in canon.
 1. Write `.agents/seams.json` as `<skills>/seams-adopt/references/manifest.md` says.
 1. Create `.agents/proposals/` and `.agents/plans/`.
 1. Choose the notes home with the operator following the rules above, and record it in the manifest and `AGENTS.md`.
+1. Hold the commit conversation with the operator as "What adoption commits" says.
 1. Pick the first piece of work with the operator.
    Use `seams-propose` if it needs discussion, or `seams-work` if it is a clear change.
 
@@ -186,6 +187,7 @@ Do not turn old ideas into active items.
 1. Write `.agents/seams.json` and migrate frontmatter as `<skills>/seams-adopt/references/manifest.md` says.
 1. Update `AGENTS.md` and every affected link in the same change.
 1. Name one active status source for each piece of work, and stop updating any other.
+1. Hold the commit conversation with the operator as "What adoption commits" says.
 
 ### 5. Check representative paths
 
@@ -207,6 +209,7 @@ It runs once, and it covers the seams homes: canon, accepted proposals, plans, a
 First look for an existing pattern.
 Read `.gitignore` and the project's commit history for a convention on these homes.
 When a pattern exists, follow it and say so in the report instead of asking.
+Stop and ask when following the pattern would leave canon or accepted proposals untracked.
 
 When no pattern exists, ask the operator, and present the defaults as advice the operator can override:
 
