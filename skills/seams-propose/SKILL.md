@@ -37,26 +37,23 @@ Aim for principles that answer whole kinds of questions, not a list of one-off d
 
 1. Read the project's canon in full.
    It is short on purpose.
+
 1. Read the documentation homes in `AGENTS.md`, the design and overview indexes, and any existing documents the question affects.
    Use `<skills>/seams-work/references/documentation.md` to find them and to decide whether the work is likely to need a new or updated overview.
+
 1. Search `.agents/proposals/` for a proposal on the same question.
    Continue an open draft instead of starting a new one.
    Read rejected and deferred proposals on the topic, so you don't propose what the operator already set aside.
+
 1. Read the code and tests that the question touches, enough to say what exists today.
    Label what you verified and what you inferred.
-1. Right-size the request before creating a draft.
-   The task skips the proposal when it leaves no consequential decision open, needs no canon change, and needs no coordination across several areas of the project.
-   A consequential decision is one about product behavior, persistent data, public or shared interfaces, safety, or acceptance, as invariant 6 defines it.
-   A task that needs a canon change never skips the proposal.
-   Coordination is a second signal: work whose parts must stay consistent across several areas of the project keeps the proposal even when no single decision is consequential.
-   What counts as coordination is left to the project's canon; when canon is silent, the operator's confirmation of the sizing decides.
-1. When the task skips the proposal, state the sizing together with the approach in one exchange, e.g., "here is what I would build and what proves it; this skips the proposal", and wait for the operator's confirmation before any work starts.
-   If the task also skips the plan, one confirmation covers both.
-   No proposal file is created on either skip path.
-   The operator reviews the approach wherever the project reviews work; conversation in the chat is the assumed default, and the project or operator can name another shape.
-   After the confirmation, offer the next steps, `/seams-plan` with the request or `/seams-work` as a direct request, and let the operator choose.
-   Only when running autonomously, with no operator to ask, hand off on your own, to `seams-plan`, or straight to `seams-work` when the task also skips the plan.
-1. Otherwise, create the proposal with status `draft`, and fill in the question and the motivation.
+
+1. Create the proposal with status `draft`, and fill in the question and the motivation.
+
+   **Escape hatch:** skip the draft only when the request leaves no consequential decision open, needs no canon change, and needs no coordination across several areas.
+   State the approach and that you're skipping the proposal, then get the operator's confirmation in one exchange.
+   Offer `/seams-plan`, or `/seams-work` when one session can carry the work, and let the operator choose.
+   When running autonomously, hand off to the appropriate skill yourself.
 
 ## Explore with the operator
 
