@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   colorEnabled,
-  fixPrefix,
+  colorText,
   formatBytes,
   markdownBullet,
   markdownHeading,
@@ -117,13 +117,13 @@ describe("status color", () => {
     assert.equal(statusTag(true, "warning"), "\x1b[33m[warning]\x1b[0m");
     assert.equal(statusTag(true, "error"), "\x1b[31m[error]\x1b[0m");
     assert.equal(statusTag(true, "info"), "\x1b[36m[info]\x1b[0m");
-    assert.equal(fixPrefix(true), "\x1b[36mfix:\x1b[0m");
+    assert.equal(colorText(true, 36, "fix:"), "\x1b[36mfix:\x1b[0m");
   });
 
   it("leaves the tags plain when disabled", () => {
     assert.equal(statusTag(false, "ok"), "[ok]");
     assert.equal(statusTag(false, "error"), "[error]");
-    assert.equal(fixPrefix(false), "fix:");
+    assert.equal(colorText(false, 36, "fix:"), "fix:");
   });
 
   it("gates color on agent mode, NO_COLOR, and a terminal", () => {

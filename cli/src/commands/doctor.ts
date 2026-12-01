@@ -38,7 +38,7 @@ import type { CheckState } from "../skills/check.ts";
 import type { Scope } from "../skills/install.ts";
 import {
   colorEnabled,
-  fixPrefix,
+  colorText,
   jsonEnvelope,
   printJson,
   printText,
@@ -273,9 +273,9 @@ export function scopeLine(scope: Scope, entries: readonly { state: CheckState }[
   if (notOk.some((entry) => entry.state === "missing" || entry.state === "outdated")) {
     parts.push(`run \`seams skills update --scope ${scope}\` to refresh the outdated and missing copies`);
   }
-  if (notOk.some((entry) => entry.state === "modified" || entry.state === "untracked" || entry.state === "divergent")) {
+  if (notOk.some((entry) => entry.state === "modified" || entry.state === "unmanaged" || entry.state === "divergent")) {
     parts.push(
-      "the modified, untracked, or divergent copies need manual reconciliation" +
+      "the modified, unmanaged, or divergent copies need manual reconciliation" +
         ` (\`seams skills check --scope ${scope}\` shows both versions)`,
     );
   }
@@ -364,7 +364,7 @@ async function run(ctx: CommandContext): Promise<number> {
         // change what the tag says.
         printText(`${statusTag(color, line.status)} ${squashWhitespace(line.message)}`);
         if (line.hint !== undefined) {
-          printText(`  ${fixPrefix(color)} ${squashWhitespace(line.hint)}`);
+          printText(`  ${colorText(color, 36, "fix:")} ${squashWhitespace(line.hint)}`);
         }
       }
     }

@@ -39,8 +39,8 @@ What a whole group shares is stated once in a note line: the overviews group not
 Every dynamic value is squashed to one line, so one document stays one top bullet with sub-bullets and cannot change the list structure, and blank lines set each heading block and each group apart (`cli/src/commands/list.ts`, covered by `cli/test/list.test.ts`).
 The grouped reference reports keep their hoisted authority suffixes, because a reference group's label does not always carry the authority the way a `list` heading does.
 They separate their groups and sections with blank lines, and `reconcile` drops a section that has nothing to show instead of printing a heading and a `none` row (`cli/src/output.ts`, `cli/src/commands/impact.ts`, `cli/src/commands/reconcile.ts`, covered by `cli/test/impact.test.ts` and `cli/test/reconcile.test.ts`).
-What stays plain: the status reports `check` and `doctor` print, single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim. `check` and `doctor` print plain `[status] message` lines, one per report line, with a `fix:` hint indented under its line; a blank line sets `doctor`'s areas apart.
-The status tags and the `fix:` prefix carry ANSI color when the output goes to a terminal, `NO_COLOR` is unset or empty, and the caller has not passed the global `--agent` flag (`cli/src/output.ts`, `cli/src/commands/check.ts`, `cli/src/commands/doctor.ts`, covered by `cli/test/output.test.ts`, `cli/test/check.test.ts`, and `cli/test/doctor.test.ts`).
+What stays plain: the status reports `check`, `doctor`, `skills check`, and `skills update` print, single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim. `check` and `doctor` print plain `[status] message` lines, one per report line, with a `fix:` hint indented under its line; a blank line sets `doctor`'s areas apart. `skills check` prints one plain item per skill with an indented `[state]` line per destination, collapsing the copies that share a state and destination onto one line naming their agents, carrying the installed path when the state needs attention, and closing with a sentence naming where the running package's bundled skills live; `skills update` prints the copies it left for manual reconciliation in the same grammar.
+The status tags and the `fix:` and `note:` prefixes carry ANSI color when the output goes to a terminal, `NO_COLOR` is unset or empty, and the caller has not passed the global `--agent` flag (`cli/src/output.ts`, `cli/src/commands/check.ts`, `cli/src/commands/doctor.ts`, `cli/src/commands/skills.ts`, covered by `cli/test/output.test.ts`, `cli/test/check.test.ts`, `cli/test/doctor.test.ts`, and `cli/test/skills-check.test.ts`).
 
 ## The information boundary
 
@@ -105,7 +105,7 @@ Everything it cannot do safely is seams' own preflight in `cli/src/skills/instal
 - The metadata is written only after the library resolves, so an interrupted write never looks like a successful install: `skills check` reports the destination as `missing` when the copy is absent, or as `modified` when a partial copy differs from the record. `skills update` repairs the `missing` copies.
   A `modified` copy needs manual reconciliation, because update cannot tell a partial copy from a user's edit.
 
-`skills check` classifies every recorded destination through an explicit table in `cli/src/skills/check.ts`: `ok`, `modified`, `missing`, `untracked`, `outdated`, or `divergent`. `skills update` replaces only `outdated` and `missing` copies, exactly the ones that are absent or still byte-identical to what seams last wrote, so no user edit can be lost.
+`skills check` classifies every recorded destination through an explicit table in `cli/src/skills/check.ts`: `ok`, `modified`, `missing`, `unmanaged`, `outdated`, or `divergent`. `skills update` replaces only `outdated` and `missing` copies, exactly the ones that are absent or still byte-identical to what seams last wrote, so no user edit can be lost.
 It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-check.test.ts` cover modified copies, dry runs, interrupted writes, and updates between package versions.
 
 ## What each command refuses to do
@@ -121,7 +121,7 @@ It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-
 - `init` in agent mode never prompts, never scaffolds canon, and never writes the manifest; adoption is the `seams-adopt` skill's work.
 - `init` never installs `seams-adopt` at project scope (`initSkillNames` in `cli/src/commands/init.ts`): the skill runs once in a project, and the handoff inlines its full text, so the installed copy serves no purpose and nothing needs uninstalling.
   A global install keeps the skill, because one home install serves many projects. `cli/test/init.test.ts` covers both scopes, the dry-run selection, and the unchanged handoff.
-- `skills install` and `skills update` always pass an explicit agent selection, from `--agent` or from detection, and never overwrite a modified, untracked, or divergent copy.
+- `skills install` and `skills update` always pass an explicit agent selection, from `--agent` or from detection, and never overwrite a modified, unmanaged, or divergent copy.
 
 ## Maintenance cautions
 

@@ -388,7 +388,7 @@ describe("seams skills install", () => {
 });
 
 describe("seams skills list installation state", () => {
-  it("reports installed, missing, modified, untracked, and not installed by scope", () => {
+  it("reports installed, missing, modified, unmanaged, and not installed by scope", () => {
     const env = makeEnv();
     const list = (args: string[]) =>
       runJson(env, ["--json", "skills", "list", ...args]).skills as {
@@ -411,11 +411,11 @@ describe("seams skills list installation state", () => {
     const installedRow = rows.find((row) => row.name === "seams-orient");
     assert.match(installedRow!.installation.path!, /\.agents[/\\]skills[/\\]seams-orient$/);
 
-    // A copy the metadata does not know about is untracked.
+    // A copy the metadata does not know about is unmanaged.
     mkdirSync(path.join(env.project, ".claude", "skills"), { recursive: true });
     cpSync(path.join(bundledSkillsDir(), "seams-work"), path.join(env.project, ".claude", "skills", "seams-work"), { recursive: true });
     rows = list([]);
-    assert.equal(stateOf(rows, "seams-work"), "untracked");
+    assert.equal(stateOf(rows, "seams-work"), "unmanaged");
 
     // A modified copy is reported.
     writeFileSync(

@@ -546,7 +546,7 @@ export type InstallationState =
   | "missing"
   | "modified"
   | "not-installed"
-  | "untracked";
+  | "unmanaged";
 
 /** A bundled skill's installation state in one scope, for `skills list`. */
 export interface InstallationStatus {
@@ -561,7 +561,7 @@ export interface InstallationStatus {
  * The installation state of each named skill in one scope, from the seams
  * metadata and the hash of each installed copy: `installed`, `missing`
  * (recorded but the copy is gone), `modified` (recorded hash differs),
- * `untracked` (a copy exists that seams never recorded), or `not-installed`.
+ * `unmanaged` (a copy exists that seams never recorded), or `not-installed`.
  */
 export async function installationStatuses(
   cwd: string,
@@ -605,7 +605,7 @@ export async function installationStatuses(
       const destination = await skillDestination(cwd, scope, "copy", agent, name);
       if (lstatSafe(destination.content) !== undefined) {
         status = {
-          state: "untracked",
+          state: "unmanaged",
           path: destination.target,
           hash: skillFolderHash(destination.content),
         };

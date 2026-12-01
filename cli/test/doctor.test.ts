@@ -555,7 +555,7 @@ describe("seams doctor runtime lines", () => {
 });
 
 describe("seams doctor scope lines", () => {
-  type State = "ok" | "modified" | "missing" | "untracked" | "outdated" | "divergent";
+  type State = "ok" | "modified" | "missing" | "unmanaged" | "outdated" | "divergent";
 
   /** A minimal entry, for summary-only assertions. */
   function entry(state: State): { state: State } {
@@ -584,10 +584,10 @@ describe("seams doctor scope lines", () => {
     );
   });
 
-  it("hints at manual reconciliation for modified, untracked, and divergent copies", () => {
-    const line = scopeLine("global", [entry("modified"), entry("untracked"), entry("divergent")]);
+  it("hints at manual reconciliation for modified, unmanaged, and divergent copies", () => {
+    const line = scopeLine("global", [entry("modified"), entry("unmanaged"), entry("divergent")]);
     assert.equal(line.status, "warning");
-    assert.deepEqual(line.counts, { divergent: 1, modified: 1, untracked: 1 });
+    assert.deepEqual(line.counts, { divergent: 1, modified: 1, unmanaged: 1 });
     assert.match(line.hint ?? "", /manual reconciliation/);
     assert.match(line.hint ?? "", /seams skills check --scope global/);
   });

@@ -55,22 +55,22 @@ function statusCode(status: string): number {
   }
 }
 
-function paint(enabled: boolean, code: number, text: string): string {
-  return enabled ? `\x1b[${code}m${text}\x1b[0m` : text;
-}
-
 /**
  * One `[status]` tag for a plain status line, colorized when enabled. The
  * tag is fixed code text, so it cannot inject structure or color into the
  * message that follows it.
  */
 export function statusTag(enabled: boolean, status: string): string {
-  return paint(enabled, statusCode(status), `[${status}]`);
+  return colorText(enabled, statusCode(status), `[${status}]`);
 }
 
-/** The `fix:` prefix of a hint line, colorized when enabled. */
-export function fixPrefix(enabled: boolean): string {
-  return paint(enabled, 36, "fix:");
+/**
+ * One plain text line: `text` wrapped in the SGR color code when enabled.
+ * The one primitive the plain status reports use for their colorized tags
+ * and prefixes.
+ */
+export function colorText(enabled: boolean, code: number, text: string): string {
+  return enabled ? `\x1b[${code}m${text}\x1b[0m` : text;
 }
 
 // --- Markdown text output -------------------------------------------------

@@ -128,7 +128,7 @@ describe("seams skills list", () => {
   // List reports installation state relative to the process's working
   // directory, so these tests run in a fresh temporary directory to stay
   // independent of where the suite is run (a checkout's own .agents/skills
-  // would make every skill read as untracked).
+  // would make every skill read as unmanaged).
   const dir = mkdtempSync(path.join(tmpdir(), "seams-list-"));
   after(() => rmSync(dir, { recursive: true, force: true }));
 
