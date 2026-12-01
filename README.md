@@ -75,6 +75,12 @@ You then run `/seams-plan` to turn the accepted proposal into tracked units of w
 Small, clear changes can go straight to an agent without a proposal or a detailed plan.
 When you want a written explanation of how a system works now, run `/seams-overview`.
 
+A proposal is like a Python Enhancement Proposal (PEP) for your own project.
+It focuses on the problem, scope, decisions, and limitations, so you can judge whether the idea fits the project before anyone plans the implementation.
+Coding agents often move quickly from an idea to files, functions, and work steps.
+Those details are useful after you accept a direction, but they get in the way while you are still shaping it.
+The proposal is a separate step because it protects the high-level decision, not because every change needs more process.
+
 ```mermaid
 flowchart LR
     A["You and an agent<br/>discuss an idea"] -->|"Proposal"| B["You accept<br/>the proposal"]

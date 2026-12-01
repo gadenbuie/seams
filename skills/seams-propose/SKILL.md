@@ -17,6 +17,13 @@ Acceptance changes intent; implementation changes reality.
 The accepted canon guides planning, implementation, review, and other new work.
 An invariant that existing code doesn't satisfy yet enters canon marked **Planned**, so it binds new work without claiming to describe current reality.
 
+Think of the proposal as a Python Enhancement Proposal (PEP) for the project.
+Focus on the problem, scope, decisions, limitations, and whether the idea fits the project.
+Do not let the discussion turn into an implementation plan.
+Agents and coding harnesses often reach for files, functions, interfaces, and work steps too early.
+Those details make it harder for the operator to decide what to build and whether it belongs in the project.
+The planner adds implementation detail after acceptance.
+
 Put the effort here.
 Later stages run without the operator only if the proposal and canon answer the questions agents will meet.
 Aim for principles that answer whole kinds of questions, not a list of one-off decisions.

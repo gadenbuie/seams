@@ -198,8 +198,22 @@ You choose the next step, or let the agent choose it when it is running on its o
 ### Stage 2: Propose
 
 A proposal is a short document in `.agents/proposals/` that you write with an agent.
+Think of it as a Python Enhancement Proposal (PEP) for your own project.
+Its purpose is to make the whole idea easy to see and judge before anyone plans the implementation.
 It records the question, the options you looked at, what you agreed, what you set aside, and what is still open.
 A proposal or plan can also be a folder, `NNNN-slug/index.md` in the same home, when it needs supporting files beside it.
+
+Coding agents and harness planning features are good at turning a direction into an implementation plan, but they often start that work too early.
+Questions about files, functions, interfaces, and tests compete with the design questions you are still trying to answer.
+You can end up discussing how to build a feature before you have decided what it should do or whether it belongs in the project.
+
+Keeping the proposal separate gives each decision the right level of detail.
+You review the problem, scope, decisions, limitations, and fit with the project at the level where you can accept or reject the idea.
+Once you accept it, the planner and implementers add the details their work needs.
+That detail belongs to planning and implementation, when fewer people need to review it.
+A PEP with the detail of an implementation plan would bury the decision its readers need to make.
+So would a proposal.
+
 Every proposal ends with one of these statuses:
 
 - **Accepted** means the work is selected.

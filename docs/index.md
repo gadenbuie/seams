@@ -43,6 +43,7 @@ description: "A set of conventions and agent skills for building software with c
 <div class="home-section-head">
 <h2>Make decisions with the right level of detail.</h2>
 <p class="home-section-intro">A project&rsquo;s memory is organized in layers, from the high-level vision and rules you care about to the nitty gritty details of the code the agents write. You discuss ideas at the top, where an agent can test them against the project&rsquo;s priorities. Agents then work in the lower layers with the high-level shape already fixed. seams help surface the right level of detail needed for each stage.</p>
+<p class="home-section-intro">A proposal is like a Python Enhancement Proposal (PEP) for your own project. It focuses on the problem, scope, decisions, and limitations, so you can judge whether the idea fits the project before anyone plans the implementation. Coding agents often move quickly from an idea to files, functions, and work steps. Those details are useful after you accept a direction, but they get in the way while you are still shaping it. The proposal is a separate step because it protects the high-level decision, not because every change needs more process.</p>
 </div>
 <ol class="home-loop">
 <li class="home-loop-step">
