@@ -178,7 +178,10 @@ Spot-check that the head commit exists on the branch.
   If canon answers it, answer on the unit, cite the canon section, and re-dispatch.
   If the question is reversible and inside the unit's scope, decide it yourself and record the decision on the unit, using a `high` subagent for analysis if needed.
   Take anything that changes what gets built to the operator, framed as a decision with options and a recommendation (`seams-orient`).
-  If the answer changes the selected scope or direction, pause the affected items and return to `seams-propose`.
+  If the answer changes the selected scope or direction, pause the affected items and return to `seams-propose` when it is installed.
+  When `seams-propose` is not installed, record the unanswered decision and its evidence on the work item, hand it to the project's existing decision and planning process, and stop the affected path.
+  Inspect the installed skills or the adoption record in the project's `AGENTS.md` to see whether a skill is installed.
+  Do not infer installation from memory.
   When the operator drops the work and the tracker is a Markdown plan document, set its frontmatter `status` to `abandoned` and say why in the plan body.
   After acceptance, the planner updates the affected units.
   After the operator answers, ask whether canon could have answered the question.

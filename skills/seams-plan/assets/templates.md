@@ -34,9 +34,11 @@ Blocked by <ref> because <reason>.
 <End state: what exists, what passes, what is recorded on this unit.>
 
 Do not stop to ask about anything you can work out yourself from this body, canon, the proposal, or
-the reference. If canon does not answer a consequential question, record it on this unit as
-seams-work says and stop that path. If you are blocked, first try <fallback 1>, <fallback 2>,
-<fallback 3>. Report back only after concrete progress or after exhausting reasonable options.
+the reference. If canon does not answer a consequential question, record it on this unit as an open
+question, the way the `seams-track` reference for the tracker says: the question, its options, your
+recommendation, and what is blocked. Then stop that path. If you are blocked, first try <fallback 1>,
+<fallback 2>, <fallback 3>. Report back only after concrete progress or after exhausting
+reasonable options.
 ```
 
 ## Container
@@ -119,5 +121,5 @@ Once per unit: <container ref> before starting: <step>; before closing: <step>.
 Deferred: <item> -> <ref or backlog ref>.
 Decisions: <question>: <choice> (<reason>).
 Read-back: <confirmed read-back, or a link to the comment that holds it>.
-Next: /seams-route <root ref>
+Next: /seams-route <root ref> | the ready <refs> for the project's existing implementation process.
 ```

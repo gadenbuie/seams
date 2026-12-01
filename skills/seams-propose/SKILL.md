@@ -61,8 +61,9 @@ Aim for principles that answer whole kinds of questions, not a list of one-off d
 
    **Escape hatch:** skip the draft only when the request leaves no consequential decision open, needs no canon change, and needs no coordination across several areas.
    State the approach and that you're skipping the proposal, then get the operator's confirmation in one exchange.
-   Offer `/seams-plan`, or `/seams-work` when one session can carry the work, and let the operator choose.
-   When running autonomously, hand off to the appropriate skill yourself.
+   Offer `/seams-plan`, or `/seams-work` when one session can carry the work and it is installed, and let the operator choose.
+   Offer the project's existing implementation process as the alternative when `seams-work` is not installed.
+   When running autonomously, hand off to the appropriate skill or process yourself.
 
 ## Explore with the operator
 
@@ -136,7 +137,10 @@ Never write a body line that only restates the frontmatter status, such as `Stat
 - **Withdrawn:** set `status: withdrawn` in the frontmatter, and record the date and why it no longer applies in the body.
 
 After acceptance, the next step is `/seams-plan <proposal path>`.
-A small proposal whose work is a single clear change can go straight to `seams-work`.
+A small proposal whose work is a single clear change can go straight to `seams-work` when it is installed.
+Otherwise, hand the accepted direction and work record to the project's existing implementation process.
+Inspect the installed skills or the adoption record in the project's `AGENTS.md` to see whether a skill is installed.
+Do not infer installation from memory.
 
 ## Rules
 
