@@ -18,6 +18,7 @@
 import assert from "node:assert/strict";
 import {
   cpSync,
+  existsSync,
   lstatSync,
   mkdtempSync,
   readFileSync,
@@ -223,21 +224,41 @@ function fingerprint(project: string, hasLink: boolean): Record<string, string> 
   return snap;
 }
 
+/** Whether the bundle at `sourceDir` supplies the required shared skill. */
+function bundlesRequiredSkill(sourceDir: string): boolean {
+  return existsSync(path.join(sourceDir, "seams-document"));
+}
+
 /** Assert update's dry-run selection for `state` against one bundle. */
 async function expectDry(project: string, agent: AgentId, sourceDir: string, state: string): Promise<void> {
   const dry = await updateSkills({ cwd: project, scope: "project", sourceDir, dryRun: true });
+  // The required shared skill rides along on every dry run against a bundle
+  // that supplies it: the installation's records lack it, so its planned
+  // target is part of the plan. It never adds a kept entry here: nothing in
+  // the matrix setup sits at its destination.
+  const backfill = dry.targets.filter((t) => t.skill === "seams-document");
+  const targets = dry.targets.filter((t) => t.skill !== "seams-document");
+  if (bundlesRequiredSkill(sourceDir)) {
+    assert.deepEqual(
+      backfill.map((t) => [t.skill, t.agent, t.reason, t.action]),
+      [["seams-document", agent, "required", "planned"]],
+      `${state}: the required shared skill is planned`,
+    );
+  } else {
+    assert.deepEqual(backfill, [], `${state}: no backfill without the bundled skill`);
+  }
   if (state === "ok") {
-    assert.deepEqual(dry.targets, [], `${state}: no targets`);
+    assert.deepEqual(targets, [], `${state}: no targets`);
     assert.deepEqual(dry.kept, [], `${state}: nothing kept`);
   } else if (state === "outdated" || state === "missing") {
     assert.deepEqual(
-      dry.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
+      targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
       [[ORIENT, agent, state, "planned"]],
       `${state}: one planned target`,
     );
     assert.deepEqual(dry.kept, [], `${state}: nothing kept`);
   } else {
-    assert.deepEqual(dry.targets, [], `${state}: never an update target`);
+    assert.deepEqual(targets, [], `${state}: never an update target`);
     assert.deepEqual(
       dry.kept.map((e) => [e.skill, e.agent, e.state]),
       [[ORIENT, agent, state]],
@@ -342,16 +363,39 @@ async function runCase(c: MatrixCase): Promise<void> {
       );
     } else if (c.realUpdate === "kept") {
       // A real update against the newer bundle must leave every placed
-      // artifact byte for byte as it is (roborev 2577's loss scenarios).
+      // artifact byte for byte as it is (roborev 2577's loss scenarios). The
+      // required shared skill is still added at the recorded destination:
+      // only the protected copy's own paths and record are frozen.
       const real = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
-      assert.deepEqual(real.targets, [], `${c.key}: a real update targets nothing`);
-      assert.equal(real.metaUpdated, false, `${c.key}: metadata is not rewritten`);
+      assert.deepEqual(
+        real.targets.filter((t) => t.skill !== "seams-document"),
+        [],
+        `${c.key}: a real update targets nothing but the required skill`,
+      );
+      assert.deepEqual(
+        real.targets.filter((t) => t.skill === "seams-document").map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [["seams-document", c.agent, "required", "updated"]],
+        `${c.key}: the required shared skill is added`,
+      );
+      assert.equal(real.metaUpdated, true, `${c.key}: the required skill is recorded`);
       assert.deepEqual(
         real.kept.map((e) => [e.skill, e.agent, e.state]),
         [[ORIENT, c.agent, "divergent"]],
         `${c.key}: kept for manual reconciliation`,
       );
-      assert.deepEqual(fingerprint(project, c.link !== "none"), before, `${c.key}: nothing was written`);
+      const after = fingerprint(project, c.link !== "none");
+      assert.equal(after.content, before.content, `${c.key}: the protected copy was not rewritten`);
+      if (before.link !== undefined) {
+        assert.equal(after.link, before.link, `${c.key}: the protected link was not rewritten`);
+      }
+      const metaBefore = JSON.parse(before.meta) as { skills: Record<string, unknown> };
+      const metaAfter = JSON.parse(after.meta) as { skills: Record<string, unknown> };
+      assert.deepEqual(metaAfter.skills[ORIENT], metaBefore.skills[ORIENT], `${c.key}: the record is unchanged`);
+      assert.deepEqual(
+        Object.keys(metaAfter.skills).sort(),
+        ["seams-document", ORIENT],
+        `${c.key}: only the required skill joins the records`,
+      );
     }
   } finally {
     rmSync(project, { recursive: true, force: true });
