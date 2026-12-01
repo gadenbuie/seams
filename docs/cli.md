@@ -115,6 +115,14 @@ Options:
 - `--folder`: Create the document as a folder `name/index.md` instead of a single file, for proposals and plans only.
 - `--force`: Create the document even when a similar open proposal already exists.
 
+## `seams quickstart`
+
+Print the quickstart with the project's document homes.
+
+```sh
+seams quickstart [--json]
+```
+
 ## `seams read`
 
 Read a whole document, one section, or a line range.
