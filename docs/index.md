@@ -19,6 +19,7 @@ description: "A set of conventions and agent skills for building software with c
 <a class="home-ext" href="https://www.npmjs.com/package/@grrrck/seams" target="_blank" rel="noopener noreferrer" aria-label="seams on npm, opens in a new tab" title="npm"><svg class="home-ext-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M1.763 0C.786 0 0 .786 0 1.763v20.474C0 23.214.786 24 1.763 24h20.474c.977 0 1.763-.786 1.763-1.763V1.763C24 .786 23.214 0 22.237 0zM5.13 5.323l13.837.019-.009 13.836h-3.464l.01-10.382h-3.456L12.04 19.17H5.113z"/></svg></a>
 </div>
 <p class="home-notline">seams is opinionated about keeping different kinds of information apart, not about taking over your workflow. Follow the patterns provided by seams, but stitch them together however you like.</p>
+<p class="home-notline">Adopt documentation and planning with your existing implementation process (<code>--docs</code>), adopt the implementation workflow with ready work from another decision and planning process (<code>--workflow</code>), or use both. Both is the default. See the <a href="guide.md#the-boundary-between-documentation-and-implementation">skill groups and hand-offs</a> and the <a href="guide.md#install-the-selected-skills">setup commands</a>.</p>
 </div>
 <figure class="home-tree">
 <p class="home-tree-title">your project, with seams</p>
@@ -283,6 +284,7 @@ source:  a planning conversation between the operator and Claude</code></pre>
 </div>
 <ul class="home-paths">
 <li class="home-path"><span class="home-path-want">Understand how seams works</span><a class="home-path-link" href="guide.md">The guide</a></li>
+<li class="home-path"><span class="home-path-want">Choose documentation, workflow, or both</span><a class="home-path-link" href="guide.md#the-boundary-between-documentation-and-implementation">Adoption modes in the guide</a></li>
 <li class="home-path"><span class="home-path-want">Start a project with the CLI</span><a class="home-path-link" href="guide.md#setting-up-seams-in-a-project">Setup in the guide</a></li>
 <li class="home-path"><span class="home-path-want">See which skills exist and who runs them</span><a class="home-path-link" href="guide.md#the-skills">The skills</a></li>
 <li class="home-path"><span class="home-path-want">See the rules seams keeps</span><span class="home-path-links"><a class="home-path-link" href="design/vision.md">Vision</a><a class="home-path-link" href="design/principles.md">Principles</a><a class="home-path-link" href="design/invariants.md">Invariants</a></span></li>
@@ -297,7 +299,7 @@ source:  a planning conversation between the operator and Claude</code></pre>
 <button class="home-copy" type="button" data-copy="Run npx @grrrck/seams init to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything." aria-label="Copy the prompt: Run npx @grrrck/seams init to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything."><span class="home-install-hint" data-idle="copy" data-copied="copied">copy</span></button>
 </div>
 <p>Paste the prompt into any agent that can reach your project. It installs the skills for the harnesses it detects, then hands the rest to the <code>seams-adopt</code> skill, which reads your existing files and asks before moving or rewriting anything.</p>
-<p class="home-install-note">The CLI is optional. Without it, copy or link the whole <code>skills/</code> folder into your agent&rsquo;s skill directory, because the skills refer to each other&rsquo;s files.</p>
+<p class="home-install-note">The CLI is optional. Without it, use the <a href="guide.md#the-skills">guide&rsquo;s group table</a> to choose the skills for your adoption mode, then copy or link those folders into your agent&rsquo;s skill directory. Keep the folders together so their references to sibling skills still resolve.</p>
 </div>
 </section>
 </div>
