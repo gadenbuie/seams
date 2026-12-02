@@ -144,7 +144,7 @@ The [guide](docs/guide.md) explains the stages, the information types, and the s
 | See which skills exist and who runs them | [The guide's skills section](docs/guide.md#the-skills)                                                                              |
 | See the rules seams keeps                | [Vision](docs/design/vision.md), [principles](docs/design/principles.md), and [invariants](docs/design/invariants.md)               |
 | Read what agents follow                  | [The skills](skills/)                                                                                                               |
-| Know where the ideas come from           | [Supporting evidence](docs/supporting-evidence.md)                                                                                  |
+| Know where the ideas come from           | [Supporting ideas](docs/supporting-ideas.md)                                                                                        |
 
 ## Install the skills and adopt the conventions
 

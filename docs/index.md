@@ -287,7 +287,7 @@ source:  a planning conversation between the operator and Claude</code></pre>
 <li class="home-path"><span class="home-path-want">Start a project with the CLI</span><a class="home-path-link" href="guide.md#setting-up-seams-in-a-project">Setup in the guide</a></li>
 <li class="home-path"><span class="home-path-want">See which skills exist and who runs them</span><a class="home-path-link" href="guide.md#the-skills">The skills</a></li>
 <li class="home-path"><span class="home-path-want">See the rules seams keeps</span><span class="home-path-links"><a class="home-path-link" href="design/vision.md">Vision</a><a class="home-path-link" href="design/principles.md">Principles</a><a class="home-path-link" href="design/invariants.md">Invariants</a></span></li>
-<li class="home-path"><span class="home-path-want">Know where the ideas come from</span><a class="home-path-link" href="supporting-evidence.md">Supporting evidence</a></li>
+<li class="home-path"><span class="home-path-want">Know where the ideas come from</span><a class="home-path-link" href="supporting-ideas.md">Supporting ideas</a></li>
 </ul>
 </section>
 <section class="home-section home-install-strip">

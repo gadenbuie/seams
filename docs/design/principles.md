@@ -88,7 +88,7 @@ When the same kind of problem keeps coming back, change the design so the whole 
 seams applies older ideas to agent-assisted coding, and it avoids reinventing them.
 Use plain words alongside the established term so readers can find the source.
 Use the established term itself when it makes an agent more likely to behave the way the operator wants.
-The [supporting evidence](../supporting-evidence.md) cites the source of each idea.
+The [supporting ideas](../supporting-ideas.md) document cites the source of each idea.
 Avoid military doctrine as a source when a reasonable alternative exists.
 
 ## Keep tools focused on information

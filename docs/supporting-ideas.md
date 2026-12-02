@@ -1,4 +1,4 @@
-# Supporting evidence
+# Supporting ideas
 
 seams applies older ideas to agent-assisted coding.
 Each idea has a named source, a statement of what seams takes from it, and a description of where the comparison stops.

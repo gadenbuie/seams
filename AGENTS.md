@@ -15,7 +15,7 @@ For example, [`docs/design/overviews/index.md`](docs/design/overviews/index.md) 
 - **Design overviews:** [`docs/design/overviews/`](docs/design/overviews/index.md) holds maintained explanations of the current system.
   They are memory, not canon.
   Verify their claims against code and tests, and update affected overviews with the work.
-- **Human docs:** [`README.md`](README.md) owns the homepage text, and [`docs/index.md`](docs/index.md) repeats it with adjusted relative links. [`docs/guide.md`](docs/guide.md) explains seams to operators. [`docs/supporting-evidence.md`](docs/supporting-evidence.md) cites the source of each idea.
+- **Human docs:** [`README.md`](README.md) owns the homepage text, and [`docs/index.md`](docs/index.md) repeats it with adjusted relative links. [`docs/guide.md`](docs/guide.md) explains seams to operators. [`docs/supporting-ideas.md`](docs/supporting-ideas.md) cites the source of each idea.
 - **Agent procedures:** [`skills/seams-*/`](skills/) hold everything agents follow.
   Human docs explain, and skills instruct.
   Do not put agent procedures in the docs, or explanations for humans in the skills.

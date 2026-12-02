@@ -536,4 +536,4 @@ The tour moves one stop at a time, and you can skip a stop or end it whenever yo
 ## Where the ideas come from
 
 Each idea in seams comes from an older field, e.g., software architecture, human factors, organization theory, or lean product development.
-The [supporting evidence](supporting-evidence.md) names the source of each idea and says where the comparison to agent-assisted coding stops.
+The [supporting ideas](supporting-ideas.md) document names the source of each idea and says where the comparison to agent-assisted coding stops.
