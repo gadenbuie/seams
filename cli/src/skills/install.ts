@@ -294,15 +294,20 @@ function uniqueInOrder<T>(values: T[]): T[] {
  *
  * An install never removes a skill, so a selection can only grow: an
  * explicit-skill install adds to the recorded selection instead of erasing
- * it, and a group install unions with the groups already on disk. A record
- * without groups (a pre-group installation) keeps its absence when the
- * install is explicit-skill-only, and otherwise records this selection.
+ * it, and a group install unions with the groups already on disk. Absence
+ * means a legacy full installation (see `SkillsMeta`), so a group install
+ * keeps it full by recording both groups instead of narrowing it to the new
+ * flags; an explicit-skill-only selection keeps the absence, because it
+ * selects skills, not groups.
  */
 function mergeRecordedGroups(
   existing: string[] | undefined,
   selected: string[],
 ): string[] | undefined {
-  if (existing === undefined) return selected.length > 0 ? [...selected] : undefined;
+  if (existing === undefined) {
+    if (selected.length === 0) return undefined;
+    return uniqueInOrder([...SKILL_GROUP_NAMES, ...selected]);
+  }
   return uniqueInOrder([...existing, ...selected]);
 }
 

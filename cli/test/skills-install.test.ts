@@ -602,6 +602,31 @@ describe("group selection", () => {
     assert.ok(meta.skills["seams-orient"], "the skill records are there too");
   });
 
+  it("a pre-group full installation stays full when a later group install records its selection", () => {
+    const env = makeEnv();
+    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
+    runJson(env, ["--json", "skills", "install", "--agent", "pi"]);
+    // Strip the recorded selection the way a pre-group CLI wrote the file:
+    // every skill record stays, `groups` is absent.
+    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
+    delete meta.groups;
+    writeFileSync(metaPath, JSON.stringify(meta));
+
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--docs"]);
+
+    const updated = JSON.parse(readFileSync(metaPath, "utf8"));
+    assert.deepEqual(
+      updated.groups,
+      ["docs", "workflow"],
+      "a legacy full installation is not narrowed to the new group",
+    );
+    assert.deepEqual(
+      readdirSync(path.join(env.project, ".agents", "skills")).sort(),
+      allBundledSkills,
+      "the workflow skills remain installed",
+    );
+  });
+
   it("a pre-group installation keeps its absence for an explicit-skill-only install", () => {
     const env = makeEnv();
     const metaPath = path.join(env.project, ".agents", "seams-skills.json");
