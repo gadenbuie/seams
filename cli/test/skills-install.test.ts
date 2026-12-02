@@ -539,12 +539,20 @@ describe("group selection", () => {
     assert.deepEqual(meta.groups, ["docs", "workflow"], "the recorded selection survives a repair");
   });
 
-  it("a group install unions with the groups already recorded", () => {
-    const env = makeEnv();
-    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--docs"]);
-    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--workflow"]);
-    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.deepEqual(meta.groups, ["docs", "workflow"]);
+  it("a group install unions with the groups already recorded, in the stable order", () => {
+    const metaGroups = (order: string[]): string[] => {
+      const env = makeEnv();
+      for (const flag of order) {
+        runJson(env, ["--json", "skills", "install", "--agent", "pi", `--${flag}`]);
+      }
+      return JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8")).groups;
+    };
+    assert.deepEqual(metaGroups(["docs", "workflow"]), ["docs", "workflow"]);
+    assert.deepEqual(
+      metaGroups(["workflow", "docs"]),
+      ["docs", "workflow"],
+      "equivalent selections record the same metadata in whatever order the installs happened",
+    );
   });
 
   it("a run that records nothing leaves no metadata file in a fresh project", () => {
@@ -600,6 +608,58 @@ describe("group selection", () => {
     const meta = JSON.parse(readFileSync(metaPath, "utf8"));
     assert.deepEqual(meta.groups, ["docs", "workflow"], "the full selection is recorded");
     assert.ok(meta.skills["seams-orient"], "the skill records are there too");
+  });
+
+  it("a recorded group this CLI does not know rides along instead of failing the install", () => {
+    const env = makeEnv();
+    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
+    mkdirSync(path.dirname(metaPath), { recursive: true });
+    writeFileSync(
+      metaPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        package: "@grrrck/seams",
+        packageVersion: "0.0.0",
+        scope: "project",
+        groups: ["docs", "extra"],
+        skills: {},
+      }),
+    );
+
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--workflow"]);
+
+    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
+    assert.deepEqual(
+      meta.groups,
+      ["docs", "workflow", "extra"],
+      "the known groups merge in the stable order and the unknown name survives",
+    );
+    assert.ok(meta.skills["seams-work"], "the install recorded its skills");
+  });
+
+  it("a pre-group full installation stays full when a later group install records its selection", () => {
+    const env = makeEnv();
+    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
+    runJson(env, ["--json", "skills", "install", "--agent", "pi"]);
+    // Strip the recorded selection the way a pre-group CLI wrote the file:
+    // every skill record stays, `groups` is absent.
+    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
+    delete meta.groups;
+    writeFileSync(metaPath, JSON.stringify(meta));
+
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--docs"]);
+
+    const updated = JSON.parse(readFileSync(metaPath, "utf8"));
+    assert.deepEqual(
+      updated.groups,
+      ["docs", "workflow"],
+      "a legacy full installation is not narrowed to the new group",
+    );
+    assert.deepEqual(
+      readdirSync(path.join(env.project, ".agents", "skills")).sort(),
+      allBundledSkills,
+      "the workflow skills remain installed",
+    );
   });
 
   it("a pre-group installation keeps its absence for an explicit-skill-only install", () => {
