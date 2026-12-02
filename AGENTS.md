@@ -59,3 +59,8 @@ It checks Markdown formatting, local links and anchors, the design indexes and o
 The `cli/` package is an npm workspace of the root package, so one `npm install` at the repository root installs everything.
 Build the CLI with `npm run build`, and run its tests with `npm test`. `make format` applies the formatting rules.
 These checks don't show that seams works in another project, so also read the diff and walk the reading paths you changed.
+
+## Releasing the CLI
+
+Bump the version in `cli/package.json`, run `npm run docs:cli` to refresh the version in `docs/cli.md`, and run `npm install` at the repository root so `package-lock.json` moves with it.
+Commit all three with the version bump, tag the commit `v<version>`, and publish a GitHub Release for the tag. `.github/workflows/publish.yml` stages the package through npm trusted publishing, and you approve it on npmjs.com with 2FA.
