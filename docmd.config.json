@@ -26,6 +26,10 @@
         {
           "text": "CLI",
           "url": "/cli/"
+        },
+        {
+          "text": "Articles",
+          "url": "/articles/"
         }
       ],
       "right": [
@@ -122,6 +126,19 @@
       "title": "CLI",
       "path": "/cli/",
       "icon": "terminal"
+    },
+    {
+      "title": "Articles",
+      "path": "/articles/",
+      "icon": "pen-line",
+      "collapsible": true,
+      "children": [
+        {
+          "title": "seams and Superpowers",
+          "path": "/articles/seams-and-superpowers/",
+          "icon": "git-compare"
+        }
+      ]
     }
   ],
   "plugins": {
