@@ -9,7 +9,7 @@ description: Read when maintaining the seams commands, or when deciding what a c
 
 The audience is the maintainer of `cli/` and any agent deciding what a `seams` command may do.
 This overview covers the design that is hard to recover from code: the information boundary, the authority labels, where each command gets its data, the project manifest, skill installation, and the refusals that keep the tool out of the work.
-It leaves everyday usage to `README.md` and `docs/guide.md`, command syntax and implementation to `cli/src/`, the accepted direction to the canon in `docs/design/`, and the history of these choices to `.agents/proposals/0003-npm-cli.md` and `.agents/proposals/0007-markdown-cli-output.md`.
+It leaves everyday usage to `README.md` and `docs/guide.md`, command syntax and implementation to `cli/src/`, the accepted direction to the canon in `docs/design/`, and the history of these choices to `.agents/proposals/0003-npm-cli.md`, `.agents/proposals/0007-markdown-cli-output.md`, and `.agents/proposals/0011-separable-documentation-and-workflow.md`.
 The claims here are memory, not canon: each one names the code or test that supports it, and a reader verifies against them.
 
 ## What the CLI is
@@ -37,6 +37,10 @@ The excerpts keep their clipped windows and ellipses, and the fence is one backt
 The remaining fields nest as sub-bullets: the description, and for proposals and plans a `status:` line with the frontmatter status, so a draft never reads as accepted.
 What a whole group shares is stated once in a note line: the overviews group notes above its base path that important claims are verified against code, the proposals group notes under its base path that a proposal authorizes nothing until its status is accepted, and the notes group notes above its base path that notes are local working notes kept for a limited time and authorize nothing.
 Every dynamic value is squashed to one line, so one document stays one top bullet with sub-bullets and cannot change the list structure, and blank lines set each heading block and each group apart (`cli/src/commands/list.ts`, covered by `cli/test/list.test.ts`).
+
+`skills list` prints one top bullet per bundled skill, with its human-readable group, its invocation (`operator`, `agent`, or `any`), and its description nested beneath it. `listBundledSkills` in `cli/src/skills/bundled.ts` reads those values from each skill's frontmatter, and `runList` in `cli/src/commands/skills.ts` renders the group labels.
+The JSON form keeps the machine values and adds installation state; the text form leaves that state to `skills check` (`cli/test/skills.test.ts`).
+
 The grouped reference reports keep their hoisted authority suffixes, because a reference group's label does not always carry the authority the way a `list` heading does.
 They separate their groups and sections with blank lines, and `reconcile` drops a section that has nothing to show instead of printing a heading and a `none` row (`cli/src/output.ts`, `cli/src/commands/impact.ts`, `cli/src/commands/reconcile.ts`, covered by `cli/test/impact.test.ts` and `cli/test/reconcile.test.ts`).
 What stays plain: the status reports `check`, `doctor`, `skills check`, and `skills update` print, single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim. `check` and `doctor` print plain `[status] message` lines, one per report line, with a `fix:` hint indented under its line; a blank line sets `doctor`'s areas apart. `skills check` prints one plain item per skill with an indented `[state]` line per destination, collapsing the copies that share a state and destination onto one line naming their agents, carrying the installed path when the state needs attention, and closing with a sentence naming where the running package's bundled skills live; `skills update` prints the copies it left for manual reconciliation in the same grammar.
@@ -49,9 +53,9 @@ Read commands never write files and never use the network. `list`, `find`, `read
 `quickstart` prints the bundled `seams-quickstart` skill's text with the project's homes: `readBundledSkill` in `cli/src/skills/bundled.ts` supplies the skill, and each `<!-- seams:locations -->` ... `<!-- /seams:locations -->` block is replaced wholesale with a block whose homes come from `loadProject` in `cli/src/config.ts`, per key with the conventional fallback.
 Without a manifest the homes come from the same resolution, so a project whose conventional design home falls back to `.agents/design` prints `.agents/design/`, and for the usual layout the printed block matches the skill's own block.
 The marker lines are removed and the marker pair never reaches the output. `cli/test/quickstart.test.ts` covers the interpolation, the per-key fallback, and the no-manifest `.agents/design` case.
-The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` and `skills update` replace skill copies that seams itself recorded. `init` installs the bundled skills and prints instructions; at project scope it leaves `seams-adopt` out, and at global scope it keeps the skill. `reconcile` writes only the file `--manifest-out` names.
+The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` writes selected skill copies, and `skills update` replaces outdated or missing recorded copies and may add the required `seams-document` skill at destinations the installation already uses. `init` installs the selected skill closure and prints adoption instructions for that mode; at project scope it leaves `seams-adopt` out, and at global scope it keeps the skill. `reconcile` writes only the file `--manifest-out` names.
 No command accepts a proposal, edits canon, or edits the body of an existing document.
-Noninteractive calls never open a prompt: `init` runs its interactive setup only at a terminal without a known harness, and agent mode never prompts.
+Noninteractive calls never open a prompt: `init` runs its interactive setup only at a terminal without a running-inside agent signal, and agent mode never prompts.
 
 ## Authority labels, and why retrieval is not verification
 
@@ -92,12 +96,18 @@ The manifest also holds `reconcile.lastReconciledRevision`, state the CLI never 
 ## Skill installation: a stable identity and preserved edits
 
 The npm `skills` library does the writes.
-Everything it cannot do safely is seams' own preflight in `cli/src/skills/install.ts`:
+Everything it cannot do safely is seams' own preflight in `cli/src/skills/install.ts`.
 
-- The bundled skills come from the repository's `skills/` directory, copied at build and pack time by `scripts/bundle-skills.mjs` (see `cli/src/skills/bundled.ts`).
+Group membership lives in each skill's `metadata.group` frontmatter, not in a second list of names in the CLI. `listBundledSkills` in `cli/src/skills/bundled.ts` reads that group and validates `metadata.invocation`; `expandSkillGroups` and `GROUP_CLOSURES` in `cli/src/skills/skillGroups.ts` turn the selectable `docs` and `workflow` groups into skill names.
+The `docs` closure contains `foundation`, `docs`, and `handoff`; the `workflow` closure contains `foundation`, `handoff`, and `workflow`.
+Both flags or neither select the complete collection. `installSkills` combines group selections with explicit skill names by union and deduplicates them, while an explicit-skill-only selection remains custom (`cli/test/skills-install.test.ts`). `seams init` and `seams install` expose the two group flags, and `seams skills install` also accepts repeated `--skill` options.
+
+- The bundled skills come from the repository's `skills/` directory, copied at build and pack time by `cli/scripts/bundle-skills.mjs` (see `cli/src/skills/bundled.ts`).
   A CLI running from a source checkout reads the repository copy, so hand edits show up without a rebuild.
+
 - Seams keeps its own record in `.agents/seams-skills.json` for a project or `~/.agents/seams-skills.json` for the global scope (`cli/src/skills/meta.ts`): for each skill the content hash from `skillFolderHash` in `cli/src/skills/hash.ts`, the skill's own version, the target agents, and the install mode.
   The library's lock files record only paths, so this record is what gives a copy a stable package identity.
+
 - Before the library is called, seams hashes each existing destination copy.
   A modified copy is never passed to the library, because the library would silently overwrite it.
   Install reports it as `skipped (modified)`, and update leaves it for manual reconciliation.
@@ -107,15 +117,28 @@ Everything it cannot do safely is seams' own preflight in `cli/src/skills/instal
   Adoption also waits when no install mode fits the copy's on-disk layout, so an adoption never sets up a later rewrite of the copy: update records the record's own mode, or the first mode under which every adoptable destination of the skill classifies `ok` when there is no record, and skips the adoption with a reason when none fits.
   Install names a copy it declined to record in the target's reason, so its output matches the metadata.
   A dry run plans the adoptions the real run would do, applying the same guards and counting a refresh the plan makes as already done (`cli/src/skills/check.ts`).
+
 - The library is only called with an explicit `agents` array from the supported allowlist in `SUPPORTED_AGENTS`, because with none detected it targets every supported agent and creates their directories.
   Telemetry is disabled with `DISABLE_TELEMETRY` before the lazy library import in `library()`.
+
 - Dry run is the preflight alone: it prints what would be written and changes nothing.
+
 - The metadata is written only after the library resolves, so an interrupted write never looks like a successful install: `skills check` reports the destination as `missing` when the copy is absent, or as `modified` when a partial copy differs from the record. `skills update` repairs the `missing` copies.
   A `modified` copy needs manual reconciliation, because update cannot tell a partial copy from a user's edit.
+
+The schema version 1 metadata has an optional `groups` field alongside the per-skill records (`SkillsMeta` in `cli/src/skills/meta.ts`).
+A fresh full installation records `docs` and `workflow`, a single-group installation records that group, and an explicit-skill-only installation records an empty list.
+Absence marks a pre-group installation, which remains compatible with the legacy full selection. `mergeRecordedGroups` in `cli/src/skills/install.ts` unions later selections with the recorded groups because installation only adds skills; it never removes an unselected or previously installed skill (`cli/test/skills-meta.test.ts` and `cli/test/skills-install.test.ts`).
 
 `skills check` classifies every recorded destination through an explicit table in `cli/src/skills/check.ts`: `ok`, `modified`, `missing`, `unmanaged`, `adoptable`, `outdated`, or `divergent`.
 An unmanaged copy splits in two against the running bundle: a copy byte-identical to the bundled copy of the same name is `adoptable`, check reports it as its own state and never counts it in doctor's manual-reconciliation warning, and install and update adopt it by recording its destination in the metadata without writing files; a copy that differs keeps the manual reconciliation path, with the note that the hash cannot distinguish an older version from a local edit. `skills update` replaces only `outdated` and `missing` copies, exactly the ones that are absent or still byte-identical to what seams last wrote, so no user edit can be lost.
 It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-check.test.ts` cover modified copies, adoption, dry runs, interrupted writes, and updates between package versions.
+
+Update works from the recorded skill copies rather than inferring a new installation from `groups`, and it leaves the field unchanged.
+That preserves a fresh documentation-only, workflow-only, complete, or explicit selection without installing other skills from an unselected group.
+One required shared skill is the exception: when any skill records exist but `seams-document` does not, `updateSkills` calls `planRequiredBackfill` in `cli/src/skills/check.ts` to add only `seams-document`.
+The backfill uses existing recorded agents and one install mode, never detects a new agent or invents a destination, adopts a byte-identical copy without writing it, and leaves a modified or divergent copy for manual reconciliation.
+An installation with no recorded skills gains nothing, and a pre-group metadata file keeps its absent `groups` field (`cli/test/skills-check.test.ts`).
 
 ## What each command refuses to do
 
@@ -129,12 +152,18 @@ It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-
 - `doctor` reports and never writes, and never claims that a harness loaded a skill or that documentation agrees with code.
 - `init` in agent mode never prompts, never scaffolds canon, and never writes the manifest; adoption is the `seams-adopt` skill's work.
 - `init` never installs `seams-adopt` at project scope (`initSkillNames` in `cli/src/commands/init.ts`): the skill runs once in a project, and the handoff inlines its full text, so the installed copy serves no purpose and nothing needs uninstalling.
-  A global install keeps the skill, because one home install serves many projects. `cli/test/init.test.ts` covers both scopes, the dry-run selection, and the unchanged handoff.
+  This exclusion applies to every group selection.
+  A global install keeps the skill, because one home install serves many projects. `initSelection` maps one group flag to its adoption mode and both or neither to complete; `agentInstructions` then names the selected mode and its actual process hand-off through `SELECTION_MODES`.
+  Documentation-only adoption points ready work to the existing implementation process, workflow-only adoption takes ready work from the existing decision and planning process, and complete adoption keeps the connected path. `cli/test/init.test.ts` covers both scopes, every selection, the dry runs, and these mode-aware instructions.
 - `skills install` and `skills update` always pass an explicit agent selection, from `--agent` or from detection, and never overwrite a modified, unmanaged, or divergent copy.
+  Installation never removes an unselected or previously installed skill, and update never deletes a file or adds an unselected group.
 
 ## Maintenance cautions
 
 The safety rules above rest on the accepted proposal and on the spike that verified the `skills` library at version 1.9 (`skills` is pinned to `^1.9.0`).
 The library's placement knowledge is trusted only for the allowlisted agents, so extending the allowlist needs the placement re-verified first.
+A new bundled skill needs a known `metadata.group` and a valid `metadata.invocation`: group expansion rejects a missing or unknown group, and bundle reading rejects a missing or unknown invocation.
+Changing a group changes every installation closure that includes it, so the selection and update tests must change with that intent.
+Update must not become a general mechanism for installing every unrecorded skill in a selected group; its only additive repair is the required `seams-document` backfill described above.
 The JSON envelope is stable for consumers, so payload fields change deliberately.
-The package tests in `cli/test/package.test.ts` pack the tarball, install it into a temporary project, and exercise both setup modes, so the tarball's contents are part of the checks.
+The package tests in `cli/test/package.test.ts` pack the tarball, install it into a temporary project, and exercise the agent and interactive setup modes, so the tarball's contents are part of the checks.

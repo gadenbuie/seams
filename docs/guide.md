@@ -129,37 +129,101 @@ The conventions become a workflow when you or an agent invokes a skill.
 A skill is a procedure that the coding agent loads at a particular moment.
 It isn't a program that runs on its own.
 
-`seams-quickstart` orients whoever arrives in a project that already uses seams.
-You or a fresh agent can run it to get a short tour of the project's information and the CLI.
+Each skill's frontmatter records its group and who may invoke it. **Operator** means you run the skill when you want that stage of work. **Agent** means the agent loads it when the situation calls for it. **Any** means either of you can invoke it. `seams skills list` reads the same frontmatter and prints these values.
 
-You run these skills yourself:
+| Group                       | Skill              | Invocation | Use it to                                                                                                       |
+| :-------------------------- | :----------------- | :--------- | :-------------------------------------------------------------------------------------------------------------- |
+| Shared foundation           | `seams-adopt`      | Operator   | Set up seams and its documentation homes, or move an existing project to it.                                    |
+| Shared foundation           | `seams-document`   | Agent      | Maintain user documentation and design overviews with the work, and verify their claims against code and tests. |
+| Shared foundation           | `seams-orient`     | Agent      | Explain something to you or ask you a question you can answer quickly.                                          |
+| Shared foundation           | `seams-quickstart` | Any        | Get a short tour of a project's information and the CLI.                                                        |
+| Documentation and planning  | `seams-overview`   | Operator   | Create or refresh a design overview, with its scope agreed before the agent researches and writes it.           |
+| Documentation and planning  | `seams-propose`    | Operator   | Write a proposal, identify affected documentation, and move accepted rules into canon.                          |
+| Documentation and planning  | `seams-plan`       | Operator   | Turn a proposal into tracked units, including the documentation each unit affects.                              |
+| Documentation and planning  | `seams-reconcile`  | Operator   | Find drift in canon, documentation, memory, and code, and turn decisions into principles.                       |
+| Shared shaping and hand-off | `seams-shape`      | Agent      | Split and sequence work for planning or routing.                                                                |
+| Shared shaping and hand-off | `seams-track`      | Agent      | Read and write the project's chosen tracker.                                                                    |
+| Implementation workflow     | `seams-route`      | Operator   | Send units to agents, review their implementation and documentation, and land them.                             |
+| Implementation workflow     | `seams-work`       | Agent      | Carry out one unit, maintain its documentation, and record questions.                                           |
 
-| Skill             | Use it to                                                                                                    |
-| :---------------- | :----------------------------------------------------------------------------------------------------------- |
-| `seams-adopt`     | Set up seams and its documentation homes, or move an existing project to it.                                 |
-| `seams-propose`   | Write a proposal, identify affected documentation, and move accepted rules into canon.                       |
-| `seams-plan`      | Turn a proposal into tracked units, including the documentation each unit affects.                           |
-| `seams-route`     | Send units to agents, review their implementation and documentation, and land them.                          |
-| `seams-reconcile` | Find drift in canon, documentation, memory, and code, and turn decisions into principles.                    |
-| `seams-overview`  | Create or refresh a design overview: agree on the scope, then the agent researches, writes, and verifies it. |
+`seams-document` owns the shared documentation procedure.
+The other skills use that procedure instead of keeping their own copies, so documentation maintenance does not depend on installing `seams-work`.
 
-Agents load these skills on their own when a situation calls for them:
-
-| Skill          | Agents use it to                                                       |
-| :------------- | :--------------------------------------------------------------------- |
-| `seams-work`   | Carry out one unit, maintain its documentation, and record questions.  |
-| `seams-shape`  | Split, sequence, and hand out work.                                    |
-| `seams-orient` | Explain something to you or ask you a question you can answer quickly. |
-| `seams-track`  | Read and write the project's tracker.                                  |
-
-Install the skills together, because some of them refer to each other's files.
 Installing the skills doesn't change a project.
 You adopt the conventions separately by running `seams-adopt`.
 
+### The boundary between documentation and implementation
+
+The groups follow the path from documentation toward implementation.
+Proposals and plans belong to documentation and planning because they record intent, decisions, and selected work. `seams-shape` stays whole because planners and routers both use it. `seams-track` is the hand-off to the project's chosen tracker, not a tracker or a requirement to adopt a particular tracker product.
+
+```mermaid
+flowchart LR
+    subgraph DOCS["Documentation and planning"]
+        Overview["seams-overview"]
+        Propose["seams-propose"]
+        Plan["seams-plan"]
+        Reconcile["seams-reconcile"]
+    end
+
+    subgraph HANDOFF["Shared shaping and tracker hand-off"]
+        Shape["seams-shape<br/>kept whole"]
+        Track["seams-track<br/>tracker hand-off"]
+    end
+
+    subgraph WORKFLOW["Implementation workflow"]
+        Route["seams-route"]
+        Work["seams-work"]
+    end
+
+    Propose --> Plan
+    Plan --> Shape
+    Plan --> Track
+    Shape --> Route
+    Track --> Work
+    Route --> Work
+
+    subgraph FOUNDATION["Shared foundation"]
+        direction LR
+        Docs["seams-document"]
+        Adopt["seams-adopt"]
+        Orient["seams-orient"]
+        Quickstart["seams-quickstart"]
+        Docs ~~~ Adopt ~~~ Orient ~~~ Quickstart
+    end
+
+    Plan ~~~ Adopt
+```
+
+The shared foundation is disconnected from the main path because its skills are used as needed rather than forming a stage.
+The invisible link between `seams-plan` and `seams-adopt` only positions the foundation beneath the hand-off.
+It is not a dependency.
+
+### Adoption modes
+
+You can adopt either side of the boundary or the complete collection.
+Each mode includes the shared skills it needs, and each uses the tracker as its work record and hand-off.
+
+| Selection                            | Installed groups                                                               | Process hand-off                                                                                                          |
+| :----------------------------------- | :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| `--docs`                             | Shared foundation, documentation and planning, and shared shaping and hand-off | Ready items in your tracker go to your existing implementation process. `seams-route` and `seams-work` are not installed. |
+| `--workflow`                         | Shared foundation, shared shaping and hand-off, and implementation workflow    | Ready work comes from your existing decision and planning process. Unresolved decisions return to that process.           |
+| `--docs --workflow`, or neither flag | The complete collection                                                        | The connected path runs from an idea through planning and the tracker to implementation.                                  |
+
+The implementation workflow is a small layer over the shared shaping and tracker infrastructure.
+It adds only `seams-route` and `seams-work`, needs no service or agent runner, and runs in your existing agent harness.
+Small changes can skip the formal proposal and planning stages.
+Multi-agent routing is also optional: an agent can carry one ready item with `seams-work` without invoking `seams-route`.
+
+For a custom installation, `seams skills install` accepts repeated `--skill` options.
+Explicit skills combine with `--docs` or `--workflow` by union, and installation never removes an unselected or previously installed skill.
+
 ## From an idea to reviewed work
 
-Work moves through the stages in the table below.
-Most of your effort goes into the first two stages and the final review.
+The complete collection supports the five stages in the table below.
+A documentation-only installation hands ready items to your existing implementation process after planning.
+A workflow-only installation starts with ready work from your existing decision and planning process.
+Most of your effort goes into the decisions and the final review.
 During implementation, you answer the questions only you can answer.
 
 | Stage      | Who              | What happens                                                                                                                                     | You run                    |
@@ -181,7 +245,9 @@ flowchart LR
 ```
 
 A change that leaves no consequential decisions open doesn't need stages 2 and 3.
-A direct request from you, e.g., "rename this function" or "fix this failing test", authorizes that change, and an agent handles it with `seams-work`.
+A direct request from you, e.g., "rename this function" or "fix this failing test", authorizes that change.
+With the implementation workflow installed, an agent handles it with `seams-work`.
+A documentation-only project hands the same ready item to its existing implementation process.
 The work still gets a record in the tracker, and the agent asks you directly if it encounters a question canon doesn't answer.
 You still review the result.
 
@@ -190,7 +256,7 @@ A proposal is required when product behavior, persistent data, public or shared 
 A canon change also requires a proposal.
 Work also needs a proposal when its parts must stay consistent across several areas of the project.
 
-If those decisions are settled, you can go straight to planning.
+If those decisions are settled and `seams-plan` is installed, you can go straight to planning.
 When one session can carry the work, the agent can skip the plan document too and create a single work item.
 Before either shortcut, the agent explains the approach and confirms it with you.
 You choose the next step, or let the agent choose it when it is running on its own.
@@ -260,10 +326,14 @@ If you want to change direction after trying it, little has been built yet.
 
 ### Stage 4: Do
 
+An agent can carry one ready unit with `seams-work`, or you can use `seams-route` to coordinate several units and agents.
 A router chooses an agent of a suitable size for each ready unit.
 Each agent works in its own branch and worktree.
 Each unit is reviewed independently and landed one at a time.
 The tracker holds the state of every unit, so a fresh router can resume a run that another router started.
+
+In a workflow-only installation, these ready units come from your existing decision and planning process.
+In a documentation-only installation, your existing implementation process owns this stage and reads the ready items from the same tracker.
 
 Questions and corrections often arise during implementation.
 The agent records them on the work item, and the answer becomes part of the work rather than disappearing into a conversation.
@@ -306,7 +376,9 @@ You decide when to merge the result.
 When an agent encounters a consequential question, it first checks canon.
 If canon answers the question, the agent follows canon.
 If not, the agent records the question on the work item and stops the affected part of the work.
-The planner or the router picks the question up and either answers it from canon or passes it to you as a decision you can make, with the options and a recommendation.
+The planner or router picks the question up when those skills are installed.
+Otherwise, the question goes to your existing decision and planning process.
+The person or agent that answers it uses canon where possible and passes the remaining decision to you with options and a recommendation.
 
 Some questions have to reach you, because nobody can foresee every problem.
 For example, a change can break an unrelated test, or the code can turn out to rely on an assumption nobody wrote down.
@@ -373,7 +445,41 @@ The README describes how to install the skills and start a project with the CLI.
 ## Setting up seams in a project
 
 The `seams-adopt` skill sets up a new project or moves an existing one to seams.
-A project that uses seams usually has this layout:
+
+### Install the selected skills
+
+Run `seams init` with the selection you want:
+
+```sh
+npx @grrrck/seams init
+npx @grrrck/seams init --docs
+npx @grrrck/seams init --workflow
+npx @grrrck/seams init --docs --workflow
+```
+
+The first and last commands select the complete collection.
+Add `--dry-run` to any command to see its selection without writing files.
+At project scope, `init` leaves `seams-adopt` out of the installed copies and gives its full text to the running agent for this one setup.
+A global `init` keeps `seams-adopt` installed so it can serve many projects.
+
+`seams install` accepts the same `--docs` and `--workflow` flags when you want to install skills without starting adoption. `seams skills install` also accepts repeated `--skill <name>` options for a custom selection or for explicit skills added to a group selection.
+For example:
+
+```sh
+npx @grrrck/seams skills install --workflow --skill seams-overview
+npx @grrrck/seams skills install --skill seams-document --skill seams-track
+```
+
+Use `seams skills list` to see every bundled skill's group and invocation.
+An install adds the selected skills, but never removes an unselected or previously installed skill. `seams skills update` refreshes outdated and missing recorded copies and adopts byte-identical unmanaged copies.
+It leaves modified, unmanaged, and divergent copies for you to reconcile.
+When an existing installation has no `seams-document` record, update installs that shared skill at absent destinations the installation already uses, or adopts a byte-identical copy.
+It does not add an unselected documentation or workflow group.
+
+Without the CLI, copy or link the folders for your selected mode from [the skill table](#the-skills) into your agent harness's skill directory.
+Keep the folders together so references to sibling skills still resolve, then run `seams-adopt`.
+
+A documentation-only or complete project usually has this layout:
 
 ```text
 AGENTS.md            where things live, which tracker to use, how to run checks
@@ -399,6 +505,17 @@ Keep a useful existing documentation home when the project already has one.
 Otherwise, use `docs/design/` when it works with the project's package builds and generated sites.
 When repo-level `docs/` is unavailable, use `.agents/design/` with the same structure, make sure Git tracks it, and record the location in `AGENTS.md`.
 
+Workflow-only adoption keeps the canon, overviews, notes, and tracker homes.
+It keeps the project's existing proposal and plan homes when they exist, but does not create empty ones for a project that does not use them.
+The manifest records those existing homes and sets an unused proposal or plan home to `null`.
+In every mode, `AGENTS.md` records where the homes are and which tracker the project uses.
+
+`AGENTS.md` also records the selected mode's process hand-off:
+
+- Documentation-only adoption points ready tracker items to the project's existing implementation process.
+- Workflow-only adoption says where ready work comes from, sends unresolved direction to the existing decision and planning process, and points implementation to `seams-route` or `seams-work`.
+- Complete adoption keeps the connected path from proposals and plans through the tracker to implementation.
+
 Start small. A new project needs a short `AGENTS.md`, a few lines of vision, and a tracker.
 Add principles and invariants when real decisions produce them.
 Create individual design overviews when the system has connections, constraints, or reasoning that code and user documentation can't explain cheaply on their own.
@@ -406,12 +523,13 @@ Create individual design overviews when the system has connections, constraints,
 What you commit is your choice.
 If the project already has a convention, adoption follows it.
 Otherwise, seams recommends committing canon and accepted proposals early, because their accepted intent guides agents as they work.
+A workflow-only project commits the documents in the proposal and plan homes it kept, when those homes exist.
 Plans can stay uncommitted when the tracker holds the active work.
 Once the work is done, the code and Git history are usually more useful than the old plan.
 Notes are scratch work, so seams recommends ignoring them too.
 For each home you exclude, add its folder to `.gitignore` with a short comment that explains the choice.
 
-After the final adoption report, the skill offers a guided tour of the setup.
+After the final adoption report, the skill offers a guided tour of the setup and its actual hand-off.
 You read each file, say what you expect it to do, and check your understanding.
 The tour moves one stop at a time, and you can skip a stop or end it whenever you like.
 

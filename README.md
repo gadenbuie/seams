@@ -27,6 +27,10 @@ The command installs the skills for the harnesses it detects, then hands the res
 That skill reads your existing files and asks before moving or rewriting anything.
 The CLI is optional, and the [setup section below](#install-the-skills-and-adopt-the-conventions) covers the steps without it.
 
+You can adopt documentation and planning with your existing implementation process (`--docs`), adopt the implementation workflow with ready work from another decision and planning process (`--workflow`), or use both.
+Using both is the default.
+The guide explains the [skill groups and their hand-offs](docs/guide.md#the-boundary-between-documentation-and-implementation) and gives the [setup commands](docs/guide.md#install-the-selected-skills) for each choice.
+
 ## Why use seams
 
 A project that uses coding agents collects ideas, plans, notes, rules, task records, and summaries.
@@ -69,7 +73,7 @@ This layout is one example, and you can put these files wherever they fit your p
 
 ## Every hand-off leaves a record the next stage can read
 
-You start by discussing an idea with an agent.
+With the complete collection, you start by discussing an idea with an agent.
 For work that needs discussion, you run `/seams-propose` and decide what the proposal means.
 You then run `/seams-plan` to turn the accepted proposal into tracked units of work, and `/seams-route` to send those units to agents.
 Small, clear changes can go straight to an agent without a proposal or a detailed plan.
@@ -134,6 +138,7 @@ The [guide](docs/guide.md) explains the stages, the information types, and the s
 | I want to                                | Read                                                                                                                                |
 | :--------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
 | Understand how seams works               | [The guide](docs/guide.md)                                                                                                          |
+| Choose documentation, workflow, or both  | [The guide's boundary and adoption modes](docs/guide.md#the-boundary-between-documentation-and-implementation)                      |
 | Start a project with the CLI             | [Start a project](#start-a-project)                                                                                                 |
 | Set up seams in a project                | [The guide's setup section](docs/guide.md#setting-up-seams-in-a-project) and the [`seams-adopt`](skills/seams-adopt/SKILL.md) skill |
 | See which skills exist and who runs them | [The guide's skills section](docs/guide.md#the-skills)                                                                              |
@@ -145,7 +150,8 @@ The [guide](docs/guide.md) explains the stages, the information types, and the s
 
 The [start of this page](#start-a-project) shows the command and the prompt.
 Installing the skills and adopting the conventions are separate steps.
-Without the CLI, copy or link the whole `skills/` folder into your agent harness's skill directory, because the skills refer to each other's files.
+Without the CLI, use the [guide's group table](docs/guide.md#the-skills) to choose the skills for your adoption mode, then copy or link those skill folders into your agent harness's skill directory.
+Keep the folders together so their references to sibling skills still resolve.
 Then run `/seams-adopt` in your project to set up the conventions.
 The skill reads your existing files and asks before moving or rewriting them.
 
