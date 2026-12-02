@@ -198,6 +198,10 @@ html[data-theme="dark"] {
     flex-shrink: 0;
 }
 
+.menubar-brand-text {
+    font-family: var(--home-display);
+}
+
 .menubar-mark .mark-square {
     fill: var(--mark-square);
 }
