@@ -74,36 +74,22 @@ Each group has a physical home, so an agent can often tell how to treat a statem
 | Reality | The repository and running system                                         | The code, tests, and runtime evidence that show what exists.                                            |
 
 Memory has no single form, owner, or location.
-A project's memory includes proposals, plans, work items, design overviews, user documentation, and other records. seams can't put all memory in one place.
-It can help you find the records, assess their value, and direct agents to maintain them as the system evolves.
-
-A project may keep local working notes for short-lived experiments, research, and background.
-Notes are a scratch pad, not a source of decisions, and general listings and searches leave them out unless you ask for them.
-Seams recommends keeping them uncommitted.
-You can record your choices by git-ignoring folders you don't want to commit to the repository.
-Adoption looks for an existing notes convention, suggests `_dev/notes/` when there is none, and asks you to confirm the home before recording it.
+A project's memory includes proposals, plans, work items, design overviews, user documentation, and other records.
+Tools built for agent memory often add a separate store beside the project, one that only the agents read and write. seams doesn't treat memory that way.
+The project already remembers through the records it keeps, and those records serve you and the agents alike. seams helps you find the records, assess their value, and direct agents to maintain them as the system evolves.
 
 Memory needs maintenance.
 Age and detail do not turn a document into canon, and documentation cannot prove what the system does.
 Only code, tests, and runtime evidence can do that.
-
-In a new project, a proposal records the selected direction and a plan organizes the work.
-As the code takes shape, agents move lasting explanations into design overviews and verify them against the code and tests.
-The proposal remains useful because it explains why you made the decision.
-A completed plan is usually less useful than the code, Git history, and work record.
-Create an overview only when it helps a maintainer understand the system.
-
-Drift happens when memory starts guiding work like canon even though you never accepted that direction.
-For example, an agent might build from a detailed draft plan without realizing it was never accepted.
-The [invariants](design/invariants.md) prevent this by giving each kind of statement a home and saying where its authority applies.
+Local working notes follow the same rule: they are a scratch pad for experiments, research, and background, not a source of decisions, however long they last.
 
 Another way to see these types is by their level of detail and whether they describe what you want to build or how the system works.
 
 ```mermaid
 quadrantChart
     title Types of project information
-    x-axis What we want to build --> How the system works
-    y-axis Detailed --> High-level
+    x-axis ⇠ What we want to build --> How the system works ⇢
+    y-axis ⇠ Detailed --> High-level ⇢
     quadrant-1 Understanding
     quadrant-2 Direction
     quadrant-3 Planning
@@ -125,6 +111,22 @@ quadrantChart
     "Function references": [0.82, 0.29]
     "Code and tests": [0.88, 0.10]
 ```
+
+In a new project, a proposal records the selected direction and a plan organizes the work.
+As the code takes shape, agents move lasting explanations into design overviews and verify them against the code and tests.
+The proposal remains useful because it explains why you made the decision.
+A completed plan is usually less useful than the code, Git history, and work record.
+Create an overview only when it helps a maintainer understand the system.
+
+Drift happens when memory starts guiding work like canon even though you never accepted that direction.
+For example, an agent might build from a detailed draft plan without realizing it was never accepted.
+The [invariants](design/invariants.md) prevent this by giving each kind of statement a home and saying where its authority applies.
+
+You decide what to commit and what to keep local, and you record that choice in `.gitignore`.
+Every reader, human or agent, can read what you commit. seams recommends committing canon and accepted proposals early, because their accepted intent guides agents as they work.
+We prefer not to commit plans while the tracker holds the active work, because the finished code and Git history say more than the plan did.
+Notes are scratch work, so we recommend against committing them.
+When you adopt seams, the agent looks for existing conventions for where these files live and whether the project commits them, and asks you to revisit those choices during the process.
 
 ### Kinds of seams
 
@@ -152,26 +154,40 @@ It isn't a program that runs on its own.
 
 Each skill's frontmatter records its group and who may invoke it. **Operator** means you run the skill when you want that stage of work. **Agent** means the agent loads it when the situation calls for it. **Any** means either of you can invoke it. `seams skills list` reads the same frontmatter and prints these values.
 
-| Group                       | Skill              | Invocation | Use it to                                                                                                       |
-| :-------------------------- | :----------------- | :--------- | :-------------------------------------------------------------------------------------------------------------- |
-| Shared foundation           | `seams-adopt`      | Operator   | Set up seams and its documentation homes, or move an existing project to it.                                    |
-| Shared foundation           | `seams-document`   | Agent      | Maintain user documentation and design overviews with the work, and verify their claims against code and tests. |
-| Shared foundation           | `seams-orient`     | Agent      | Explain something to you or ask you a question you can answer quickly.                                          |
-| Shared foundation           | `seams-quickstart` | Any        | Get a short tour of a project's information and the CLI.                                                        |
-| Documentation and planning  | `seams-overview`   | Operator   | Create or refresh a design overview, with its scope agreed before the agent researches and writes it.           |
-| Documentation and planning  | `seams-propose`    | Operator   | Write a proposal, identify affected documentation, and move accepted rules into canon.                          |
-| Documentation and planning  | `seams-plan`       | Operator   | Turn a proposal into tracked units, including the documentation each unit affects.                              |
-| Documentation and planning  | `seams-reconcile`  | Operator   | Find drift in canon, documentation, memory, and code, and turn decisions into principles.                       |
-| Shared shaping and hand-off | `seams-shape`      | Agent      | Split and sequence work for planning or routing.                                                                |
-| Shared shaping and hand-off | `seams-track`      | Agent      | Read and write the project's chosen tracker.                                                                    |
-| Implementation workflow     | `seams-route`      | Operator   | Send units to agents, review their implementation and documentation, and land them.                             |
-| Implementation workflow     | `seams-work`       | Agent      | Carry out one unit, maintain its documentation, and record questions.                                           |
+You can install one or all of the skills with `seams skills install` or a skill installer such as Vercel's skills.sh (`npx skills add gadenbuie/seams`), but installing the skills alone doesn't change a project.
+To adopt seams' conventions, invoke `/seams-adopt` with your coding agent.
 
-`seams-document` owns the shared documentation procedure.
-The other skills use that procedure instead of keeping their own copies, so documentation maintenance does not depend on installing `seams-work`.
+### Shared foundation
 
-Installing the skills doesn't change a project.
-You adopt the conventions separately by running `seams-adopt`.
+| Skill              | Invocation | Use it to                                                                                                       |
+| :----------------- | :--------- | :-------------------------------------------------------------------------------------------------------------- |
+| `seams-adopt`      | Operator   | Set up seams and its documentation homes, or move an existing project to it.                                    |
+| `seams-document`   | Agent      | Maintain user documentation and design overviews with the work, and verify their claims against code and tests. |
+| `seams-orient`     | Agent      | Explain something to you or ask you a question you can answer quickly.                                          |
+| `seams-quickstart` | Any        | Get a short tour of a project's information and the CLI.                                                        |
+
+### Documentation and planning
+
+| Skill             | Invocation | Use it to                                                                                             |
+| :---------------- | :--------- | :---------------------------------------------------------------------------------------------------- |
+| `seams-overview`  | Operator   | Create or refresh a design overview, with its scope agreed before the agent researches and writes it. |
+| `seams-propose`   | Operator   | Write a proposal, identify affected documentation, and move accepted rules into canon.                |
+| `seams-plan`      | Operator   | Turn a proposal into tracked units, including the documentation each unit affects.                    |
+| `seams-reconcile` | Operator   | Find drift in canon, documentation, memory, and code, and turn decisions into principles.             |
+
+### Shared shaping and hand-off
+
+| Skill         | Invocation | Use it to                                        |
+| :------------ | :--------- | :----------------------------------------------- |
+| `seams-shape` | Agent      | Split and sequence work for planning or routing. |
+| `seams-track` | Agent      | Read and write the project's chosen tracker.     |
+
+### Implementation workflow
+
+| Skill         | Invocation | Use it to                                                                           |
+| :------------ | :--------- | :---------------------------------------------------------------------------------- |
+| `seams-route` | Operator   | Send units to agents, review their implementation and documentation, and land them. |
+| `seams-work`  | Agent      | Carry out one unit, maintain its documentation, and record questions.               |
 
 ### The boundary between documentation and implementation
 

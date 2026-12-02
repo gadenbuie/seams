@@ -1612,6 +1612,40 @@ main .home-tree-caption {
     fill: var(--home-ink) !important;
 }
 
+/* The quadrant chart paints its fills as attributes from its own theme
+   variables, so these rules override them the same way the rules above
+   win over the renderer. The four quadrants alternate between two teal
+   washes in a checkerboard, the divider lines run in the stitch, and the
+   quadrant titles, axis labels, and chart title carry the ink. */
+.mermaid svg .quadrants .quadrant:nth-child(odd) rect {
+    fill: color-mix(in srgb, var(--home-stitch) 7%, var(--home-surface)) !important;
+}
+
+.mermaid svg .quadrants .quadrant:nth-child(even) rect {
+    fill: color-mix(in srgb, var(--home-stitch) 14%, var(--home-surface)) !important;
+}
+
+.mermaid svg .quadrant text,
+.mermaid svg:has(.quadrant) .title text {
+    fill: var(--home-ink) !important;
+}
+
+.mermaid svg .border line {
+    stroke: color-mix(in srgb, var(--home-stitch) 35%, var(--home-ink)) !important;
+}
+
+:root[data-theme="dark"] .mermaid svg .quadrants .quadrant:nth-child(odd) rect {
+    fill: color-mix(in srgb, var(--home-stitch) 14%, var(--home-surface)) !important;
+}
+
+:root[data-theme="dark"] .mermaid svg .quadrants .quadrant:nth-child(even) rect {
+    fill: color-mix(in srgb, var(--home-stitch) 22%, var(--home-surface)) !important;
+}
+
+:root[data-theme="dark"] .mermaid svg .border line {
+    stroke: color-mix(in srgb, var(--home-stitch) 70%, var(--home-ink)) !important;
+}
+
 /* ---------------------------------------------------------------------------
    Narrow screens
    --------------------------------------------------------------------------- */
