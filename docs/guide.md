@@ -265,22 +265,16 @@ flowchart LR
     E -->|"Corrections or a new direction"| B
 ```
 
-A change that leaves no consequential decisions open doesn't need stages 2 and 3.
-A direct request from you, e.g., "rename this function" or "fix this failing test", authorizes that change.
-With the implementation workflow installed, an agent handles it with `seams-work`.
-A documentation-only project hands the same ready item to its existing implementation process.
-The work still gets a record in the tracker, and the agent asks you directly if it encounters a question canon doesn't answer.
-You still review the result.
+A proposal can help with any change, but you don't need one for an obvious, straightforward extension of the project's intention.
+For a clear change, you can simply ask the agent to rename a function or fix a failing test.
+Use a proposal whenever the work interacts with the project's vision, principles, or invariants, or coordinates across multiple design areas.
+Once you know what you want, you can go straight to `seams-plan` when it's installed, or ask the agent for a single work item when one session is enough.
+Before taking a shortcut, the agent explains its approach and confirms the next step with you, or chooses it itself when running on its own.
 
-The decisions, not the size of the task, determine whether you can shorten this path.
-A proposal is required when product behavior, persistent data, public or shared interfaces, safety, or acceptance is still undecided.
-A canon change also requires a proposal.
-Work also needs a proposal when its parts must stay consistent across several areas of the project.
-
-If those decisions are settled and `seams-plan` is installed, you can go straight to planning.
-When one session can carry the work, the agent can skip the plan document too and create a single work item.
-Before either shortcut, the agent explains the approach and confirms it with you.
-You choose the next step, or let the agent choose it when it is running on its own.
+If you installed the implementation workflow, the agent uses `seams-work` to do the work.
+With a documentation-only installation, you hand the ready item to your existing implementation process.
+Either way, the agent records the work in the tracker and asks you when canon doesn't answer a question.
+You review the result.
 
 ### Stage 2: Propose
 
