@@ -68,8 +68,8 @@
         document.body.classList.toggle('no-sidebar', isHome);
         applyTitlebarMark();
         fixTocTitle();
+        fixMdLinks();
         if (isHome) {
-            fixMdLinks();
             wireCopyButtons();
             wireSeams();
             wireLoopThread();
@@ -166,8 +166,10 @@
     // docmd rewrites links written in markdown, but links written as raw HTML
     // keep their source paths, e.g. "guide.md". Map those to the built routes
     // the same way the build would, so they work in the SPA and directly.
+    // The home page and the article cards on the articles index both write
+    // their links as raw HTML, so the fix runs wherever either appears.
     var fixMdLinks = function () {
-        document.querySelectorAll('.home a[href]').forEach(function (a) {
+        document.querySelectorAll('.home a[href], .article-cards a[href]').forEach(function (a) {
             var href = a.getAttribute('href');
             if (/^https?:/.test(href) || href.indexOf('.md') === -1) return;
             a.setAttribute('href', href.replace(/\.md(?=#|$)/, '/'));
