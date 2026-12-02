@@ -19,7 +19,6 @@ description: "A set of conventions and agent skills for building software with c
 <a class="home-ext" href="https://www.npmjs.com/package/@grrrck/seams" target="_blank" rel="noopener noreferrer" aria-label="seams on npm, opens in a new tab" title="npm"><svg class="home-ext-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M1.763 0C.786 0 0 .786 0 1.763v20.474C0 23.214.786 24 1.763 24h20.474c.977 0 1.763-.786 1.763-1.763V1.763C24 .786 23.214 0 22.237 0zM5.13 5.323l13.837.019-.009 13.836h-3.464l.01-10.382h-3.456L12.04 19.17H5.113z"/></svg></a>
 </div>
 <p class="home-notline">seams is opinionated about keeping different kinds of information apart, not about taking over your workflow. Follow the patterns provided by seams, but stitch them together however you like.</p>
-<p class="home-notline">Adopt documentation and planning with your existing implementation process (<code>--docs</code>), adopt the implementation workflow with ready work from another decision and planning process (<code>--workflow</code>), or use both. Using both is the default. See the <a href="guide.md#the-boundary-between-documentation-and-implementation">skill groups and hand-offs</a> and the <a href="guide.md#install-the-selected-skills">setup commands</a>.</p>
 </div>
 <figure class="home-tree">
 <p class="home-tree-title">your project, with seams</p>
@@ -34,9 +33,10 @@ description: "A set of conventions and agent skills for building software with c
 <p class="home-tree-line"><span class="home-tree-branch">├─ </span><i>.agents/</i></p>
 <p class="home-tree-line"><span class="home-tree-branch">│&nbsp;&nbsp; ├─ </span><i>proposals/</i><span class="home-tree-note">proposals for work</span></p>
 <p class="home-tree-line"><span class="home-tree-branch">│&nbsp;&nbsp; └─ </span><i>plans/</i><span class="home-tree-note">implementation plans</span></p>
+<p class="home-tree-line"><span class="home-tree-branch">├─ </span><i>_dev/notes/</i><span class="home-tree-note">local working notes</span></p>
 <p class="home-tree-line"><span class="home-tree-branch">└─ </span><i>...</i><span class="home-tree-note">code and tests: what exists</span></p>
 </div>
-<figcaption class="home-tree-caption">Not an application, an agent harness, or a work tracker. Keep your coding agent, your tracker, and your review tools.</figcaption>
+<figcaption class="home-tree-caption">These are seams&rsquo; default choices, but you can choose where each kind of information lives.</figcaption>
 </figure>
 </div>
 </section>
@@ -44,7 +44,6 @@ description: "A set of conventions and agent skills for building software with c
 <div class="home-section-head">
 <h2>Make decisions with the right level of detail.</h2>
 <p class="home-section-intro">A project&rsquo;s memory is organized in layers, from the high-level vision and rules you care about to the nitty gritty details of the code the agents write. You discuss ideas at the top, where an agent can test them against the project&rsquo;s priorities. Agents then work in the lower layers with the high-level shape already fixed. seams help surface the right level of detail needed for each stage.</p>
-<p class="home-section-intro">A proposal is like a Python Enhancement Proposal (PEP) for your own project. It focuses on the problem, scope, decisions, and limitations, so you can judge whether the idea fits the project before anyone plans the implementation. Coding agents often move quickly from an idea to files, functions, and work steps. Those details are useful after you accept a direction, but they get in the way while you are still shaping it. The proposal is a separate step because it protects the high-level decision, not because every change needs more process.</p>
 </div>
 <ol class="home-loop">
 <li class="home-loop-step">
