@@ -427,7 +427,7 @@ describe("group selection", () => {
   it("the default and both flags select every bundled skill", async () => {
     const project = mkdtempSync(path.join(tmpdir(), "seams-groups-"));
     try {
-      const defaults = await installSkills({ cwd: project, scope: "project", mode: "copy" });
+      const defaults = await installSkills({ cwd: project, scope: "project", mode: "copy", agents: ["pi"] });
       assert.deepEqual(selected(defaults), allBundledSkills);
       rmSync(project, { recursive: true, force: true });
 
@@ -436,6 +436,7 @@ describe("group selection", () => {
         cwd: project,
         scope: "project",
         mode: "copy",
+        agents: ["pi"],
         groups: ["docs", "workflow"],
       });
       assert.deepEqual(selected(both), allBundledSkills);
@@ -451,6 +452,7 @@ describe("group selection", () => {
         cwd: project,
         scope: "project",
         mode: "copy",
+        agents: ["pi"],
         groups: ["docs"],
       });
       assert.deepEqual(selected(docs), docsGroup);
@@ -461,6 +463,7 @@ describe("group selection", () => {
         cwd: project,
         scope: "project",
         mode: "copy",
+        agents: ["pi"],
         groups: ["workflow"],
       });
       assert.deepEqual(selected(workflow), workflowGroup);
@@ -499,6 +502,7 @@ describe("group selection", () => {
         cwd: project,
         scope: "project",
         mode: "copy",
+        agents: ["pi"],
         groups: ["workflow"],
         skills: ["seams-overview", "seams-shape"],
         dryRun: true,
