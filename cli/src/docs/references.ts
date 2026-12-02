@@ -315,7 +315,7 @@ export function findReferences(project: Project, paths: string[]): ReferencesRes
       warnings.push(`could not read document: ${doc.path}`);
       continue;
     }
-    const lines = scanDocument(project, abs, text.split("\n"), targets);
+    const lines = scanDocument(project, abs, text.split(/\r?\n/), targets);
     if (lines.length === 0) continue;
     found.push({
       path: doc.path,

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { copyFixture } from "./helpers.ts";
 import { findRoot, loadProject } from "../src/config.ts";
@@ -48,6 +50,19 @@ describe("findReferences", () => {
     ]);
     assert.deepEqual(linesOf(result, ".agents/proposals/0002-draft.md"), [[9, "text"]]);
     assert.deepEqual(linesOf(result, ".agents/plans/plan-done.md"), [[9, "text"]]);
+  });
+
+  it("reads reference links from CRLF documents", () => {
+    const cwd = copyFixture("impact-project");
+    const proposal = path.join(cwd, ".agents", "proposals", "0001-accepted.md");
+    writeFileSync(proposal, readFileSync(proposal, "utf8").replace(/\r?\n/g, "\r\n"));
+    const project = loadProject(findRoot(cwd));
+    const result = findReferences(project, ["src/a/b.ts"]);
+
+    assert.deepEqual(linesOf(result, ".agents/proposals/0001-accepted.md"), [
+      [9, "link"],
+      [11, "link"],
+    ]);
   });
 
   it("reports every referenced document's authority and status", () => {

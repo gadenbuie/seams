@@ -96,6 +96,7 @@ function childEnv(env: TestEnv, unset: string[] = []): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {
     ...process.env,
     HOME: env.home,
+    USERPROFILE: env.home,
     CLAUDE_CONFIG_DIR: path.join(env.home, ".claude"),
     CODEX_HOME: path.join(env.home, ".codex"),
     XDG_STATE_HOME: path.join(env.home, ".local", "state"),

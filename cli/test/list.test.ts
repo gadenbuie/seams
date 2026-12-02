@@ -308,7 +308,7 @@ describe("seams list, notes", () => {
     const scratch = docRows(result.stdout, "scratch.md");
     assert.match(scratch[0] ?? "", /^- `scratch\.md` \(\d+(\.\d+)? B\) — Scratch pad$/);
     // A plain note's title falls back to the first H1 or the file name.
-    const idea = docRows(result.stdout, path.join("nested", "idea.md"));
+    const idea = docRows(result.stdout, "nested/idea.md");
     assert.match(idea[0] ?? "", /^- `nested\/idea\.md` \(\d+(\.\d+)? B\) — idea$/);
   });
 

@@ -82,7 +82,7 @@ function skillFilePaths(skillDir: string): string[] {
   const walk = (relative: string): void => {
     const absolute = path.join(skillDir, relative);
     for (const entry of readdirSync(absolute, { withFileTypes: true })) {
-      const child = relative === "" ? entry.name : path.join(relative, entry.name);
+      const child = relative === "" ? entry.name : `${relative}/${entry.name}`;
       if (entry.isDirectory()) walk(child);
       else paths.push(child);
     }

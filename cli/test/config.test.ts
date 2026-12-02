@@ -340,7 +340,7 @@ describe("schemaFilePath", () => {
 function relative(project: ReturnType<typeof loadProject>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(project.paths)) {
-    out[key] = path.relative(project.root, value);
+    out[key] = path.relative(project.root, value).split(path.sep).join("/");
   }
   return out;
 }

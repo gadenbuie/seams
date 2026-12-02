@@ -231,11 +231,11 @@ describe("markdown body scanning", () => {
   it("resolves root-relative links against the project root", () => {
     assert.deepEqual(
       resolveLinkPath("/proj", "/proj/docs/design/index.md", "vision.md"),
-      "/proj/docs/design/vision.md",
+      path.resolve("/proj/docs/design/vision.md"),
     );
     assert.deepEqual(
       resolveLinkPath("/proj", "/proj/README.md", "/docs/design/vision.md"),
-      "/proj/docs/design/vision.md",
+      path.resolve("/proj/docs/design/vision.md"),
     );
   });
 });

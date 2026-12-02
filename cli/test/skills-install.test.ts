@@ -80,6 +80,7 @@ function childEnv(env: TestEnv): NodeJS.ProcessEnv {
   return {
     ...process.env,
     HOME: env.home,
+    USERPROFILE: env.home,
     CLAUDE_CONFIG_DIR: path.join(env.home, ".claude"),
     CODEX_HOME: path.join(env.home, ".codex"),
     XDG_STATE_HOME: path.join(env.home, ".local", "state"),
@@ -270,7 +271,8 @@ describe("seams skills install", () => {
     assert.equal(meta.skills["seams-orient"].hash, skillFolderHash(path.join(bundledSkillsDir(), "seams-orient")));
   });
 
-  it("a failed target does not stop the run and is never recorded as installed", () => {
+  // Windows does not enforce read-only directory modes.
+  it("a failed target does not stop the run and is never recorded as installed", { skip: process.platform === "win32" }, () => {
     const env = makeEnv();
     markers(env, { claude: true, pi: true });
     // Make claude-code's skills directory exist but read-only, so its write
@@ -559,7 +561,8 @@ describe("group selection", () => {
     );
   });
 
-  it("a run that records nothing leaves no metadata file in a fresh project", () => {
+  // Windows does not enforce read-only directory modes.
+  it("a run that records nothing leaves no metadata file in a fresh project", { skip: process.platform === "win32" }, () => {
     const env = makeEnv();
     markers(env, { claude: true, pi: true });
     // Both destinations exist but are read-only, so every write fails.

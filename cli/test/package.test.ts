@@ -161,6 +161,7 @@ function npmEnv(): NodeJS.ProcessEnv {
   return {
     ...process.env,
     HOME: ws.home,
+    USERPROFILE: ws.home,
     npm_config_cache: ws.cache,
     npm_config_userconfig: path.join(ws.home, ".npmrc"),
     npm_config_update_notifier: "false",
@@ -179,6 +180,7 @@ function npmPack(cwd: string, destination: string, extraArgs: string[] = []): st
     env: npmEnv(),
     encoding: "utf8",
     timeout: 240_000,
+    shell: process.platform === "win32",
   });
   assert.equal(result.status, 0, `npm pack failed in ${cwd}:\n${result.stderr}`);
   const names = readdirSync(destination).filter((name) => name.endsWith(".tgz"));
@@ -203,6 +205,7 @@ function npmInstall(project: string, tgz: string): void {
     env: npmEnv(),
     encoding: "utf8",
     timeout: 240_000,
+    shell: process.platform === "win32",
   });
   assert.equal(result.status, 0, `npm install of ${tgz} failed:\n${result.stderr}`);
 }
@@ -229,6 +232,7 @@ function seamsEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     HOME: ws.home,
+    USERPROFILE: ws.home,
     CLAUDE_CONFIG_DIR: path.join(ws.home, ".claude"),
     CODEX_HOME: path.join(ws.home, ".codex"),
     XDG_STATE_HOME: path.join(ws.home, ".local", "state"),
@@ -413,6 +417,7 @@ describe("the installed tarball", () => {
       env,
       encoding: "utf8",
       timeout: 120_000,
+      shell: process.platform === "win32",
     });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), PACKAGE_VERSION);
