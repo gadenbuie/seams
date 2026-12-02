@@ -6,6 +6,9 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
+const PACKAGE_VERSION = JSON.parse(
+  readFileSync(path.resolve(import.meta.dirname, "..", "package.json"), "utf8"),
+).version as string;
 
 function run(args: string[], cwd?: string) {
   return spawnSync(process.execPath, [CLI, ...args], {
@@ -18,7 +21,7 @@ describe("the seams executable", () => {
   it("prints its version", () => {
     const result = run(["--version"]);
     assert.equal(result.status, 0);
-    assert.equal(result.stdout.trim(), "0.1.0");
+    assert.equal(result.stdout.trim(), PACKAGE_VERSION);
   });
 
   it("prints usage with no command", () => {
@@ -66,6 +69,6 @@ describe("the seams executable", () => {
     symlinkSync(CLI, bin);
     const result = spawnSync(process.execPath, [bin, "--version"], { encoding: "utf8" });
     assert.equal(result.status, 0);
-    assert.equal(result.stdout.trim(), "0.1.0");
+    assert.equal(result.stdout.trim(), PACKAGE_VERSION);
   });
 });
