@@ -97,6 +97,35 @@ Drift happens when memory starts guiding work like canon even though you never a
 For example, an agent might build from a detailed draft plan without realizing it was never accepted.
 The [invariants](design/invariants.md) prevent this by giving each kind of statement a home and saying where its authority applies.
 
+Another way to see these types is by their level of detail and whether they describe what you want to build or how the system works.
+
+```mermaid
+quadrantChart
+    title Types of project information
+    x-axis What we want to build --> How the system works
+    y-axis Detailed --> High-level
+    quadrant-1 Understanding
+    quadrant-2 Direction
+    quadrant-3 Planning
+    quadrant-4 Implementation
+
+    "Vision": [0.12, 0.92]
+    "Principles": [0.19, 0.86]
+    "Invariants": [0.26, 0.81]
+
+    "Proposals": [0.34, 0.62]
+    "Plans": [0.34, 0.38]
+    "Issue tracker": [0.46, 0.27]
+    "Experiments and notes": [0.35, 0.13]
+
+    "Design overviews": [0.75, 0.85]
+    "User documentation": [0.86, 0.73]
+
+    "Commit messages": [0.62, 0.19]
+    "Function references": [0.82, 0.29]
+    "Code and tests": [0.88, 0.10]
+```
+
 ### Kinds of seams
 
 A seam is a boundary in the project's information, and seams takes its name from these boundaries.
@@ -108,14 +137,6 @@ Each kind of seam answers a different question about the same information:
   They answer, "Which unit of work does this statement belong to?"
 - **Context seams** separate readers from information they don't need.
   They answer, "Which statements should this reader receive when it starts work?"
-
-```mermaid
-flowchart TB
-    P["Project information"]
-    P --> A["Authority seam<br/>Where does its weight apply?"]
-    P --> W["Work seam<br/>Which unit of work owns it?"]
-    P --> C["Context seam<br/>Does this reader need it?"]
-```
 
 At a context seam, each reader gets the statements its role and task need, and nothing else.
 An implementer gets its work item, the canon that governs it, and the code.
