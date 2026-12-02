@@ -235,7 +235,7 @@ describe("markdown body scanning", () => {
     );
     assert.deepEqual(
       resolveLinkPath("/proj", "/proj/README.md", "/docs/design/vision.md"),
-      path.resolve("/proj/docs/design/vision.md"),
+      path.join(path.sep, "proj", "docs", "design", "vision.md"),
     );
   });
 });
