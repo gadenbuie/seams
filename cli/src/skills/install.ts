@@ -298,7 +298,9 @@ function uniqueInOrder<T>(values: T[]): T[] {
  * means a legacy full installation (see `SkillsMeta`), so a group install
  * keeps it full by recording both groups instead of narrowing it to the new
  * flags; an explicit-skill-only selection keeps the absence, because it
- * selects skills, not groups.
+ * selects skills, not groups. The merged list is always in the stable
+ * `SKILL_GROUP_NAMES` order, so equivalent selections record the same
+ * metadata whatever order the installs happened in.
  */
 function mergeRecordedGroups(
   existing: string[] | undefined,
@@ -306,9 +308,9 @@ function mergeRecordedGroups(
 ): string[] | undefined {
   if (existing === undefined) {
     if (selected.length === 0) return undefined;
-    return uniqueInOrder([...SKILL_GROUP_NAMES, ...selected]);
+    return normalizeSkillGroups([...SKILL_GROUP_NAMES, ...selected]);
   }
-  return uniqueInOrder([...existing, ...selected]);
+  return normalizeSkillGroups([...existing, ...selected]);
 }
 
 /** Whether two recorded-group lists hold the same names in the same order. */

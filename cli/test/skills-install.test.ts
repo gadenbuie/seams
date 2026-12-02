@@ -539,12 +539,20 @@ describe("group selection", () => {
     assert.deepEqual(meta.groups, ["docs", "workflow"], "the recorded selection survives a repair");
   });
 
-  it("a group install unions with the groups already recorded", () => {
-    const env = makeEnv();
-    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--docs"]);
-    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--workflow"]);
-    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.deepEqual(meta.groups, ["docs", "workflow"]);
+  it("a group install unions with the groups already recorded, in the stable order", () => {
+    const metaGroups = (order: string[]): string[] => {
+      const env = makeEnv();
+      for (const flag of order) {
+        runJson(env, ["--json", "skills", "install", "--agent", "pi", `--${flag}`]);
+      }
+      return JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8")).groups;
+    };
+    assert.deepEqual(metaGroups(["docs", "workflow"]), ["docs", "workflow"]);
+    assert.deepEqual(
+      metaGroups(["workflow", "docs"]),
+      ["docs", "workflow"],
+      "equivalent selections record the same metadata in whatever order the installs happened",
+    );
   });
 
   it("a run that records nothing leaves no metadata file in a fresh project", () => {
