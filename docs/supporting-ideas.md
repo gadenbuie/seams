@@ -2,7 +2,6 @@
 
 seams applies older ideas to agent-assisted coding.
 Each idea has a named source, a statement of what seams takes from it, and a description of where the comparison stops.
-The sources do not show that seams has been tested as a whole method.
 
 ## How to read the sources
 
@@ -181,7 +180,7 @@ Questions on work items let the operator direct the work. seams expects imperfec
 **The ironies of automation.** Lisanne Bainbridge's [Ironies of Automation](<https://doi.org/10.1016/0005-1098(83)90046-8>) (1983) observes that automation leaves operators the tasks that designers couldn't automate, plus monitoring, while the skills and knowledge the operators need decay from lack of practice.
 Mica Endsley's [theory of situation awareness](https://doi.org/10.1518/001872095779049543) (1995) and Endsley and Kiris's [study of the out-of-the-loop problem](https://doi.org/10.1518/001872095779064555) (1995) show that operators of automation can lose the awareness they need to take over. seams faces the same risk when agents build without the operator.
 Its responses are to keep the operator's effort on proposals and canon, and to give the operator something to try as each piece lands.
-Bainbridge's and Endsley's studies concern process control and aviation, and seams hasn't measured whether its responses work.
+Bainbridge's and Endsley's studies concern process control and aviation, not coding agents.
 
 **Cognitive load and recognition.** John Sweller's [Cognitive Load During Problem Solving](https://onlinelibrary.wiley.com/doi/10.1207/s15516709cog1202_4) (1988) shows how demanding presentation can use up the capacity needed for learning.
 The Nielsen Norman Group's [usability heuristics](https://www.nngroup.com/articles/ten-Usability-heuristics/) include recognition rather than recall. seams keeps the operator's documents short, and it routes agents to the file they need instead of expecting them to remember where it is.
@@ -210,7 +209,7 @@ They were built for machines and people, and using them to schedule agents is a 
 
 ## 10. Practice with coding agents
 
-Evidence about coding agents is new, and most of it is weak for general claims.
+Research on coding agents is still emerging.
 
 **Entry points for agents.** The [AGENTS.md convention](https://agents.md/) gives agents a predictable file to read.
 Ryan Lopopolo's [Harness engineering](https://openai.com/index/harness-engineering/) (OpenAI, 2026) describes a short AGENTS.md that works as a map to a structured `docs/` folder.
