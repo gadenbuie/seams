@@ -610,6 +610,33 @@ describe("group selection", () => {
     assert.ok(meta.skills["seams-orient"], "the skill records are there too");
   });
 
+  it("a recorded group this CLI does not know rides along instead of failing the install", () => {
+    const env = makeEnv();
+    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
+    mkdirSync(path.dirname(metaPath), { recursive: true });
+    writeFileSync(
+      metaPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        package: "@grrrck/seams",
+        packageVersion: "0.0.0",
+        scope: "project",
+        groups: ["docs", "extra"],
+        skills: {},
+      }),
+    );
+
+    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--workflow"]);
+
+    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
+    assert.deepEqual(
+      meta.groups,
+      ["docs", "workflow", "extra"],
+      "the known groups merge in the stable order and the unknown name survives",
+    );
+    assert.ok(meta.skills["seams-work"], "the install recorded its skills");
+  });
+
   it("a pre-group full installation stays full when a later group install records its selection", () => {
     const env = makeEnv();
     const metaPath = path.join(env.project, ".agents", "seams-skills.json");

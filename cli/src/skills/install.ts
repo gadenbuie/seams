@@ -298,9 +298,12 @@ function uniqueInOrder<T>(values: T[]): T[] {
  * means a legacy full installation (see `SkillsMeta`), so a group install
  * keeps it full by recording both groups instead of narrowing it to the new
  * flags; an explicit-skill-only selection keeps the absence, because it
- * selects skills, not groups. The merged list is always in the stable
- * `SKILL_GROUP_NAMES` order, so equivalent selections record the same
- * metadata whatever order the installs happened in.
+ * selects skills, not groups. The merged list always starts with the known
+ * groups in the stable `SKILL_GROUP_NAMES` order, so equivalent selections
+ * record the same metadata whatever order the installs happened in. A name
+ * this CLI does not know (a hand-edited record, or one a newer seams wrote)
+ * rides along after them: the merge runs after the skill folders are written,
+ * so it must neither throw there nor drop the name silently.
  */
 function mergeRecordedGroups(
   existing: string[] | undefined,
@@ -308,9 +311,20 @@ function mergeRecordedGroups(
 ): string[] | undefined {
   if (existing === undefined) {
     if (selected.length === 0) return undefined;
-    return normalizeSkillGroups([...SKILL_GROUP_NAMES, ...selected]);
+    return stableGroupOrder([...SKILL_GROUP_NAMES, ...selected]);
   }
-  return normalizeSkillGroups([...existing, ...selected]);
+  return stableGroupOrder([...existing, ...selected]);
+}
+
+/** `groups` with the known names first, in the stable order, and duplicates
+ * removed; unknown names keep their relative order after the known ones. */
+function stableGroupOrder(groups: string[]): string[] {
+  const unique = uniqueInOrder(groups);
+  const known = SKILL_GROUP_NAMES.filter((name) => unique.includes(name));
+  const unknown = unique.filter(
+    (name) => !(SKILL_GROUP_NAMES as readonly string[]).includes(name),
+  );
+  return [...known, ...unknown];
 }
 
 /** Whether two recorded-group lists hold the same names in the same order. */
