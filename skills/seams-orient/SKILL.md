@@ -105,6 +105,10 @@ Do not pad, and do not add quizzes or "pause and think" prompts.
 1. **Batch related questions,** and keep working on anything they don't block.
 1. **Scale the briefing to the decision:** one sentence for a trivial yes or no, and the full grounding from principles 2, 4, 6, and 7 for a consequential one.
    Deliver it where the question already lives, e.g., on the work item or in the proposal.
+1. **After the operator decides,** check whether the reason applies beyond this case and has an acceptable opposite, meaning a reasonable project could prefer the other side.
+   If it does, offer to record it as a principle through the project's path for canon changes, and wait for the operator to accept.
+   If it does not, keep the answer on the work item and don't turn a single case into a rule.
+   Canon's principle "Keep looking for chances to learn" says why.
 
 ## Applying this to a read-back
 
