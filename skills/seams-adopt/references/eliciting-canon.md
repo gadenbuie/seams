@@ -8,10 +8,7 @@ The operator accepts every change to canon.
 The operator can skip any question.
 Set no session length, and ask for no scores, weights, or rankings of numbers.
 Ask a few questions for each canon file, and stop when the operator has nothing more to say.
-
-You write quickly, so you are tempted to draft canon and ask for approval, and the first wording the operator sees tends to become the operator's answer.
-Much of the operator's judgment is used without being stated, and some of it forms only when they are asked.
-So ask first, from real cases, and draft only from the operator's own words.
+Ask first, from real cases, and draft only from the operator's own words.
 
 ## Prepare before asking
 
@@ -31,13 +28,12 @@ Offer these routes:
 A broad, open question is the fallback for when the record has nothing to point at, e.g., a new project with no history.
 Then build the question from the operator's request instead of asking "what is your vision?".
 
-Each question below is a template.
-Fill the angle brackets with the case you found before you ask.
-The method named after each question is where it comes from, and the arrow says what the answer tends to produce.
+Each question below is a template to fill with the case you found.
+The method named after each question is where it comes from, and "Produces" says what the answer tends to yield.
 
 ## Questions for the vision
 
-Ask about purpose, the users, the people the project affects without using it directly, the outcomes that matter, and what the project chooses not to do.
+Ask about purpose, the users, the people the project affects without using it directly, e.g., people who receive its output or maintain what depends on it, the outcomes that matter, and what the project chooses not to do.
 A non-goal is something a reasonable user might expect, which separates it from a goal stated in the negative.
 
 1. "The first commit and the README say this project started to \<purpose found>.
@@ -52,9 +48,6 @@ A non-goal is something a reasonable user might expect, which separates it from 
 1. "\<Issue or pull request> asked for \<change>, and it was closed without merging.
    What made you say no?" Method: mining decisions from the project's record, with the specific past case of The Mom Test.
    Produces: non-goals and principle candidates.
-
-Also ask who is affected without using the project directly, e.g., people who receive its output or maintain what depends on it.
-Build that question from a case in the record, as above.
 
 ## Walk through a real decision
 
@@ -114,7 +107,6 @@ Ask one more question about a real case, or leave the statement out until a deci
 
 ## How to ask
 
-- Ask for the operator's own words first, and use those words when you write.
 - Ask about real cases before hypothetical ones.
   People describe themselves as who they want to be, so an answer about a real decision counts for more than a statement about the future.
 - Show no draft before the operator answers.
