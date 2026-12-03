@@ -9,6 +9,9 @@ Principles record the operator's standing preferences for decisions along the pa
 They cover choices such as how code is structured, which tools to use, how errors behave, when compatibility matters, and whether to prefer feature breadth or depth.
 They let agents apply the operator's judgment when several options could work.
 Each principle says what to prefer and how to apply it.
+A principle has an opposite that a reasonable project could prefer, so it says which of two good things wins, e.g., "clear over clever".
+A statement whose opposite no project would choose, e.g., "write correct code", isn't a principle yet.
+Ask what it costs, and record the preference that the cost shows.
 When a principle and an invariant disagree, the invariant wins.
 
 ## Account for the strengths and limits of both parties
@@ -60,14 +63,21 @@ Rewrite it as intent that can guide work now, or keep it in the proposal and wor
 Do not delay the canon edit until implementation.
 A **Planned** invariant still belongs in canon because it binds new work before existing code satisfies it.
 
-## Learn from avoidable questions
+## Keep looking for chances to learn
 
+Canon improves through the work, not only in sessions set aside to write it.
+The seams skills watch for moments when canon could have said more, and suggest what they find without waiting to be asked.
+The operator still accepts every change before it enters canon.
+
+Two moments matter most.
 Some questions have to reach the operator, because nobody can predict every problem before work starts.
 For example, a change can break an unrelated test or expose an assumption elsewhere in the code.
 Other questions are avoidable, because canon already held the answer or should have held it.
-After each question reaches the operator, ask whether canon could have answered it.
-If canon could have answered it, propose the principle, non-goal, or invariant that would have answered it.
-If canon couldn't have answered it, keep the answer on the work item and don't turn a single case into a rule.
+And when the operator makes a decision, its reason may apply beyond the case at hand.
+
+After each question or decision, ask whether canon could have answered it or should answer the next one like it.
+If so, propose the principle, non-goal, or invariant that would.
+If not, keep the answer on the work item and don't turn a single case into a rule.
 
 ## Build in small parts that the operator can use early
 
