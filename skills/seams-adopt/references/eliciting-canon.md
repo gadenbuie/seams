@@ -29,7 +29,7 @@ A broad, open question is the fallback for when the record has nothing to point 
 Then build the question from the operator's request instead of asking "what is your vision?".
 
 Each question below is a template to fill with the case you found.
-The method named after each question is where it comes from, and "Produces" says what the answer tends to yield.
+Where a question names a method, use what the method does to adapt the question, and "Produces" says what the answer tends to yield.
 
 ## Questions for the vision
 
@@ -37,17 +37,14 @@ Ask about purpose, the users, the people the project affects without using it di
 A non-goal is something a reasonable user might expect, which separates it from a goal stated in the negative.
 
 1. "The first commit and the README say this project started to \<purpose found>.
-   What was happening when you decided to build it?" Method: the [switch interview](https://jobstobedone.org/switch-interview/) of Bob Moesta, which walks backward through one real event.
+   What was happening when you decided to build it?" Method: the switch interview, which works through the concrete events of one real choice.
    Produces: purpose.
 1. "\<Issue or discussion> shows someone using \<feature> to \<task>.
-   What were they doing before this existed?" Method: the advice in Rob Fitzpatrick's [The Mom Test](https://www.momtestbook.com/) to ask about specifics in the past instead of opinions about the future, and the switch interview.
-   Produces: users and outcomes.
+   What were they doing before this existed?" Produces: users and outcomes.
 1. "\<Issue> asked for \<thing a reasonable user might expect>, and nothing in the project does it.
-   Is that a decision?" Method: non-goals in Malte Ubl's [Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/) and the [no-gos](https://basecamp.com/shapeup/1.5-chapter-06) of Shape Up.
-   Produces: non-goals.
+   Is that a decision?" Produces: non-goals.
 1. "\<Issue or pull request> asked for \<change>, and it was closed without merging.
-   What made you say no?" Method: mining decisions from the project's record, with the specific past case of The Mom Test.
-   Produces: non-goals and principle candidates.
+   What made you say no?" Produces: non-goals and principle candidates.
 
 ## Walk through a real decision
 
@@ -65,20 +62,18 @@ The walkthrough follows the order of the [Critical Decision Method](https://doi.
 1. "What would have had to be different for you to choose the other option?" Method: Critical Decision Method, the "what if" pass.
    Produces: the limits of a principle, or an invariant candidate when the answer is "nothing".
 1. "Why did that matter?" asked at most twice, and "What did you give up, and why was that the right loss?" Stop asking when the answer names an outcome the vision already holds.
-   Method: laddering, from Reynolds and Gutman, with the single decision's cost from the Y-statement in Zdun, Capilla, Tran, and Zimmermann's [Sustainable Architectural Design Decisions](https://doi.org/10.1109/MS.2013.97).
+   Method: laddering, which moves from a concrete choice to the value behind it.
    Produces: a link from a principle to the vision, and the cost that shows the real preference.
 
 Then use these to find more candidates, one at a time, each built around a case in the record:
 
 1. "In \<review>, you asked a contributor to change \<thing>.
-   What would a new contributor or an agent get wrong here that you'd catch right away?" Method: the knowledge audit in Militello and Hutton's [Applied Cognitive Task Analysis](https://doi.org/10.1080/001401398186108), which asks why a task is hard for someone inexperienced.
+   What would a new contributor or an agent get wrong here that you'd catch right away?" Method: the knowledge audit, which asks why a task is hard for someone inexperienced.
    Produces: invariant or principle candidates.
 1. "\<Commit> reverted \<change>.
-   What did it break?" Method: Critical Decision Method, past behavior.
-   Produces: invariant candidates.
+   What did it break?" Produces: invariant candidates.
 1. "In \<pull request>, you chose \<A> over \<B>.
    Is that a reason you'd still give, or was it specific to that moment?" Show the record, not a drafted rule.
-   Method: mining decisions from the record, with the limits of self-explanation described in Nisbett and Wilson's [Telling more than we can know](https://doi.org/10.1037/0033-295X.84.3.231).
    Produces: a separation of a standing principle from a one-off choice.
 1. Optional: "Of \<three pull requests>, which two are alike, and how does the third differ?" Choose the three from the record.
    Method: one comparison from George Kelly's repertory grid, without the full grid or its ratings.
@@ -109,8 +104,6 @@ Ask one more question about a real case, or leave the statement out until a deci
 
 - Ask about real cases before hypothetical ones.
   People describe themselves as who they want to be, so an answer about a real decision counts for more than a statement about the future.
-- Show no draft before the operator answers.
-  A question that names what happened is not a draft, because it leaves the reason to the operator.
 - Read back as a choice between alternatives, e.g., "Is it A, or is it B?", instead of asking "does this look right?", because agreeing is easier than disagreeing, especially with an interviewer present.
   Offer the alternatives in the operator's terms and in their natural order, and give a recommendation separately only when the operator asks for one.
 - Keep each question short, one at a time, and let the operator skip it.
