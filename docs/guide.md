@@ -35,6 +35,13 @@ It writes down judgment you would otherwise have to supply each time an agent as
 Principles record your standing preferences for decisions along the path from idea to implementation, such as structure, tools, errors, compatibility, and feature breadth or depth.
 Invariants bind every stage.
 
+A principle takes a side.
+It says which of two good things wins, e.g., "clear over clever", and a reasonable project could prefer the opposite.
+A statement nobody would argue with, e.g., "write correct code", isn't a principle yet.
+Asking what it costs shows the preference behind it, and that preference is what you record.
+An invariant is a rule you won't trade for any gain, and a reviewer can tell whether a change breaks it.
+A preference you would trade under some pressure is a principle, however firmly you hold it.
+
 Permission to act is a separate question from authority.
 An accepted proposal authorizes the work it describes.
 A note or a draft authorizes nothing.
@@ -414,9 +421,15 @@ The person or agent that answers it uses canon where possible and passes the rem
 Some questions have to reach you, because nobody can foresee every problem.
 For example, a change can break an unrelated test, or the code can turn out to rely on an assumption nobody wrote down.
 Other questions are avoidable, because canon held the answer or should have held it.
-After you answer a question, the agent asks whether canon could have answered it.
-If it could have, the agent proposes the principle, non-goal, or invariant that would have answered it.
+After you answer a question or make a decision, the agent asks whether canon could have answered it, or should answer the next one like it.
+If so, the agent proposes the principle, non-goal, or invariant that would have answered it.
 The aim is that fewer avoidable questions reach you over time.
+
+The same check covers decisions you make in conversation, e.g., while discussing a proposal.
+The agent notices whether your reason applies beyond the case at hand and has an opposite that a reasonable project could prefer.
+If it does, the agent offers to record the principle.
+If it doesn't, the answer stays on the work item, because one case isn't a rule.
+The agent only suggests, and you accept every change to canon.
 
 Every answer is recorded on the work item.
 A one-off answer stays there.
@@ -549,6 +562,9 @@ In every mode, `AGENTS.md` records where the homes are and which tracker the pro
 
 Start small. A new project needs a short `AGENTS.md`, a few lines of vision, and a tracker.
 Add principles and invariants when real decisions produce them.
+When the skill writes your vision, principles, and invariants with you, it asks questions and drafts only from your answers.
+It reads the project's history first, so it can ask about specific decisions, e.g., a pull request that was closed without merging, and leave the reasons to you.
+You can skip any question, and nothing enters canon until you accept it.
 Create individual design overviews when the system has connections, constraints, or reasoning that code and user documentation can't explain cheaply on their own.
 
 What you commit is your choice.
