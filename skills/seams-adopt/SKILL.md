@@ -162,8 +162,11 @@ Leave out feature lists, architecture essays, and anything already in canon.
 1. Choose the design root with the operator using the rules above.
 1. With the operator, write `<design-root>/vision.md`: purpose, users, outcomes, and non-goals.
    A few lines is enough.
+   Ask before you draft.
+   Read "Prepare before asking" and "Questions for the vision" in `<skills>/seams-adopt/references/eliciting-canon.md` first, and write only from the operator's answers.
 1. Add `principles.md` and `invariants.md` only if the operator already holds principles or rules.
    Do not fill them with guesses.
+   To find them, follow "Walk through a real decision" and "Sort what comes out" in `<skills>/seams-adopt/references/eliciting-canon.md`.
 1. Write `<design-root>/index.md` as a short index of the canon files and overviews.
    Create `overviews/index.md`, but don't write individual overviews before there is a design to explain.
 1. Choose a tracker with the operator.
@@ -193,16 +196,21 @@ The mode bounds the move: preserve useful existing documents and active work in 
 Sort statements, not files.
 One document often mixes several types.
 
-| What the statement is                                 | Where it goes                                                                                                                            |
-| :---------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
-| Purpose, direction, users, non-goals                  | `vision.md`                                                                                                                              |
-| A reusable way of choosing between options            | `principles.md`                                                                                                                          |
-| A rule a reviewer would reject a change for breaking  | `invariants.md` (mark it **Planned** if the code doesn't follow it yet)                                                                  |
-| A plan, idea, or option that was never accepted       | `.agents/plans/` or a proposal, as memory                                                                                                |
-| Short-lived research, experiments, and background     | The notes home, once the operator confirms it                                                                                            |
-| The reasoning behind a past decision                  | The proposal or record it came from; turn it into a principle if it applies widely                                                       |
-| Selected scope, status, sequence, hand-offs           | The tracker                                                                                                                              |
-| A description of current behavior or system structure | Check it against the code and tests, then keep it in its owning user document or design overview. Fix or remove prose that misstates it. |
+| What the statement is                                                   | Where it goes                                                                                                                            |
+| :---------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| Purpose, direction, users, non-goals                                    | `vision.md`                                                                                                                              |
+| A way of choosing between options that has an acceptable opposite       | `principles.md`                                                                                                                          |
+| A rule the project won't trade for any gain, which a reviewer can check | `invariants.md` (mark it **Planned** if the code doesn't follow it yet)                                                                  |
+| A plan, idea, or option that was never accepted                         | `.agents/plans/` or a proposal, as memory                                                                                                |
+| Short-lived research, experiments, and background                       | The notes home, once the operator confirms it                                                                                            |
+| The reasoning behind a past decision                                    | The proposal or record it came from; turn it into a principle if it applies widely                                                       |
+| Selected scope, status, sequence, hand-offs                             | The tracker                                                                                                                              |
+| A description of current behavior or system structure                   | Check it against the code and tests, then keep it in its owning user document or design overview. Fix or remove prose that misstates it. |
+
+A statement whose opposite no project would choose, e.g., "write correct code", is a platitude, not a principle.
+Rewrite it as the ranking its cost shows, or drop it.
+"Sort what comes out" in `<skills>/seams-adopt/references/eliciting-canon.md` gives the acceptable-opposite test and the floor question that separates a principle from an invariant.
+Decisions the operator made but never wrote down, which show in merged pull requests, closed issues, and history, are sorted the same way, and the guide says how to find them ("Prepare before asking").
 
 Present the sorted list to the operator before moving anything.
 In a workflow-only adoption, the proposal and plan rows point at the project's existing homes, and the homes keep their names and formats.
