@@ -101,6 +101,8 @@ Before asking the operator to accept, rework the proposal so it is easy to check
    A **Planned** invariant is different: it enters canon at acceptance and binds new work before existing code satisfies it.
 
 1. **Turn decisions into principles where you can.** If a rejected option or an agreed choice rests on a reason that applies beyond this proposal, write the reason as a principle.
+   A principle has an opposite that a reasonable project could prefer, as the opening text of `docs/design/principles.md` says.
+   If the reason has none, write the ranking its cost shows, or treat it as an invariant candidate when the operator would not trade it for any gain.
 
 1. **Write the canon changes out exactly,** as the text you would add or replace in each canon file at acceptance.
    Explain in the proposal that these changes take effect at acceptance because they record the intent that will guide the next stages.

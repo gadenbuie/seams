@@ -53,6 +53,9 @@ Use `<skills>/seams-document/references/documentation.md` for documentation chec
   Ask the operator whether to reverse or amend the accepted intent.
 - Canon that describes behavior the code doesn't have, or no longer has.
 - Principles that recent decisions contradict without saying so.
+- Principles with no acceptable opposite, meaning no reasonable project could prefer the other side, e.g., "write correct code".
+  Propose rewording each as the ranking its cost shows, e.g., "clear over clever", or moving it to the invariants if the operator would not trade it for any gain.
+  This finds work for a later canon cleanup, and the operator accepts every change.
 
 ### Documentation drift and growth
 
@@ -77,6 +80,9 @@ Use `<skills>/seams-document/references/documentation.md` for documentation chec
 
 - Repeated decisions on work items or in proposals that follow the same reasoning.
   Propose the principle that would have made them.
+- Decisions the operator made since the last reconcile, e.g., in proposals, work items, and merged changes, whose reasons would answer future questions.
+  Propose the principle each one implies, and apply the acceptable-opposite test: a reasonable project could prefer the opposite.
+  When none could, ask what the decision cost and propose the ranking the cost shows.
 - Questions that reached the operator during recent work, where canon could have given the answer.
   Propose the principle, non-goal, or invariant that would have answered each one.
   Leave one-off answers on their work items.
