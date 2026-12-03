@@ -1,17 +1,17 @@
 # Draw canon out of the operator
 
 Use this guide when adoption writes `vision.md`, `principles.md`, or `invariants.md`, or sorts an existing project's statements into them.
-It says how to find out what the operator already holds and how to sort the answers.
-It does not write canon for the operator, and the operator accepts every change to canon.
+It tells you how to find out what the operator already holds and how to sort the answers.
+Do not write canon for the operator.
+The operator accepts every change to canon.
 
 The operator can skip any question.
-The guide sets no session length, and it asks for no scores, weights, or rankings of numbers.
+Set no session length, and ask for no scores, weights, or rankings of numbers.
 Ask a few questions for each canon file, and stop when the operator has nothing more to say.
 
-The agent's limit is the reason for the order below.
-An agent writes quickly, so it is tempted to draft canon and ask for approval, and the first wording the operator sees tends to become the operator's answer.
-The operator's limit is that much of their judgment is used without being stated, and some of it forms only when they are asked.
-So the agent asks first, from real cases, and drafts only from the operator's own words.
+You write quickly, so you are tempted to draft canon and ask for approval, and the first wording the operator sees tends to become the operator's answer.
+Much of the operator's judgment is used without being stated, and some of it forms only when they are asked.
+So ask first, from real cases, and draft only from the operator's own words.
 
 ## Prepare before asking
 
