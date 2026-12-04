@@ -247,7 +247,7 @@ export function agentInstructions(
     mode.path,
     ...(report?.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
     "",
-    "Next step: run `seams skills get seams-adopt` now. Read the skill before continuing adoption in this session. Consult its references only as needed.",
+    "Next step: run `seams skills get seams-adopt` now. Read the skill before continuing adoption in this session. Consult its references as needed.",
     adoptionSkillAccess,
   ].join("\n");
 }

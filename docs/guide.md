@@ -511,7 +511,7 @@ At a terminal, `init` asks whether to install for this project, install globally
 It asks which agent harnesses to install for only after you choose a scope.
 With `--install-skills`, the scope question defaults to project and still offers skip, and an explicit `--scope` skips the question.
 
-Either way, `init` tells the agent to run `seams skills get seams-adopt` and read the skill before continuing, with references read only as needed.
+Either way, `init` tells the agent to run `seams skills get seams-adopt` and read the skill before continuing, with references read as needed.
 It names the adoption mode you selected, whether or not skills were installed.
 If you ran `init` with `npx` or `npm exec`, keep the same package argument so the agent reads from the same bundle.
 At project scope, an install leaves `seams-adopt` out of the installed copies, because the skill runs once.
