@@ -62,15 +62,4 @@ These checks don't show that seams works in another project, so also read the di
 
 ## Releasing the CLI
 
-Bump the version in `cli/package.json`, run `npm run docs:cli` to refresh the version in `docs/cli.md`, and run `npm install` at the repository root so `package-lock.json` moves with it.
-Commit all three with the version bump.
-Write release notes in a file, create an annotated tag that carries them, and push the tag:
-
-```sh
-git tag -a -F notes.md v<version>
-git push origin v<version>
-```
-
-`.github/workflows/release.yml` creates the GitHub Release from the tag message, and publishing the release triggers `.github/workflows/publish.yml`, which stages the package through npm trusted publishing.
-Approval needs 2FA, so tell the operator to approve the staged version with `npm stage approve <stage-id>`.
-The workflow run summary and `npm stage list` both report the stage id.
+The release procedure lives in [.github/RELEASE.md](.github/RELEASE.md), next to the workflows it describes.
