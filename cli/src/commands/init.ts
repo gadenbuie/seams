@@ -247,7 +247,7 @@ export function agentInstructions(
     mode.path,
     ...(report?.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
     "",
-    "Next step: run `seams skills get seams-adopt` now. Read the full skill and its references before continuing adoption in this session.",
+    "Next step: run `seams skills get seams-adopt` now. Read the skill before continuing adoption in this session. Consult its references only as needed.",
     adoptionSkillAccess,
   ].join("\n");
 }
@@ -276,7 +276,7 @@ export function humanNextSteps(
     "Next steps: ask your agent to read and follow the bundled `seams-adopt` skill.",
     ...(!dryRun ? ["Tell your agent you started adoption with `seams init` and pass along the adoption mode above."] : []),
     ...(report?.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
-    "Have your agent run `seams skills get seams-adopt` to read the skill and its references.",
+    "Have your agent run `seams skills get seams-adopt` to read the skill and consult its references as needed.",
     adoptionSkillAccess,
   ].join("\n");
 }

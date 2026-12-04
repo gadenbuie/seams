@@ -345,6 +345,7 @@ describe("seams init (agent mode)", () => {
     assert.ok(!existsSync(path.join(env.home, ".agents")), "no global skills were written");
     // The handoff still tells the agent how to read the skill.
     assert.match(result.stdout, /Next step: run `seams skills get seams-adopt` now/);
+    assert.match(result.stdout, /Consult its references only as needed/);
     assert.doesNotMatch(result.stdout, /^# Adopt seams$/m);
   });
 
