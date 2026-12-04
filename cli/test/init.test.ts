@@ -699,7 +699,7 @@ describe("seams init (human mode)", () => {
     await assert.rejects(scriptedDialog([]).promise, PromptAbortedError);
   });
 
-  it("human-mode next steps point at the seams-adopt skill", () => {
+  it("human-mode next steps tell the operator to pass the init context to seams-adopt", () => {
     const nextSteps = humanNextSteps({
       scope: "project",
       mode: "copy",
@@ -713,6 +713,7 @@ describe("seams init (human mode)", () => {
     });
     assert.match(nextSteps, /The seams skills are installed\./);
     assert.match(nextSteps, /ask your agent to run the `seams-adopt` skill/);
+    assert.match(nextSteps, /Tell your agent you started adoption with `seams init`/);
     assert.match(nextSteps, /seams skills get seams-adopt/);
   });
 });

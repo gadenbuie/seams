@@ -505,6 +505,8 @@ The first and last commands select the complete collection.
 Add `--dry-run` to any command to see its selection without writing files.
 At project scope, `init` leaves `seams-adopt` out of the installed copies and gives its full text to the running agent for this one setup.
 A global `init` keeps `seams-adopt` installed so it can serve many projects.
+When you start adoption with `seams init`, your `AGENTS.md` introduces the CLI, gives examples for browsing, searching, and reading project documents, and points to `seams quickstart`.
+Agents can still read the files directly.
 
 `seams install` accepts the same `--docs` and `--workflow` flags when you want to install skills without starting adoption. `seams skills install` also accepts repeated `--skill <name>` options for a custom selection or for explicit skills added to a group selection.
 For example:
