@@ -6,6 +6,9 @@ description: Read before planning or reviewing work, for the rules every project
 # Invariants
 
 An invariant is a rule that must hold.
+Another project could reasonably choose the opposite rule.
+A rule is an invariant here because the operator would not trade it for any gain elsewhere, and a reviewer can tell whether a change breaks it.
+A preference the operator would trade under some pressure is a principle, however firmly the operator holds it.
 Every project that uses seams keeps the invariants below.
 A reviewer can reject a change, a plan, or a proposal that breaks one of them.
 

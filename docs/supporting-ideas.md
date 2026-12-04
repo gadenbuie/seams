@@ -188,13 +188,86 @@ A model is not a human reader, so the transfer is about reducing needless readin
 
 ## 8. Learning from questions
 
-seams asks, after each question reaches the operator, whether canon could have answered it.
+seams keeps looking for chances to learn, both from questions that reach the operator and from decisions the operator makes.
 
 **Double-loop learning.** Chris Argyris's [Double Loop Learning in Organizations](https://hbr.org/1977/09/double-loop-learning-in-organizations) (1977), and his book with Donald Schön, *Organizational Learning* (1978), distinguish fixing an error within the existing rules from changing the rules that produced the error.
-In seams, answering a question on a work item is the first kind, and adding a principle so the question doesn't come back is the second kind.
+In seams, answering a question on a work item, or settling one decision, is the first kind, and adding a principle so the question doesn't come back, or so the next similar decision follows from it, is the second kind.
 Argyris studied people in organizations, and seams applies the distinction to a repository's canon.
 
-## 9. Review and feedback
+## 9. Drawing canon out of the operator
+
+seams asks agents to draw the vision, principles, and invariants out of the operator with specific questions about real decisions, and to test what comes out before it is written down.
+The methods come from interviewing research and from practitioners who write design principles.
+Entries marked "not read in full" rest on an abstract, a secondary summary, or a page that could not be fetched when the entry was checked, so the paraphrase there is weaker than a quotation would be.
+
+**Tenets with an acceptable opposite** (practitioner reports; not read in full).
+Phil Le-Brun's [Tenets: supercharging decision-making](https://aws.amazon.com/blogs/enterprise-strategy/tenets-supercharging-decision-making/) (AWS, 2023) says a useful tenet has an opposite that an organization could reasonably accept, and that this keeps obvious statements from becoming tenets.
+Joe Chung's [Tenets Provide Essential Guidance on Your Cloud Journey](https://aws.amazon.com/blogs/enterprise-strategy/tenets-provide-essential-guidance-on-your-cloud-journey/) (AWS, 2017) says a tenet takes a stand by caring more about one thing than another. seams takes the test and the warning against statements that carry no information.
+Both are blog posts, not an Amazon procedure, and no source tested the test empirically.
+
+**The same test for design principles** (practitioner reports).
+Jeremy Keith's [Design principles](https://adactio.com/journal/11620) (2016) asks whether you could imagine the exact opposite of a design principle being perfectly valid in a different organization or on a different project, and says that if not, the principle "may be too weak to be effective." Jared Spool's [Creating Great Design Principles](https://articles.centercentre.com/creating-design-principles/) (2011) asks across time instead of across projects: "Is it Something You Might Reverse in a Future Release?" The across-projects wording is Keith's, though the test is often credited to Spool.
+
+**Good values ranked differently** (practitioner essay and talk).
+Richard Gabriel's [The Rise of Worse is Better](https://www.dreamsongs.com/RiseOfWorseIsBetter.html) (1991) lists simplicity, correctness, consistency, and completeness, and describes two schools that differ in the order they put them, e.g., "It is slightly better to be simple than correct." Bryan Cantrill's [Platform as a reflection of values](https://www.youtube.com/watch?v=Xhx970_JKX4) (Node Summit, 2017) describes a conflict between two reasonable value systems (not read in full; the video could not be checked for this entry). seams takes that a single value word fails the test, while a ranking of two good values passes it.
+
+**"Even over" statements** (established practice).
+The Ready's [Prioritizing Your Priorities with Even/Overs](https://www.theready.com/podcast/episodes/bnw44-even-over-statements-how-to-prioritize-competing-priorities) (2020) describes statements that "put one good thing even over another good thing," and warns that a statement with "something that's completely negative" on one side is "not a real trade-off at all." The [Agile Manifesto](https://agilemanifesto.org/) (2001) uses the same form: "while there is value in the items on the right, we value the items on the left more." seams takes the ranking as the shape of a written principle.
+The Ready doesn't say where the form began.
+
+**Decisions that name their cost** (established practice; not read in full).
+The Y-statement in Zdun, Capilla, Tran, and Zimmermann's [Sustainable Architectural Design Decisions](https://doi.org/10.1109/MS.2013.97) (IEEE Software, 2013) ends by naming the downside the team accepts. seams takes this as the single-decision form of the same test.
+
+**The Critical Decision Method** (research; not read in full).
+Klein, Calderwood, and MacGregor's [Critical decision method for eliciting knowledge](https://doi.org/10.1109/21.31053) (1989) and Sieck and Klein's [Decision-Making](https://www.globalcognition.org/articles/sieck-AppCog07-decision-making.pdf) (2007) describe interviewing about one real incident in several passes: the person tells the incident, the interviewer builds a timeline of decision points and reads it back, each point is probed for cues, goals, and options, and a last pass asks what would have had to differ for another choice.
+Crandall and Getchell-Reiter's [study with nurses](https://doi.org/10.1097/00012272-199309000-00006) (1993) reports that the method drew out cues the nursing literature didn't yet contain. seams takes one or two real decisions, a read-back, the probes, and the "what if" question.
+The method assumes trained interviewers, hours per incident, and many experts, so an agent with one operator and a few minutes uses a light version.
+
+**Asking what a novice would get wrong** (established practice; not read in full).
+The knowledge audit in Militello and Hutton's [Applied Cognitive Task Analysis](https://doi.org/10.1080/001401398186108) (1998) asks what makes a task hard for an inexperienced person. seams takes the question as a quick way to find invariant candidates: what a new contributor or an agent would get wrong that the operator would catch at once.
+
+**Specific past behavior over opinions** (practitioner reports; not read in full).
+Rob Fitzpatrick's [The Mom Test](https://www.momtestbook.com/) (2013) advises asking about specific past events instead of opinions about the future.
+Bob Moesta's [switch interview](https://jobstobedone.org/switch-interview/) goes through concrete events of one real purchase, and says the reasons "emerge from the events if you keep asking what happened." seams takes that a principle stated in general terms is an aspiration until a past decision supports it.
+Both sources come from customer research, not from interviews about a project's own principles.
+
+**Choices over agreement** (established practice).
+Pew Research Center's [Writing Survey Questions](https://www.pewresearch.org/writing-survey-questions/) says agree and disagree questions invite acquiescence, which is "even more pronounced when there's an interviewer present," and recommends offering "a choice between alternative statements." seams takes that a read-back offers alternatives instead of asking "does this look right?" Pew writes about surveys of many people, and the comparison to one operator is a synthesis.
+
+**Constructed preferences and anchoring** (research).
+Lichtenstein and Slovic's [The Construction of Preference](https://doi.org/10.1017/CBO9780511618031.002) (2006) says that "in many situations we do not really know what we prefer; we must construct our preferences as the situation arises." Payne, Bettman, and Schkade's [Measuring constructed preferences](https://doi.org/10.1023/A:1007843931054) (1999) takes up how to measure preferences that form during the asking (not read in full).
+Tversky and Kahneman's [Judgment under Uncertainty](https://doi.org/10.1126/science.185.4157.1124) (1974) reports that estimates are pulled toward a starting value, including one suggested by how a problem is framed (not read in full).
+Jakesch and colleagues' [Co-Writing with Opinionated Language Models Affects Users' Views](https://doi.org/10.1145/3544548.3581196) (CHI 2023) had 1,506 participants write with an opinionated assistant and found that it changed what they wrote and their opinions in a later survey. seams takes from these that an agent's draft, shown first, can become the operator's principle.
+The agent asks before it drafts, drafts from the operator's own words, and offers alternatives when it shows a draft.
+This is an inference from laboratory and survey studies, not a tested rule for interviews.
+A question built around a real commit, pull request, or issue shows what happened and asks why, while a draft supplies the why, so the agent prepares specific questions from the project's record and leaves the reasons to the operator.
+
+**Laddering** (research and established practice).
+Reynolds and Gutman's [Laddering theory, method, analysis, and interpretation](https://www.jstor.org/stable/25169744) (1988) describes asking why something matters to move from concrete features to the values behind them (not read in full). van Rekom and Wierenga's [Means-end relations: hierarchies or networks?](https://repub.eur.nl/pub/189) (2002) found the means-end relations "symmetrical rather than asymmetrical," so a neat ladder is a simplification. seams takes one or two "why does that matter?" steps, which stop when the answer names an outcome already in the vision.
+
+**The limits of explaining one's own choices** (research; not read in full).
+Nisbett and Wilson's [Telling more than we can know](https://doi.org/10.1037/0033-295X.84.3.231) (1977) reports that people's accounts of why they chose as they did often come from implicit theories about their causes, not from observing their own thinking. seams takes that the operator's stated reason is a hypothesis, which the agent checks against the cues and options in the actual decision and against other decisions.
+
+**Mining decisions from issues and pull requests** (research).
+Bhat and colleagues' [Automatic extraction of design decisions from issue management systems](https://doi.org/10.1007/978-3-319-65831-5_10) (2017) treats issue trackers as a place where design decisions are recorded (not read in full).
+Shahbazian, Lee, Le, and Medvidovic's [Uncovering Architectural Design Decisions](https://arxiv.org/abs/1704.04798) (2017) says that rationale "is usually missing or, at best, implicit." Viviani and colleagues' [Locating latent design information in developer discussions](https://doi.org/10.1109/TSE.2019.2924006) studies design information in pull request discussions (not read in full).
+Mahadi, Tongay, and Ernst's [Cross-Dataset Design Discussion Mining](https://arxiv.org/abs/2001.01424) (SANER 2020) reports that design talk is a minority of a corpus, about 14 percent on average across earlier studies, and that classifiers trained on one dataset often do not work well on another.
+Tsay, Dabbish, and Herbsleb's [Let's talk about it](https://doi.org/10.1145/2635868.2635882) (2014) studies how discussion shapes the evaluation of pull requests (not read in full). seams takes that the record shows which decisions to ask about, including rejected changes as a source of non-goals, and that the operator supplies the reasons the record lacks.
+The studies mine records automatically, and seams has an agent read a record and ask a person.
+
+**Non-goals** (practitioner reports and established practice).
+Malte Ubl's [Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/) (2020) defines non-goals as things that "could reasonably be goals, but are explicitly chosen not to be goals." Shape Up's [no-gos](https://basecamp.com/shapeup/1.5-chapter-06) are "anything specifically excluded from the concept." seams takes the test that a non-goal is something a reasonable user might expect, which separates it from a negated goal.
+
+**The repertory grid** (research; not read in full).
+George Kelly's *The Psychology of Personal Constructs* (1955) draws out a person's own distinctions by asking how two of three elements are alike and how they differ from the third.
+Kirk and Blincoe's [study with software practitioners](https://doi.org/10.1145/3463274.3463841) (2021) applied the grid to software work. seams takes one optional comparison, with the three decisions chosen by the agent from the project's record, and leaves out the full grid and its ratings.
+
+**Where the comparison stops.** No source tested the acceptable-opposite test.
+A rule can have an acceptable opposite in another project and still be an invariant in this one, so the test filters platitudes and doesn't by itself place the line between a principle and an invariant.
+The interview methods assume trained interviewers and many experts.
+The constructed-preference result is an inference from laboratory and survey studies, not a tested rule for interviews.
+
+## 10. Review and feedback
 
 **Inspection.** Michael Fagan's [Design and Code Inspections to Reduce Errors in Program Development](https://dl.acm.org/doi/10.1147/sj.153.0182) (1976) reported gains from inspections with defined roles, criteria, and follow-up.
 Badampudi, Unterkalmsteiner, and Britto's [survey of modern code review](https://dl.acm.org/doi/full/10.1145/3585004) (2023) covers more recent research. seams separates finding, fixing, and follow-up in the same way, and it reviews each unit independently.
@@ -207,7 +280,7 @@ The report shows associations in its surveyed population, not universal causes, 
 They include first-article inspection, the critical path method, the theory of constraints, Little's law, work-in-progress limits, weighted shortest job first, idempotent steps, and checkpoints.
 They were built for machines and people, and using them to schedule agents is a synthesis.
 
-## 10. Practice with coding agents
+## 11. Practice with coding agents
 
 Research on coding agents is still emerging.
 
@@ -236,7 +309,7 @@ They are anecdotes.
 - [Do agents.md files help coding agents?](https://news.ycombinator.com/item?id=48441589) includes reports that concrete commands help, and doubts about generated context files.
 - [Claude Code now reads AGENTS.md if there is no Claude.md](https://news.ycombinator.com/item?id=49760187) includes an argument for small tasks that can be checked quickly.
 
-## 11. What seams adds
+## 12. What seams adds
 
 seams combines older ideas for one setting, an operator working with coding agents:
 
@@ -249,7 +322,7 @@ seams combines older ideas for one setting, an operator working with coding agen
 - The operator's effort goes into proposals and canon, and agents plan and carry out the work.
 - The planner gives the operator a read-back and gives implementers units of work.
 - Agents coordinate only through artifacts, so any agent can continue any other agent's work.
-- Questions that reach the operator are used to improve canon.
+- Questions that reach the operator and decisions the operator makes are used to improve canon, and agents draw canon out of the operator with specific questions about real decisions.
 - Work lands in small parts that the operator can try.
 
 The combination is a set of hypotheses.
