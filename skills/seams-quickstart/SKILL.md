@@ -24,7 +24,7 @@ The skills carry the procedures, and this text only points at sources of truth; 
 - **Design overviews** live in `docs/design/overviews/`: maintained explanations of the current system.
   They are memory, not canon, so check their claims against the code and tests.
 - **Proposals** live in `.agents/proposals/`: ideas and decisions worked out with the operator.
-  A proposal authorizes nothing until its status is accepted.
+  A proposal has no authority until its status is accepted.
 - **Plans** live in `.agents/plans/`: analysis and context for linked work.
   They carry working weight only and never change direction on their own.
 - **Notes** live in `_dev/notes/`: experiments, research, and background.

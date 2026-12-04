@@ -71,7 +71,7 @@ function locationsBlock(project: Project): string {
     "  They are memory, not canon, so check their claims against the code and tests.",
     project.disabled.has("proposals")
       ? disabled("proposals", "Proposals")
-      : `- **Proposals** live in ${home("proposals")}: ideas and decisions worked out with the operator.\n  A proposal authorizes nothing until its status is accepted.`,
+      : `- **Proposals** live in ${home("proposals")}: ideas and decisions worked out with the operator.\n  A proposal has no authority until its status is accepted.`,
     project.disabled.has("plans")
       ? disabled("plans", "Plans")
       : `- **Plans** live in ${home("plans")}: analysis and context for linked work.\n  They carry working weight only and never change direction on their own.`,

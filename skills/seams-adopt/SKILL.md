@@ -49,7 +49,7 @@ Determine the mode from the evidence, in this order:
 1. When the evidence cannot distinguish the mode, e.g., a custom selection of explicit skills or no installed skills at all, ask the operator which mode the project uses instead of guessing.
 
 Do not add a mode file or a manifest entry for the mode.
-Keep the mode in the adoption report and make the chosen hand-off clear in `AGENTS.md`, whether or not the installer recorded a skill selection.
+Keep the mode in the adoption report and record the mode's hand-off line in `AGENTS.md` when the mode has one, whether or not the installer recorded a skill selection.
 Let the mode guide every step below.
 
 ## Agree before you write
@@ -153,14 +153,16 @@ When the project already has an `AGENTS.md`, follow its established patterns ins
 Keep the file token efficient, because every agent session loads it.
 Orient and constrain only: advice that matters to one role, e.g., advice only a planner needs, belongs in the skills.
 Point to sources of truth instead of restating them, so linking to canon beats repeating canon.
+Write each line as an instruction to the agent, not a description of the project: "Use `.agents/proposals/` for proposals; they have no authority until accepted", not "Proposals live in `.agents/proposals/` and authorize nothing until accepted".
 
 Include:
 
 - one or two sentences on what the project is;
-- where canon lives, and the rule that only the operator changes it;
+- where canon lives, and that canon changes only with the operator's approval;
 - where design overviews and user documentation live;
-- the local notes home, described as a scratch pad for short-lived work;
-- the rule that documents in ignored locations stay uncommitted;
+- use the proposals home for proposals and the plans home for plans; a proposal has no authority until it is accepted;
+- keep ephemeral notes in the notes home, the scratch pad for short-lived work;
+- respect `.gitignore`: never force-add a document it ignores;
 - the manifest `.agents/seams.json` as the machine-readable record of the documentation homes;
 - the tracker, and the `seams-track` reference to use;
 - setup and check commands;
@@ -174,11 +176,11 @@ For example:
 > If `seams` is not on your PATH, use `npx @grrrck/seams` or read the files directly.
 > Run `seams quickstart` for a short introduction.
 
-The work hand-off lines follow the installation mode:
+The installation mode adds at most one hand-off instruction, written like the lines above and never as a description of the workflow:
 
-- documentation-only: where proposals and plans live, that they authorize nothing until accepted, and that ready tracker items go to the project's existing implementation process;
-- workflow-only: where ready work comes from, how the project's existing decision process receives unresolved direction, and that implementation goes through `seams-route` or `seams-work`;
-- complete: where proposals and plans live, and that they authorize nothing until accepted.
+- documentation-only: send ready tracker items to the project's existing implementation process;
+- workflow-only: where ready work comes from, where unresolved direction goes, and that implementation runs through `seams-route` or `seams-work`;
+- complete: no hand-off line; the homes above and the tracker carry the flow.
 
 When a line names a seams skill that is not installed, add how to get it (`seams skills get <name>`) or leave the skill out.
 Leave out feature lists, architecture essays, and anything already in canon.
@@ -295,7 +297,7 @@ When no pattern exists, ask the operator, and present the defaults as advice the
 Record the operator's answers in `.gitignore` as ordinary file edits.
 Every path that stays out of the repository gets one ignore rule with a short comment naming what it is and why it stays local.
 Add ignore rules for no other paths.
-Documents in ignored locations stay uncommitted, and the ignore rules let future agents see which homes are local without asking.
+Agents respect `.gitignore` and do not force-add ignored documents, and the ignore rules let future agents see which homes are local without asking.
 
 ## Output
 

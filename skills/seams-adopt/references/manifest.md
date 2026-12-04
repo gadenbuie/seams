@@ -1,7 +1,7 @@
 # Write the manifest
 
 Write the project manifest after the operator chooses the documentation homes.
-The manifest is `.agents/seams.json`, tracked in Git, and it is the machine-readable record of where each document type lives. `AGENTS.md` still states the authority rules every agent needs, e.g., that only the operator changes canon; the manifest records the homes themselves.
+The manifest is `.agents/seams.json`, tracked in Git, and it is the machine-readable record of where each document type lives. `AGENTS.md` still states the authority rules every agent needs, e.g., that canon changes only with the operator's approval; the manifest records the homes themselves.
 
 The CLI is optional.
 Every step below also works with ordinary file edits when the CLI is not installed.

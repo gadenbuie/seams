@@ -568,11 +568,11 @@ It keeps the project's existing proposal and plan homes when they exist, but doe
 The manifest records those existing homes and sets an unused proposal or plan home to `null`.
 In every mode, `AGENTS.md` records where the homes are and which tracker the project uses.
 
-`AGENTS.md` also records the selected mode's process hand-off:
+`AGENTS.md` also records the selected mode's process hand-off as an instruction, not a description of the workflow:
 
-- Documentation-only adoption points ready tracker items to the project's existing implementation process.
-- Workflow-only adoption says where ready work comes from, sends unresolved direction to the existing decision and planning process, and points implementation to `seams-route` or `seams-work`.
-- Complete adoption keeps the connected path from proposals and plans through the tracker to implementation.
+- Documentation-only adoption instructs agents to send ready tracker items to the project's existing implementation process.
+- Workflow-only adoption instructs agents where ready work comes from, where unresolved direction goes, and to run implementation through `seams-route` or `seams-work`.
+- Complete adoption needs no hand-off line; the homes and the tracker carry the connected path from proposals and plans through the tracker to implementation.
 
 Start small. A new project needs a short `AGENTS.md`, a few lines of vision, and a tracker.
 Add principles and invariants when real decisions produce them.
