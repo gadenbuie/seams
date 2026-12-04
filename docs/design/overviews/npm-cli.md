@@ -27,7 +27,8 @@ It never decides how work gets done.
 ## Plain-text output is Markdown
 
 Plain text follows the principle *Format plain-text output as Markdown*: wherever reasonable, a command prints its results as Markdown, and a reader parses the output the same way they parse any seams document.
-The shape comes from shared helpers in `cli/src/output.ts`, covered by `cli/test/output.test.ts`: `markdownHeading` prints a `##` group heading with a fixed label from the code, so document text cannot inject structure, `markdownBullet` prints one list item that begins with the value that anchors it, a backticked path or `path:line` where there is one, `referenceGroupLines` prints the grouped reference report `impact` and `reconcile` share with at most two bullet levels, and a table helper covers the truly rectangular data such as the install report's target list.
+The shape comes from shared helpers in `cli/src/output.ts`, covered by `cli/test/output.test.ts`: `markdownHeading` prints a `##` group heading with a fixed label from the code, so document text cannot inject structure, `markdownBullet` prints one list item that begins with the value that anchors it, a backticked path or `path:line` where there is one, `referenceGroupLines` prints the grouped reference report `impact` and `reconcile` share with at most two bullet levels, and a table helper covers the truly rectangular data such as skipped or failed install targets.
+Successful installs list unique skill names and destination directories instead of printing one row per target, and JSON retains every target.
 
 `find` prints a `#` heading for each result type and a `##` heading for each document with matches.
 All of a document's excerpts share one fenced code block, and each excerpt starts with its source line number and `|`.
