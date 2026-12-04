@@ -153,7 +153,8 @@ When adoption started with `seams init`, either through its agent handoff or bec
 Otherwise, omit it.
 For example:
 
-> Use `seams list`, `seams find <query>`, and `seams read <path>` to browse, search, and read design and memory documents.
+> Run `seams quickstart` for the project's documentation homes and CLI guide.
+> For example, use `seams list`, `seams find <query>`, or `seams read <path>` to browse, search, or read design and memory documents.
 > Run these commands via `npx @grrrck/seams` if needed, or read the files directly.
 
 The work hand-off lines follow the installation mode:
