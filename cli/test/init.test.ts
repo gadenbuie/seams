@@ -558,7 +558,7 @@ describe("seams init (agent mode)", () => {
     assert.match(complete, /^Adoption mode: complete\.$/m);
     assert.match(complete, /`seams-route` and `seams-work`/);
 
-    const both = modeLines(instructions(["--docs", "--workflow"]));
+    const both = instructions(["--docs", "--workflow"]);
     assert.match(both, /^Installed skill selection: complete\.$/m);
     assert.match(both, /^Adoption mode: complete\.$/m);
   });
