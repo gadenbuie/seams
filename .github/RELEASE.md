@@ -15,7 +15,7 @@ Cutting a release of `@grrrck/seams` has five steps: bump the version, check, co
    git push origin v<version>
    ```
 
-   A push of a `v*` tag runs `.github/workflows/release.yml`, which creates the GitHub Release with the tag message as the notes and a Full Changelog link to the previous tag. Publishing the release triggers `.github/workflows/publish.yml`, which builds and tests the tagged commit and stages the package through npm trusted publishing. Nothing goes live in this step: the version waits in the npm stage queue.
+   Pushing the tag runs both workflows. `.github/workflows/release.yml` creates the GitHub Release with the tag message as the notes and a Full Changelog link to the previous tag. `.github/workflows/publish.yml` builds and tests the tagged commit and stages the package through npm trusted publishing; it listens for the tag push directly because GitHub does not fire release events for releases a workflow created with the default token. Nothing goes live in this step: the version waits in the npm stage queue.
 
 5. Approval is the only step that needs the operator: approve the staged version with 2FA, either on npmjs.com under the package's Staged Packages or with `npm stage approve <stage-id>`. The workflow run summary and `npm stage list` both report the stage id.
 

@@ -1,4 +1,12 @@
-# Stage @grrrck/seams for publishing when a GitHub Release is published.
+# Stage @grrrck/seams for publishing when a version tag is pushed, or when a
+# GitHub Release is published.
+#
+# The tag push is the path the release flow uses: pushing a v* tag also runs
+# `.github/workflows/release.yml`, which creates the GitHub Release. The
+# release event is kept so a manually created release still stages, but a
+# release created by release.yml cannot trigger it: GitHub does not fire
+# events for actions taken with the default GITHUB_TOKEN, to prevent
+# workflow recursion.
 #
 # The version does not go live here: `npm stage publish` puts it in the stage
 # queue, and a maintainer approves it with 2FA (npmjs.com → the package →
@@ -31,6 +39,9 @@
 name: Publish @grrrck/seams
 
 on:
+  push:
+    tags:
+      - "v*"
   release:
     types: [published]
   # Manual runs re-check a release without publishing, and let you retry a
@@ -46,7 +57,7 @@ on:
         default: true
 
 concurrency:
-  group: publish-${{ github.event.release.tag_name || inputs.tag }}
+  group: publish-${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -63,11 +74,14 @@ jobs:
         id: release
         env:
           EVENT_TAG: ${{ github.event.release.tag_name }}
+          # Push events here are always tag pushes; workflow_dispatch runs on
+          # the default branch, where ref_name is a branch name.
+          PUSH_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
           INPUT_TAG: ${{ inputs.tag }}
           IS_PRERELEASE: ${{ github.event.release.prerelease }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          tag="${EVENT_TAG:-$INPUT_TAG}"
+          tag="${EVENT_TAG:-${PUSH_TAG:-$INPUT_TAG}}"
           if [ -z "$tag" ]; then
             echo "::error::No release tag to publish."
             exit 1
@@ -75,7 +89,9 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
           # A GitHub pre-release goes to the `next` dist-tag, never `latest`.
-          if [ "$IS_PRERELEASE" = "true" ]; then
+          # On a release event GitHub reports it; on a tag push a pre-release
+          # suffix in the tag marks it.
+          if [ "$IS_PRERELEASE" = "true" ] || [[ "$tag" == *-* ]]; then
             echo "dist_tag=next" >> "$GITHUB_OUTPUT"
           else
             echo "dist_tag=latest" >> "$GITHUB_OUTPUT"
