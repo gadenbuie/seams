@@ -334,6 +334,8 @@ describe("seams init (agent mode)", () => {
     const result = run(env, ["init", "--agent"]);
 
     assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Start a seams adoption conversation with the operator/);
+    assert.match(result.stdout, /get approval before writing, moving, or rewriting project files/);
     assert.match(result.stdout, /Adoption mode: complete\./);
     assert.match(result.stdout, /Project installs deliberately leave out `seams-adopt`/);
     assert.match(result.stdout, /Next step: run `seams skills get seams-adopt` now/);

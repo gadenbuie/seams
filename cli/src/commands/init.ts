@@ -236,6 +236,9 @@ function installStatusLine(report: InstallReport): string {
 export function agentInstructions(report: InstallReport, selection: InitSelection): string {
   const mode = SELECTION_MODES[selection];
   return [
+    "Start a seams adoption conversation with the operator. Agree on where project decisions and design explanations live and how work is tracked.",
+    "Read the project's existing instructions and files first. Explain what you propose to change and get approval before writing, moving, or rewriting project files.",
+    "",
     installStatusLine(report),
     "",
     `Installed skill selection: ${SELECTION_LABELS[selection]}.`,
