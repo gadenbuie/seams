@@ -149,6 +149,13 @@ Include:
 - setup and check commands;
 - safety limits, e.g., what agents must never run or touch.
 
+When adoption started with `seams init`, either through its agent handoff or because the operator says they used it to start adoption, add one short line about the CLI.
+Otherwise, omit it.
+For example:
+
+> Use `seams list`, `seams find <query>`, and `seams read <path>` to browse, search, and read design and memory documents.
+> Run these commands via `npx @grrrck/seams` if needed, or read the files directly.
+
 The work hand-off lines follow the installation mode:
 
 - documentation-only: where proposals and plans live, that they authorize nothing until accepted, and that ready tracker items go to the project's existing implementation process;

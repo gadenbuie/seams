@@ -287,6 +287,7 @@ export function humanNextSteps(report: InstallReport): string {
       : "The seams skills are installed.",
     "",
     "Next steps: ask your agent to run the `seams-adopt` skill.",
+    ...(report.dryRun ? [] : ["Tell your agent you started adoption with `seams init`."]),
     "It guides adopting seams in this project. Your agent can read the skill without an installation,",
     "with `seams skills get seams-adopt`.",
   ].join("\n");
