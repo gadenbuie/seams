@@ -1,6 +1,6 @@
 /**
- * `seams init`: install the skills bundled with the running package and hand
- * adoption to the agent (the proposal's "`init` and `install`" section).
+ * `seams init`: hand adoption to the agent and optionally install skills
+ * bundled with the running package.
  *
  * The skills a project-scope install selects: every bundled skill except
  * `seams-adopt`, which runs once in a project and remains available through
@@ -8,16 +8,13 @@
  * home install serves many projects. `seams skills install` still installs
  * every bundled skill when a user asks for it explicitly.
  *
- * Agent mode is noninteractive: it installs the skills for the detected
- * harnesses (as `seams install` does) and prints instructions to the running
- * agent to read `seams-adopt` from the bundle before continuing. The handoff
- * stays short so the next step stays visible. Agent mode never prompts, never
- * scaffolds canon, never writes the project manifest, and never migrates
+ * Agent mode is noninteractive. It prints instructions to read `seams-adopt`
+ * from the bundle before continuing, and installs only with `--install-skills`.
+ * It never prompts, scaffolds canon, writes the project manifest, or migrates
  * documents; all of that is `seams-adopt`'s work.
  *
- * Human mode asks for a scope and the target harnesses with
- * `node:readline/promises` (no new dependency), then installs and prints the
- * next step: ask your agent to read and follow the bundled skill.
+ * Human mode asks whether and where to install skills, and asks for target
+ * harnesses only when installing. It then hands adoption to the agent.
  *
  * Mode selection (the operator's decision recorded on seams#vd4k): a human
  * at a terminal always gets interactive mode, even when an installed harness
@@ -46,7 +43,7 @@ import type { Command, CommandContext } from "./index.ts";
 import { installExitCode, installPayload, installReportLines, parseScopeValue } from "./install.ts";
 
 const USAGE =
-  "Usage: seams init [--scope project|global] [--docs] [--workflow] [--dry-run] [--agent]";
+  "Usage: seams init [--install-skills] [--scope project|global] [--docs] [--workflow] [--dry-run] [--agent]";
 
 function usageError(message: string): number {
   process.stderr.write([message, USAGE, ""].join("\n"));
@@ -233,18 +230,22 @@ function installStatusLine(report: InstallReport): string {
 }
 
 /** Give the running agent the adoption mode and the command to read the skill. */
-export function agentInstructions(report: InstallReport, selection: InitSelection): string {
+export function agentInstructions(
+  report: InstallReport | undefined,
+  selection: InitSelection,
+  dryRun = false,
+): string {
   const mode = SELECTION_MODES[selection];
   return [
     "Start a seams adoption conversation with the operator. Agree on where project decisions and design explanations live and how work is tracked.",
     "Read the project's existing instructions and files first. Explain what you propose to change and get approval before writing, moving, or rewriting project files.",
     "",
-    installStatusLine(report),
+    report ? installStatusLine(report) : `${skippedInstallStatus(dryRun)} Do not install skills unless the operator asks.`,
     "",
-    `Installed skill selection: ${SELECTION_LABELS[selection]}.`,
+    `${report ? "Installed skill selection" : "Selected skill groups"}: ${SELECTION_LABELS[selection]}.`,
     `Adoption mode: ${mode.mode}.`,
     mode.path,
-    ...(report.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
+    ...(report?.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
     "",
     "Next step: run `seams skills get seams-adopt` now. Read the full skill and its references before continuing adoption in this session.",
     adoptionSkillAccess,
@@ -256,16 +257,25 @@ const adoptionSkillAccess = [
   "If your tool truncates long output, redirect the command's output to a temporary file and read it in sections.",
 ].join("\n");
 
+function skippedInstallStatus(dryRun: boolean): string {
+  return dryRun ? "Dry run: nothing was written. No skills were installed." : "No skills were installed.";
+}
+
 /** The next-steps text printed in human mode. */
-export function humanNextSteps(report: InstallReport): string {
+export function humanNextSteps(
+  report: InstallReport | undefined,
+  selection: InitSelection = "complete",
+  dryRun = report?.dryRun ?? false,
+): string {
   return [
-    report.dryRun
+    report?.dryRun
       ? "Dry run: nothing was written, so nothing is installed yet."
-      : "The seams skills are installed.",
+      : report ? "The seams skills are installed." : skippedInstallStatus(dryRun),
     "",
+    `Adoption mode: ${SELECTION_MODES[selection].mode}.`,
     "Next steps: ask your agent to read and follow the bundled `seams-adopt` skill.",
-    ...(report.dryRun ? [] : ["Tell your agent you started adoption with `seams init`."]),
-    ...(report.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
+    ...(!dryRun ? ["Tell your agent you started adoption with `seams init` and pass along the adoption mode above."] : []),
+    ...(report?.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
     "Have your agent run `seams skills get seams-adopt` to read the skill and its references.",
     adoptionSkillAccess,
   ].join("\n");
@@ -280,13 +290,14 @@ export class PromptAbortedError extends Error {
 }
 
 export interface HumanChoices {
-  scope: Scope;
+  scope: Scope | null;
   agents: AgentId[];
 }
 
 /**
- * Ask a person for the scope and the target harnesses. An empty scope
- * answer defaults to project; an empty agents answer defaults to the
+ * Ask whether and where to install, then ask for target harnesses only when
+ * installing. An empty scope answer skips unless `--install-skills` was
+ * supplied. An empty agents answer defaults to the
  * detected harnesses, or to every supported harness when none is detected
  * (human mode runs on a TTY with no inside signal, so harnesses may be
  * installed and the person still picks the targets).
@@ -296,7 +307,7 @@ export interface HumanChoices {
 export async function promptForChoices(
   input: NodeJS.ReadableStream,
   output: NodeJS.WritableStream,
-  given: { scope?: Scope; detected?: AgentId[] } = {},
+  given: { scope?: Scope; detected?: AgentId[]; installSkills?: boolean } = {},
 ): Promise<HumanChoices> {
   const rl = createInterface({ input, output });
   let closed = false;
@@ -333,18 +344,17 @@ export async function promptForChoices(
   try {
     let scope = given.scope;
     if (scope === undefined) {
+      const defaultScope = given.installSkills ? "project" : "skip";
       for (;;) {
-        const answer = (await ask("Install the seams skills for this project or globally? [project/global] (default: project) ")).trim().toLowerCase();
-        if (answer === "") {
-          if (closed) throw new PromptAbortedError("scope");
-          scope = "project";
+        const answer = (await ask(`Install the seams skills for this project, globally, or skip installation? [project/global/skip] (default: ${defaultScope}) `)).trim().toLowerCase();
+        if (answer === "" && closed) throw new PromptAbortedError("scope");
+        const choice = answer || defaultScope;
+        if (choice === "skip") return { scope: null, agents: [] };
+        if (choice === "project" || choice === "global") {
+          scope = choice;
           break;
         }
-        if (answer === "project" || answer === "global") {
-          scope = answer;
-          break;
-        }
-        say("Choose project or global.\n");
+        say("Choose project, global, or skip.\n");
       }
     }
 
@@ -381,6 +391,7 @@ export async function promptForChoices(
 
 const OPTIONS = {
   agent: { type: "boolean" },
+  "install-skills": { type: "boolean" },
   scope: { type: "string" },
   docs: { type: "boolean" },
   workflow: { type: "boolean" },
@@ -388,28 +399,32 @@ const OPTIONS = {
 } as const;
 
 export const initCommand: Command = {
-  summary: "install the seams skills and hand adoption to the agent",
+  summary: "start adoption and optionally install the seams skills",
   usage: USAGE,
   options: [
     {
       name: "agent",
-      description: "Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent. Also available as a global flag before the command name.",
+      description: "Run noninteractively and hand adoption to the agent without installing skills by default. Also available as a global flag before the command name.",
+    },
+    {
+      name: "install-skills",
+      description: "Install the selected skills before the agent handoff. In interactive mode, make project installation the default choice instead of skipping.",
     },
     {
       name: "scope",
       value: "<scope>",
       choices: ["project", "global"],
-      description: "Install for this project or for the current user.",
+      description: "Install for this project or for the current user. In agent mode, requires --install-skills.",
     },
     {
       name: "docs",
       description:
-        "Select the shared foundation, documentation and planning, and shared shaping and hand-off skills. Giving both flags, or neither, selects the complete collection.",
+        "Select documentation and planning adoption, and those skills if installing. Giving both group flags, or neither, selects complete adoption.",
     },
     {
       name: "workflow",
       description:
-        "Select the shared foundation, shared shaping and hand-off, and implementation workflow skills. Giving both flags, or neither, selects the complete collection.",
+        "Select implementation workflow adoption, and those skills if installing. Giving both group flags, or neither, selects complete adoption.",
     },
     {
       name: "dry-run",
@@ -428,6 +443,7 @@ export const initCommand: Command = {
       return usageError(`Invalid --scope: ${values.scope} (expected project or global)`);
     }
     const dryRun = values["dry-run"] === true;
+    const installRequested = values["install-skills"] === true;
     // --agent reaches init both ways: as init's own flag after the command
     // name, or as the global agent-mode flag before it.
     const agentFlag = values.agent === true || ctx.agent;
@@ -445,32 +461,27 @@ export const initCommand: Command = {
     const inside = !agentFlag && isTty ? insideAgentSignals() : [];
     const decision = chooseInitMode({ agentFlag, isTty, inside });
 
-    let report: InstallReport;
+    let installScope: Scope | null;
+    let agents: AgentId[] | undefined;
     if (decision.mode === "agent") {
-      try {
-        report = await installSkills({
-          scope: scope ?? "project",
-          mode: "copy",
-          skills: initSkillNames(scope ?? "project", groups),
-          selectedGroups,
-          dryRun,
-        });
-      } catch (error) {
-        process.stderr.write(`seams: ${error instanceof Error ? error.message : String(error)}\n`);
-        return 1;
+      if (!installRequested && scope !== undefined) {
+        return usageError("--scope requires --install-skills in agent mode.");
       }
+      installScope = installRequested ? scope ?? "project" : null;
     } else {
-      let choices: HumanChoices;
       try {
         // Human mode runs on a TTY with no inside signal, so harnesses may
         // be installed: the empty agents answer defaults to them, not to
         // every supported harness.
         const detected = await detectHarnessAgents();
         // With --json the prompts go to stderr so stdout stays valid JSON.
-        choices = await promptForChoices(process.stdin, ctx.json ? process.stderr : process.stdout, {
+        const choices = await promptForChoices(process.stdin, ctx.json ? process.stderr : process.stdout, {
           scope,
           detected,
+          installSkills: installRequested,
         });
+        installScope = choices.scope;
+        agents = choices.agents;
       } catch (error) {
         if (error instanceof PromptAbortedError) {
           process.stderr.write(`seams: ${error.message} Nothing was written.\n`);
@@ -478,12 +489,16 @@ export const initCommand: Command = {
         }
         throw error;
       }
+    }
+
+    let report: InstallReport | undefined;
+    if (installScope !== null) {
       try {
         report = await installSkills({
-          scope: choices.scope,
+          scope: installScope,
           mode: "copy",
-          agents: choices.agents,
-          skills: initSkillNames(choices.scope, groups),
+          agents,
+          skills: initSkillNames(installScope, groups),
           selectedGroups,
           dryRun,
         });
@@ -493,8 +508,9 @@ export const initCommand: Command = {
       }
     }
 
-    const instructions =
-      decision.mode === "agent" ? agentInstructions(report, selection) : humanNextSteps(report);
+    const instructions = decision.mode === "agent"
+      ? agentInstructions(report, selection, dryRun)
+      : humanNextSteps(report, selection, dryRun);
 
     if (ctx.json) {
       printJson(
@@ -502,8 +518,8 @@ export const initCommand: Command = {
           mode: decision.mode,
           modeReason: decision.reason,
           insideSignals: decision.inside,
-          dryRun: report.dryRun,
-          install: installPayload(report),
+          dryRun,
+          install: report ? installPayload(report) : null,
           instructions,
         }),
       );
@@ -515,14 +531,16 @@ export const initCommand: Command = {
           `Running inside an agent (${decision.inside.join(", ")} set); continuing in noninteractive agent mode.`,
         );
       }
-      for (const line of installReportLines(report)) printText(line);
-      printText("");
-      process.stdout.write(instructions + (instructions.endsWith("\n") ? "" : "\n"));
+      if (report) {
+        for (const line of installReportLines(report)) printText(line);
+        printText("");
+      }
+      printText(instructions);
     }
 
-    // In agent mode with no detected harness nothing was requested: the
-    // handoff is still complete, so it is not a failure.
-    if (decision.mode === "agent" && report.agents.length === 0) return 0;
+    // A skipped install or an agent install without a detected harness
+    // can still hand off adoption successfully.
+    if (!report || (decision.mode === "agent" && report.agents.length === 0)) return 0;
     return installExitCode(report);
   },
 };

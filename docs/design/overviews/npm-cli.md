@@ -53,9 +53,10 @@ Read commands never write files and never use the network. `list`, `find`, `read
 `quickstart` prints the bundled `seams-quickstart` skill's text with the project's homes: `readBundledSkill` in `cli/src/skills/bundled.ts` supplies the skill, and each `<!-- seams:locations -->` ... `<!-- /seams:locations -->` block is replaced wholesale with a block whose homes come from `loadProject` in `cli/src/config.ts`, per key with the conventional fallback.
 Without a manifest the homes come from the same resolution, so a project whose conventional design home falls back to `.agents/design` prints `.agents/design/`, and for the usual layout the printed block matches the skill's own block.
 The marker lines are removed and the marker pair never reaches the output. `cli/test/quickstart.test.ts` covers the interpolation, the per-key fallback, and the no-manifest `.agents/design` case.
-The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` writes selected skill copies, and `skills update` replaces outdated or missing recorded copies and may add the required `seams-document` skill at destinations the installation already uses. `init` installs the selected skill closure and prints adoption instructions for that mode; at project scope it leaves `seams-adopt` out, and at global scope it keeps the skill. `reconcile` writes only the file `--manifest-out` names.
+The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` writes selected skill copies, and `skills update` replaces outdated or missing recorded copies and may add the required `seams-document` skill at destinations the installation already uses. `init` prints adoption instructions for the selected mode and installs the selected skill closure only when asked (`--install-skills` or an interactive scope answer); at project scope it leaves `seams-adopt` out, and at global scope it keeps the skill. `reconcile` writes only the file `--manifest-out` names.
 No command accepts a proposal, edits canon, or edits the body of an existing document.
 Noninteractive calls never open a prompt: `init` runs its interactive setup only at a terminal without a running-inside agent signal, and agent mode never prompts.
+Agent mode installs nothing unless `--install-skills` is given, and `--scope` without it is a usage error.
 
 ## Authority labels, and why retrieval is not verification
 
@@ -151,12 +152,16 @@ An installation with no recorded skills gains nothing, and a pre-group metadata 
 - `check` runs only the mechanical checks in `cli/src/check/index.ts` (frontmatter, numbering, status, manifest, links, index coverage, skill references); the frontmatter, manifest, and links checks leave the optional notes home alone, requiring no note metadata, warning about no missing notes directory, and not scanning notes' links, because a dangling link in uncommitted scratch is not a finding; formatting and project-specific checks stay with the project's own tooling.
 - `doctor` reports and never writes, and never claims that a harness loaded a skill or that documentation agrees with code.
 - `init` in agent mode never prompts, never scaffolds canon, and never writes the manifest; adoption is the `seams-adopt` skill's work.
+- `init` writes no skill files unless the operator opts in: agent and noninteractive mode needs `--install-skills`, and interactive mode asks for a scope (project, global, or skip, default skip) before it asks for harnesses, then installs.
+  With `--install-skills` the scope answer defaults to project and still allows skip, and an explicit `--scope` bypasses the scope question.
+  In agent mode `--scope` without `--install-skills` is rejected.
 - `init` never installs `seams-adopt` at project scope (`initSkillNames` in `cli/src/commands/init.ts`): the skill runs once in a project and stays available through `seams skills get seams-adopt`.
   This exclusion applies to every group selection.
   A global install keeps the skill, because one home install serves many projects. `initSelection` maps one group flag to its adoption mode and both or neither to complete; `agentInstructions` then names the selected mode and its actual process hand-off through `SELECTION_MODES`.
   Documentation-only adoption points ready work to the existing implementation process, workflow-only adoption takes ready work from the existing decision and planning process, and complete adoption keeps the connected path.
   Agent mode keeps the handoff short so the next step is visible even in tools that truncate long output.
-  Both handoffs point to `seams skills get seams-adopt` with the same package invocation used for `init`.
+  Both handoffs point to `seams skills get seams-adopt` with the same package invocation used for `init` and name the selected adoption mode, whether or not anything was installed.
+  The handoff also tells the agent to explain its proposals and get approval before writing project files, so `seams-adopt` can run from the bundle with no installed skills and uses the handoff mode as its mode evidence.
   The human handoff asks the operator to tell the agent they started with `seams init`.
   In either handoff, `seams-adopt` uses that context to introduce the CLI in `AGENTS.md`, with examples of the document commands and a pointer to `seams quickstart`.
   Adoption that starts with the skill alone adds no CLI pointer. `cli/test/init.test.ts` covers both scopes, every selection, the dry runs, and the handoff text.

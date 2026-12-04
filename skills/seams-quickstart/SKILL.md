@@ -68,6 +68,6 @@ Checking:
 
 Installing:
 
-- `seams init`: install the skills and hand adoption to the running agent, for a project that does not use seams yet.
+- `seams init`: hand adoption to the running agent and install the skills only with `--install-skills` or an interactive choice, for a project that does not use seams yet.
 - `seams install`: install the bundled skills, with `--scope`, `--agent`, and `--dry-run`.
 - `seams skills <list | get | install | update>`: inspect, install, and refresh the bundled skills.

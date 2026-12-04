@@ -14,24 +14,25 @@ Run this in your project:
 npx @grrrck/seams init
 ```
 
-The command installs the bundled skills and hands adoption to your agent, which walks you through the rest.
+The command hands adoption to your agent, which reads the bundled `seams-adopt` skill and walks you through the rest.
+It installs the bundled skills only if you choose a scope at the prompt or pass `--install-skills` in agent mode.
 
 ## Commands
 
-| Command    | What it does                                                                    |
-| ---------- | ------------------------------------------------------------------------------- |
-| `check`    | Run the project's mechanical checks                                             |
-| `doctor`   | Report the seams setup state of the project                                     |
-| `find`     | Search the project's documents for text                                         |
-| `impact`   | Report documents that name or link to paths                                     |
-| `init`     | Install the seams skills and hand adoption to the agent                         |
-| `install`  | Install the bundled skills (today: exactly `seams skills install`)              |
-| `list`     | List the documents in the project's documentation homes                         |
-| `new`      | Create a new proposal, plan, or overview                                        |
-| `read`     | Read a whole document, one section, or a line range                             |
-| `reconcile`| Collect bounded reconciliation evidence since a revision, without state changes |
-| `schema`   | Print the bundled manifest JSON Schema                                          |
-| `skills`   | Inspect and install the bundled skills                                          |
+| Command     | What it does                                                                    |
+| ----------- | ------------------------------------------------------------------------------- |
+| `check`     | Run the project's mechanical checks                                             |
+| `doctor`    | Report the seams setup state of the project                                     |
+| `find`      | Search the project's documents for text                                         |
+| `impact`    | Report documents that name or link to paths                                     |
+| `init`      | Hand adoption to the agent, optionally installing the seams skills              |
+| `install`   | Install the bundled skills (today: exactly `seams skills install`)              |
+| `list`      | List the documents in the project's documentation homes                         |
+| `new`       | Create a new proposal, plan, or overview                                        |
+| `read`      | Read a whole document, one section, or a line range                             |
+| `reconcile` | Collect bounded reconciliation evidence since a revision, without state changes |
+| `schema`    | Print the bundled manifest JSON Schema                                          |
+| `skills`    | Inspect and install the bundled skills                                          |
 
 Global flags: `--json`, `--help`, `--version`.
 

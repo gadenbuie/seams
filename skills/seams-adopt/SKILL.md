@@ -18,29 +18,46 @@ In an existing project, the main risk is turning old notes into rules or old pla
 Read the project's own instructions and its actual files before editing anything.
 Preserve uncommitted work that isn't yours.
 
-Your session may have started with `npx @grrrck/seams init`, which installs the seams skills and hands adoption to you.
+Your session may have started with `npx @grrrck/seams init`, which hands adoption to you and installs the seams skills only when the operator opted in.
 Continue with the steps below.
 The CLI is optional: every step also works with ordinary file edits.
 
+## Skills may not be installed
+
+You may be reading this skill from the CLI bundle (`seams skills get seams-adopt`) in a project with no seams skills installed. `<skills>` below means the directory that holds the seams skill folders.
+When the skill files this skill names are not there, read them with the same CLI package and launcher the handoff used for `init`, e.g., `seams skills get seams-document` for `<skills>/seams-document/references/documentation.md`.
+Without the CLI, ask the operator for the skill folders.
+
+Do not assume the other seams skills are installed.
+Name `seams-propose`, `seams-plan`, `seams-track`, `seams-route`, or `seams-work` as something the project can use only when it is installed; otherwise, say they are available through `seams skills get <name>` and let the operator decide whether to install them with `seams skills install`.
+Whether the skills are installed does not change the adoption mode, and the handoff's mode applies even when nothing is installed.
+
 ## Determine the installation mode
 
-Adoption follows the skills the project installed, so determine the installation mode before you set anything up.
-The mode is one of three values:
+Adoption follows the skill groups the project selected, so determine the installation mode before you set anything up.
+The mode is one of three values, each a selection of skill groups the project uses, whether or not the skills are installed yet:
 
-- **documentation-only**: the shared foundation, the documentation and planning skills, and the shared shaping and hand-off skills are installed, and ready work goes to the project's existing implementation process;
-- **workflow-only**: the shared foundation, the shared shaping and hand-off skills, and the implementation workflow skills are installed, and ready work comes from the project's existing decision and planning process;
-- **complete**: every group is installed, and the connected path from an idea through planning to implementation holds.
+- **documentation-only**: the shared foundation, the documentation and planning skills, and the shared shaping and hand-off skills are selected, and ready work goes to the project's existing implementation process;
+- **workflow-only**: the shared foundation, the shared shaping and hand-off skills, and the implementation workflow skills are selected, and ready work comes from the project's existing decision and planning process;
+- **complete**: every group is selected, and the connected path from an idea through planning to implementation holds.
 
 Determine the mode from the evidence, in this order:
 
-1. When this session began with `seams init`, use the installed skill selection and the adoption mode its instructions name.
+1. When this session began with `seams init`, use the adoption mode its instructions name, even when it installed no skills.
 1. Otherwise, read the installed skills: the project's `.agents/skills/` folder, the harness's skills directory, or the `groups` record in `.agents/seams-skills.json`.
    The documentation and planning group is present when `seams-propose` or `seams-plan` is installed, and the implementation workflow group is present when `seams-route` or `seams-work` is installed.
 1. When the evidence cannot distinguish the mode, e.g., a custom selection of explicit skills or no installed skills at all, ask the operator which mode the project uses instead of guessing.
 
 Do not add a mode file or a manifest entry for the mode.
-The init selection metadata and the resulting `AGENTS.md` are the records.
-Name the mode in the adoption report, and let it guide every step below.
+Keep the mode in the adoption report and make the chosen hand-off clear in `AGENTS.md`, whether or not the installer recorded a skill selection.
+Let the mode guide every step below.
+
+## Agree before you write
+
+Before you create, move, or rewrite any project file, tell the operator in plain language what adoption will do and get their agreement.
+Cover the adoption mode and why you chose it, whether the seams skills are installed, what you would create or move, and the `AGENTS.md` line that introduces the CLI when adoption started with `seams init`.
+Reading the project needs no agreement; writing does.
+Ask again before any later step that goes beyond what the operator agreed.
 
 ## Choose the design root
 
@@ -163,6 +180,7 @@ The work hand-off lines follow the installation mode:
 - workflow-only: where ready work comes from, how the project's existing decision process receives unresolved direction, and that implementation goes through `seams-route` or `seams-work`;
 - complete: where proposals and plans live, and that they authorize nothing until accepted.
 
+When a line names a seams skill that is not installed, add how to get it (`seams skills get <name>`) or leave the skill out.
 Leave out feature lists, architecture essays, and anything already in canon.
 
 ## New project
@@ -225,7 +243,7 @@ In a workflow-only adoption, the proposal and plan rows point at the project's e
 A workflow-only project with no proposal or plan homes keeps never-accepted plans and ideas where they already are, or moves them to the tracker as backlog items through `seams-track`.
 When two documents contradict each other, ask the operator which holds.
 Do not pick the longest or newest one by default.
-Nothing becomes canon without the operator's acceptance, so present the proposed canon files to them as a proposal (`seams-propose`) when it is installed, and as a reviewed change in a workflow-only adoption.
+Nothing becomes canon without the operator's acceptance, so present the proposed canon files to them as a proposal (`seams-propose`) when it is installed, and as a reviewed change in a workflow-only adoption or when it is not installed.
 
 ### 3. Choose or keep the tracker
 
@@ -282,8 +300,8 @@ Documents in ignored locations stay uncommitted, and the ignore rules let future
 ## Output
 
 Report the installation mode, the tracker, the design root, the manifest, the canon files and overview index created, what was moved and where, what the project commits, the cutover point, the paths you checked, and the decisions still waiting for the operator.
-Describe only the installed path and its real hand-off, so the report never points at a skill the project did not install.
-Installing the seams skills in an agent harness is a separate step from adopting the conventions.
+Describe only the selected path and its real hand-off, and name a seams skill as available only where it is installed or reachable through `seams skills get`.
+Installing the seams skills in an agent harness is a separate step from adopting the conventions: say whether it happened, and how to do it when it did not.
 End the report by offering the guided tour as the "Orientation" section says.
 
 ## Orientation
@@ -300,7 +318,7 @@ When the operator accepts, take a slow, patient, clear educator role and keep th
   A wrong prediction is useful data: walk through the actual behavior next and say plainly what was off.
 - Pointers start precise, e.g., a named file and section, and loosen as the operator shows familiarity.
 - Keep the escapes open: the operator can skip a stop or end the tour at any point.
-- Describe only the installed path and its real hand-off: a documentation-only tour points ready work at the project's existing implementation process, and a workflow-only tour takes ready work from the project's existing decision and planning process.
+- Describe only the selected path and its real hand-off: a documentation-only tour points ready work at the project's existing implementation process, and a workflow-only tour takes ready work from the project's existing decision and planning process.
 - Connect each stop to the operator's previous workflow, as far as adoption has learned it, e.g., the old roadmap that became the vision file.
 
 The tour reads only files the adopted project already has, and it never creates documents to tour.
@@ -320,7 +338,7 @@ Take the stops in this order:
 1. **The tracker.** Ask the operator to open the tracker, or the reference to it in `AGENTS.md`, and predict how an agent records a unit of work there.
    After the prediction, walk through what a work item carries, e.g., its objective, decisions, and evidence.
    Connect the stop to the operator's previous way of tracking work.
-1. **The seams skills.** Point to the skills only when they are files in this project, e.g., `.agents/skills/`; when they live outside the project, say where and skip the stop before asking anything.
+1. **The seams skills.** Point to the skills only when they are files in this project, e.g., `.agents/skills/`; when they live outside the project or are not installed, say where they are or how to get them and skip the stop before asking anything.
    Ask the operator to predict what agents use the skills for.
    After the prediction, walk through their job: they hold the procedures agents follow, and `AGENTS.md` points to them.
 

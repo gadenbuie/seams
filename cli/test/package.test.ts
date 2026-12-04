@@ -479,16 +479,37 @@ describe("the installed tarball", () => {
     );
   });
 
-  it("init --agent --scope project --dry-run reports the plan and writes nothing", () => {
-    const result = runSeams(project, ["init", "--agent", "--scope", "project", "--dry-run"]);
+  it("init --agent --install-skills --scope project --dry-run reports the plan and writes nothing", () => {
+    const result = runSeams(project, ["init", "--agent", "--install-skills", "--scope", "project", "--dry-run"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Dry run: nothing written\./);
     assert.ok(!existsSync(path.join(project, ".agents")), "the dry run wrote .agents");
     assert.ok(!existsSync(path.join(project, "skills-lock.json")), "the dry run wrote a lock file");
   });
 
-  it("init --agent --scope project installs the skills and hands adoption to the agent", () => {
+  it("init --agent installs nothing by default and still hands adoption to the agent", () => {
+    const result = runSeams(project, ["init", "--agent"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /No skills were installed\./);
+    assert.match(result.stdout, /Next step: run `seams skills get seams-adopt` now/);
+    assert.doesNotMatch(result.stdout, /^# Adopt seams$/m);
+    assert.ok(!existsSync(path.join(project, ".agents")), "the default run wrote .agents");
+    assert.ok(!existsSync(path.join(project, "skills-lock.json")), "the default run wrote a lock file");
+
+    const json = runSeams(project, ["--json", "init", "--agent"]);
+    assert.equal(json.status, 0, json.stderr);
+    assert.equal(JSON.parse(json.stdout).install, null);
+  });
+
+  it("init --agent --scope project without --install-skills is a usage error", () => {
     const result = runSeams(project, ["init", "--agent", "--scope", "project"]);
+    assert.equal(result.status, 2, result.stdout + result.stderr);
+    assert.ok(!existsSync(path.join(project, ".agents")), "the rejected run wrote .agents");
+    assert.ok(!existsSync(path.join(project, "skills-lock.json")), "the rejected run wrote a lock file");
+  });
+
+  it("init --agent --install-skills --scope project installs the skills and hands adoption to the agent", () => {
+    const result = runSeams(project, ["init", "--agent", "--install-skills", "--scope", "project"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Agents detected: pi/);
     assert.match(result.stdout, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
@@ -539,81 +560,119 @@ describe("the installed tarball", () => {
   // Node's child pipes use on macOS and hides the child's exit status, so
   // the answers are paced through a real pipe, and the assertions rest on
   // the printed dialog and the written files.
-  it(
-    "init in human mode asks and installs for the chosen agent",
-    {
-      skip:
-        process.platform === "darwin" && existsSync("/usr/bin/script")
-          ? false
-          : "no macOS /usr/bin/script to provide a pseudo-terminal (the command uses the BSD script form)",
-    },
-    async () => {
-      const humanProject = newProject("human");
-      // Node's child pipes are socketpairs on macOS, and script refuses them
-      // (tcgetattr), so `cat |` hands script a real pipe created by the shell.
-      const command = [
-        "cat |",
-        "/usr/bin/script -q /dev/null",
-        `"${process.execPath}"`,
-        "--import",
-        `"${ws.preloadUrl}"`,
-        `"${installedCli(project)}"`,
-        "init",
-      ].join(" ");
-      const child = spawn("/bin/sh", ["-c", command], {
-        cwd: humanProject,
-        env: seamsEnv(),
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-      let out = "";
-      let stderr = "";
-      let scopeAnswered = false;
-      let agentsAnswered = false;
-      child.stdout.setEncoding("utf8");
-      child.stdout.on("data", (chunk: string) => {
-        out += chunk;
-        const text = out.replaceAll("\r", "");
-        if (!scopeAnswered && text.includes("project or globally?")) {
-          scopeAnswered = true;
-          child.stdin.write("project\n");
-        } else if (!agentsAnswered && text.includes("agent harnesses?")) {
-          agentsAnswered = true;
-          // Ending stdin closes cat, the real pipe, and finally the dialog's
-          // stdin after both answers are through, so the pipeline can finish.
-          child.stdin.end("pi\n");
-        }
-      });
-      child.stderr.setEncoding("utf8");
-      child.stderr.on("data", (chunk: string) => {
-        stderr += chunk;
-      });
-      const status = await new Promise<number | null>((resolve) => {
-        const timer = setTimeout(() => {
-          child.kill("SIGKILL");
-          resolve(null);
-        }, 120_000);
-        // `close`, not `exit`: the last pty output can still be in flight when
-        // the process exits, and the assertions read that output.
-        child.on("close", (code: number | null) => {
-          clearTimeout(timer);
-          resolve(code);
-        });
-      });
+  // The pty runner for the human-mode tests: it runs `init` with `args` and
+  // sends each answer when its prompt text first appears, ending stdin with
+  // the last one.
+  async function runHumanInit(
+    cwd: string,
+    args: string[],
+    answers: Array<{ prompt: string; send: string }>,
+  ): Promise<{ status: number | null; text: string; diagnostic: string }> {
+    // Node's child pipes are socketpairs on macOS, and script refuses them
+    // (tcgetattr), so `cat |` hands script a real pipe created by the shell.
+    const command = [
+      "cat |",
+      "/usr/bin/script -q /dev/null",
+      `"${process.execPath}"`,
+      "--import",
+      `"${ws.preloadUrl}"`,
+      `"${installedCli(project)}"`,
+      "init",
+      ...args,
+    ].join(" ");
+    const child = spawn("/bin/sh", ["-c", command], {
+      cwd,
+      env: seamsEnv(),
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let out = "";
+    let stderr = "";
+    let answered = 0;
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      out += chunk;
       const text = out.replaceAll("\r", "");
-      const diagnostic = `Output:\n${text}\nstderr: ${stderr}`;
-      assert.ok(status !== null, `init under the pty never exited. ${diagnostic}`);
-      assert.equal(status, 0, `init under the pty failed. ${diagnostic}`);
-      assert.match(text, /Install the seams skills for this project or globally\?/);
-      assert.match(text, /Install the skills for which agent harnesses\?/);
-      assert.match(text, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
-      assert.match(text, /Next steps: ask your agent to read and follow the bundled `seams-adopt` skill\./);
-      assert.ok(
-        !existsSync(path.join(humanProject, ".agents", "skills", "seams-adopt")),
-        "seams-adopt must not be installed at project scope",
-      );
-      assert.ok(existsSync(path.join(humanProject, ".agents", "seams-skills.json")), "no skills metadata was written");
-    },
-  );
+      const next = answers[answered];
+      if (next && text.includes(next.prompt)) {
+        answered++;
+        // Ending stdin closes cat, the real pipe, and finally the dialog's
+        // stdin after the last answer is through, so the pipeline can finish.
+        if (answered === answers.length) child.stdin.end(next.send);
+        else child.stdin.write(next.send);
+      }
+    });
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk: string) => {
+      stderr += chunk;
+    });
+    const status = await new Promise<number | null>((resolve) => {
+      const timer = setTimeout(() => {
+        child.kill("SIGKILL");
+        resolve(null);
+      }, 120_000);
+      // `close`, not `exit`: the last pty output can still be in flight when
+      // the process exits, and the assertions read that output.
+      child.on("close", (code: number | null) => {
+        clearTimeout(timer);
+        resolve(code);
+      });
+    });
+    const text = out.replaceAll("\r", "");
+    const diagnostic = `Output:\n${text}\nstderr: ${stderr}`;
+    assert.ok(status !== null, `init under the pty never exited. ${diagnostic}`);
+    return { status, text, diagnostic };
+  }
+
+  const ptySkip =
+    process.platform === "darwin" && existsSync("/usr/bin/script")
+      ? false
+      : "no macOS /usr/bin/script to provide a pseudo-terminal (the command uses the BSD script form)";
+
+  it("init in human mode asks and installs for the chosen agent", { skip: ptySkip }, async () => {
+    const humanProject = newProject("human");
+    const { status, text, diagnostic } = await runHumanInit(humanProject, [], [
+      { prompt: "[project/global/skip]", send: "project\n" },
+      { prompt: "agent harnesses?", send: "pi\n" },
+    ]);
+    assert.equal(status, 0, `init under the pty failed. ${diagnostic}`);
+    assert.match(
+      text,
+      /Install the seams skills for this project, globally, or skip installation\? \[project\/global\/skip\] \(default: skip\)/,
+    );
+    assert.match(text, /Install the skills for which agent harnesses\?/);
+    assert.match(text, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
+    assert.match(text, /Next steps: ask your agent to read and follow the bundled `seams-adopt` skill\./);
+    assert.ok(
+      !existsSync(path.join(humanProject, ".agents", "skills", "seams-adopt")),
+      "seams-adopt must not be installed at project scope",
+    );
+    assert.ok(existsSync(path.join(humanProject, ".agents", "seams-skills.json")), "no skills metadata was written");
+  });
+
+  it("init in human mode skips installation on a blank answer and writes nothing", { skip: ptySkip }, async () => {
+    const humanProject = newProject("human-skip");
+    const { status, text, diagnostic } = await runHumanInit(humanProject, [], [
+      { prompt: "[project/global/skip]", send: "\n" },
+    ]);
+    assert.equal(status, 0, `init under the pty failed. ${diagnostic}`);
+    assert.doesNotMatch(text, /agent harnesses\?/);
+    assert.match(text, /No skills were installed\./);
+    assert.match(text, /Next steps: ask your agent to read and follow the bundled `seams-adopt` skill\./);
+    assert.ok(!existsSync(path.join(humanProject, ".agents")), "a skipped init wrote .agents");
+    assert.ok(!existsSync(path.join(humanProject, "skills-lock.json")), "a skipped init wrote a lock file");
+  });
+
+  it("init --install-skills in human mode defaults the blank scope answer to project", { skip: ptySkip }, async () => {
+    const humanProject = newProject("human-install");
+    const { status, text, diagnostic } = await runHumanInit(humanProject, ["--install-skills"], [
+      { prompt: "[project/global/skip]", send: "\n" },
+      { prompt: "agent harnesses?", send: "pi\n" },
+    ]);
+    assert.equal(status, 0, `init under the pty failed. ${diagnostic}`);
+    assert.match(text, /\(default: project\)/);
+    assert.match(text, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
+    assert.ok(existsSync(path.join(humanProject, ".agents", "seams-skills.json")), "no skills metadata was written");
+  });
 });
 
 describe("skills update across two package versions", () => {
@@ -624,7 +683,7 @@ describe("skills update across two package versions", () => {
     project = newProject("update");
     npmInstall(project, ws.tgz);
     markers({ pi: true });
-    const init = runSeams(project, ["init", "--agent", "--scope", "project"], { cli: installedCli(project) });
+    const init = runSeams(project, ["init", "--agent", "--install-skills", "--scope", "project"], { cli: installedCli(project) });
     assert.equal(init.status, 0, init.stderr);
   });
 
