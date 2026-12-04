@@ -492,7 +492,8 @@ describe("the installed tarball", () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Agents detected: pi/);
     assert.match(result.stdout, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
-    assert.match(result.stdout, /The `seams-adopt` skill now guides adoption of seams\./);
+    assert.match(result.stdout, /Next step: run `seams skills get seams-adopt` now/);
+    assert.doesNotMatch(result.stdout, /^# Adopt seams$/m);
     assert.ok(
       !existsSync(path.join(project, ".agents", "skills", "seams-adopt")),
       "seams-adopt must not be installed at project scope",
@@ -505,6 +506,11 @@ describe("the installed tarball", () => {
     const meta = JSON.parse(readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"));
     assert.equal(Object.keys(meta.skills).length, INIT_SKILL_COUNT);
     assert.equal(meta.packageVersion, PACKAGE_VERSION);
+
+    const skill = runSeams(project, ["skills", "get", "seams-adopt"]);
+    assert.equal(skill.status, 0, skill.stderr);
+    assert.match(skill.stdout, /^# Adopt seams$/m);
+    assert.match(skill.stdout, /^=== references\/eliciting-canon\.md ===$/m);
   });
 
   it("skills check classifies every installed copy as ok", () => {

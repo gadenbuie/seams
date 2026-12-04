@@ -3,25 +3,21 @@
  * adoption to the agent (the proposal's "`init` and `install`" section).
  *
  * The skills a project-scope install selects: every bundled skill except
- * `seams-adopt`, which runs once in a project, and whose full text agent
- * mode hands to the running agent transiently (below), so the installed copy
- * serves no purpose and nothing needs uninstalling (the adoption follow-through
- * proposal). A global-scope install keeps `seams-adopt`, because one
+ * `seams-adopt`, which runs once in a project and remains available through
+ * `seams skills get seams-adopt`. A global-scope install keeps it, because one
  * home install serves many projects. `seams skills install` still installs
  * every bundled skill when a user asks for it explicitly.
  *
  * Agent mode is noninteractive: it installs the skills for the detected
  * harnesses (as `seams install` does) and prints instructions to the running
- * agent: the `seams-adopt` skill now guides adoption, and the skill's full
- * text is inlined — the same content as `seams skills get seams-adopt` — so
- * the agent can continue in the same session even when its harness has not
- * loaded the newly installed skills yet. Agent mode never prompts, never
+ * agent to read `seams-adopt` from the bundle before continuing. The handoff
+ * stays short so the next step stays visible. Agent mode never prompts, never
  * scaffolds canon, never writes the project manifest, and never migrates
  * documents; all of that is `seams-adopt`'s work.
  *
  * Human mode asks for a scope and the target harnesses with
  * `node:readline/promises` (no new dependency), then installs and prints the
- * next step: ask your agent to run the `seams-adopt` skill.
+ * next step: ask your agent to read and follow the bundled skill.
  *
  * Mode selection (the operator's decision recorded on seams#vd4k): a human
  * at a terminal always gets interactive mode, even when an installed harness
@@ -40,7 +36,7 @@
  */
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { readBundledSkill, listBundledSkills } from "../skills/bundled.ts";
+import { listBundledSkills } from "../skills/bundled.ts";
 import { installSkills, isSupportedAgent, library, SUPPORTED_AGENTS } from "../skills/install.ts";
 import type { AgentId, InstallReport, Scope } from "../skills/install.ts";
 import { expandSkillGroups, skillGroupFlags, SKILL_GROUP_NAMES } from "../skills/skillGroups.ts";
@@ -207,19 +203,6 @@ const SELECTION_MODES: Record<InitSelection, { mode: string; path: string }> = {
   },
 };
 
-/** One skill's full text, formatted exactly as `seams skills get` prints it. */
-export function formatBundledSkill(
-  skill: NonNullable<ReturnType<typeof readBundledSkill>>,
-): string {
-  let text = "";
-  for (const file of skill.files) {
-    if (file.path !== "SKILL.md") text += `\n=== ${file.path} ===\n`;
-    text += file.content;
-    if (!file.content.endsWith("\n")) text += "\n";
-  }
-  return text;
-}
-
 /**
  * The first line of the agent-mode instructions: what actually happened.
  * A dry run wrote nothing, so it must not claim the skills are installed,
@@ -249,50 +232,25 @@ function installStatusLine(report: InstallReport): string {
     : status;
 }
 
-/**
- * The instruction text printed to the running agent in agent mode: the
- * seams-adopt handoff with the skill's full text inlined, the same content
- * as `seams skills get seams-adopt`. The selection arrives as its label, its
- * adoption mode, and the one-line path to follow, so the adoption hand-off
- * can follow the selection (the skill's "Determine the installation mode"
- * step reads the mode from here).
- */
+/** Give the running agent the adoption mode and the command to read the skill. */
 export function agentInstructions(report: InstallReport, selection: InitSelection): string {
-  const skill = readBundledSkill("seams-adopt");
-  if (skill === undefined) {
-    throw new Error("The seams-adopt skill is not bundled with this package.");
-  }
   const mode = SELECTION_MODES[selection];
-  return (
-    [
-      installStatusLine(report),
-      "",
-      `Installed skill selection: ${SELECTION_LABELS[selection]}.`,
-      `Adoption mode: ${mode.mode}.`,
-      mode.path,
-      "Follow this mode's path in the `seams-adopt` skill below.",
-      "",
-      "The `seams-adopt` skill now guides adoption of seams.",
-      "Read the full skill and its references below, the same content as `seams skills get seams-adopt`.",
-      "",
-    ].join("\n") +
-    formatBundledSkill(skill) +
-    "\n" +
-    [
-      "Next step: continue adoption in this session with the `seams-adopt` skill above.",
-      `Adoption mode: ${mode.mode}.`,
-      ...(report.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
-      "If this output was cut off, read the full skill and its references before continuing.",
-      adoptionSkillRecovery,
-      "",
-    ].join("\n")
-  );
+  return [
+    installStatusLine(report),
+    "",
+    `Installed skill selection: ${SELECTION_LABELS[selection]}.`,
+    `Adoption mode: ${mode.mode}.`,
+    mode.path,
+    ...(report.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
+    "",
+    "Next step: run `seams skills get seams-adopt` now. Read the full skill and its references before continuing adoption in this session.",
+    adoptionSkillAccess,
+  ].join("\n");
 }
 
-const adoptionSkillRecovery = [
-  "Use `seams skills get seams-adopt` with the same launcher as `init`.",
-  "If you used `npx` or `npm exec --package=…`, keep that package argument and replace `init` and its flags with `skills get seams-adopt`.",
-  "If needed, save the output to a temporary file and read it in sections.",
+const adoptionSkillAccess = [
+  "Use the same launcher and package as `init`. With `npx` or `npm exec --package=…`, replace `init` and its flags with `skills get seams-adopt`.",
+  "If your tool truncates long output, redirect the command's output to a temporary file and read it in sections.",
 ].join("\n");
 
 /** The next-steps text printed in human mode. */
@@ -305,7 +263,8 @@ export function humanNextSteps(report: InstallReport): string {
     "Next steps: ask your agent to read and follow the bundled `seams-adopt` skill.",
     ...(report.dryRun ? [] : ["Tell your agent you started adoption with `seams init`."]),
     ...(report.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
-    adoptionSkillRecovery,
+    "Have your agent run `seams skills get seams-adopt` to read the skill and its references.",
+    adoptionSkillAccess,
   ].join("\n");
 }
 

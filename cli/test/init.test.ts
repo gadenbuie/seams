@@ -1,6 +1,6 @@
 /**
  * Tests for `seams init`: agent mode (noninteractive, hands adoption to the
- * agent with the seams-adopt skill inlined), the human-mode prompts, mode
+ * agent to the bundled seams-adopt skill), the human-mode prompts, mode
  * selection from the running-inside environment signals, the non-TTY
  * fallback, and dry runs.
  *
@@ -33,11 +33,10 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
-import { listBundledSkills, readBundledSkill } from "../src/skills/bundled.ts";
+import { listBundledSkills } from "../src/skills/bundled.ts";
 import {
   agentInstructions,
   chooseInitMode,
-  formatBundledSkill,
   humanNextSteps,
   initSelection,
   initSkillNames,
@@ -260,26 +259,6 @@ describe("insideAgentSignals", () => {
   });
 });
 
-describe("formatBundledSkill", () => {
-  it("prints SKILL.md first and each other file under a header, ending every file with a newline", () => {
-    // The shared formatter behind `seams skills get` and the inlined skill
-    // text in `seams init` agent mode. The second file has no trailing
-    // newline, so the formatter must add one.
-    const text = formatBundledSkill({
-      name: "demo",
-      files: [
-        { path: "SKILL.md", absolutePath: "/skills/demo/SKILL.md", content: "# Demo skill\n" },
-        { path: "reference.md", absolutePath: "/skills/demo/reference.md", content: "no trailing newline" },
-        { path: "assets/x.md", absolutePath: "/skills/demo/assets/x.md", content: "trailing newline\n" },
-      ],
-    });
-    assert.equal(
-      text,
-      "# Demo skill\n\n=== reference.md ===\nno trailing newline\n\n=== assets/x.md ===\ntrailing newline\n",
-    );
-  });
-});
-
 describe("initSkillNames", () => {
   it("a project install selects every bundled skill except seams-adopt", () => {
     assert.deepEqual(initSkillNames("project"), projectSkills);
@@ -349,23 +328,18 @@ describe("seams init (agent mode)", () => {
     assert.deepEqual(readdirSync(env.project).sort(), [".agents", "skills-lock.json"]);
   });
 
-  it("prints the full seams-adopt skill inline, the same content as skills get", () => {
+  it("prints a short handoff with an explicit next command instead of the skill body", () => {
     const env = makeEnv();
     markers(env, { pi: true });
     const result = run(env, ["init", "--agent"]);
 
-    assert.match(result.stdout, /The `seams-adopt` skill now guides adoption of seams\./);
-    assert.match(result.stdout, /the same content as `seams skills get seams-adopt`/);
-    const skill = readBundledSkill("seams-adopt");
-    assert.ok(skill !== undefined, "seams-adopt is bundled");
-    const inline = formatBundledSkill(skill);
-    const inlineStart = result.stdout.indexOf(inline);
-    assert.notEqual(inlineStart, -1, "the instructions carry the skill's full text");
-    const footer = result.stdout.slice(inlineStart + inline.length);
-    assert.match(footer, /continue adoption in this session/);
-    assert.match(footer, /Adoption mode: complete\./);
-    assert.match(footer, /Project installs deliberately leave out `seams-adopt`/);
-    assert.match(footer, /`seams skills get seams-adopt` with the same launcher as `init`/);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Adoption mode: complete\./);
+    assert.match(result.stdout, /Project installs deliberately leave out `seams-adopt`/);
+    assert.match(result.stdout, /Next step: run `seams skills get seams-adopt` now/);
+    assert.match(result.stdout, /Use the same launcher and package as `init`/);
+    assert.match(result.stdout, /redirect the command's output to a temporary file/);
+    assert.doesNotMatch(result.stdout, /^# Adopt seams$/m);
   });
 
   it("never reads stdin: it completes with a closed stdin pipe", () => {
@@ -445,10 +419,7 @@ describe("seams init (agent mode)", () => {
       [...new Set(report.install.targets.map((target: { skill: string }) => target.skill))].sort(),
       allSkills,
     );
-    // The handoff still inlines the skill's full text at global scope.
-    const skill = readBundledSkill("seams-adopt");
-    assert.ok(skill !== undefined);
-    assert.ok(report.instructions.includes(formatBundledSkill(skill)));
+    assert.match(report.instructions, /Next step: run `seams skills get seams-adopt` now/);
     assert.doesNotMatch(report.instructions, /Project installs deliberately leave out `seams-adopt`/);
     const meta = JSON.parse(
       readFileSync(path.join(env.home, ".agents", "seams-skills.json"), "utf8"),
@@ -564,22 +535,15 @@ describe("seams init (agent mode)", () => {
       markers(env, { pi: true });
       return runJson(env, ["--json", "init", "--agent", ...args]).instructions as string;
     };
-    // The hand-off's mode lines sit before the inlined skill text, so the
-    // mode lines can be checked on their own.
-    const skill = readBundledSkill("seams-adopt");
-    assert.ok(skill !== undefined, "seams-adopt is bundled");
-    const modeLines = (text: string): string =>
-      text.slice(0, text.indexOf(formatBundledSkill(skill)));
-
-    const docs = modeLines(instructions(["--docs"]));
+    const docs = instructions(["--docs"]);
     assert.match(docs, /^Installed skill selection: documentation and planning\.$/m);
     assert.match(docs, /^Adoption mode: documentation-only\.$/m);
     assert.match(docs, /point ready work to the project's existing implementation process/);
-    assert.match(docs, /Follow this mode's path in the `seams-adopt` skill below\./);
+    assert.match(docs, /Next step: run `seams skills get seams-adopt` now/);
     assert.ok(!docs.includes("seams-route"), "the docs hand-off never names an uninstalled workflow skill");
     assert.ok(!docs.includes("seams-work"), "the docs hand-off never names an uninstalled workflow skill");
 
-    const workflow = modeLines(instructions(["--workflow"]));
+    const workflow = instructions(["--workflow"]);
     assert.match(workflow, /^Installed skill selection: implementation workflow\.$/m);
     assert.match(workflow, /^Adoption mode: workflow-only\.$/m);
     assert.match(workflow, /take ready work from the project's existing decision and planning process/);
@@ -589,7 +553,7 @@ describe("seams init (agent mode)", () => {
     );
     assert.ok(!workflow.includes("seams-plan"), "the workflow hand-off never names an uninstalled planning skill");
 
-    const complete = modeLines(instructions([]));
+    const complete = instructions([]);
     assert.match(complete, /^Installed skill selection: complete\.$/m);
     assert.match(complete, /^Adoption mode: complete\.$/m);
     assert.match(complete, /`seams-route` and `seams-work`/);
@@ -631,11 +595,8 @@ describe("seams init (agent mode)", () => {
       assert.equal(target.action, "install");
       assert.notEqual(target.skill, "seams-adopt");
     }
-    const skill = readBundledSkill("seams-adopt");
-    assert.ok(skill !== undefined);
-    assert.ok(report.instructions.includes(formatBundledSkill(skill)));
-    assert.match(report.instructions, /The `seams-adopt` skill now guides adoption of seams\./);
-    assert.match(report.instructions, /`seams skills get seams-adopt` with the same launcher as `init`/);
+    assert.match(report.instructions, /Next step: run `seams skills get seams-adopt` now/);
+    assert.doesNotMatch(report.instructions, /^# Adopt seams$/m);
   });
 
   it("exits 2 for usage errors", () => {
@@ -721,6 +682,7 @@ describe("seams init (human mode)", () => {
     assert.match(nextSteps, /ask your agent to read and follow the bundled `seams-adopt` skill/);
     assert.match(nextSteps, /Tell your agent you started adoption with `seams init`/);
     assert.match(nextSteps, /Project installs deliberately leave out `seams-adopt`/);
-    assert.match(nextSteps, /`seams skills get seams-adopt` with the same launcher as `init`/);
+    assert.match(nextSteps, /Have your agent run `seams skills get seams-adopt`/);
+    assert.match(nextSteps, /Use the same launcher and package as `init`/);
   });
 });
