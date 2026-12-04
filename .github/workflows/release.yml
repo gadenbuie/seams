@@ -1,0 +1,62 @@
+# Create a GitHub Release when a version tag is pushed.
+#
+# The release notes are the annotated tag message, so write them when you
+# create the tag: `git tag -a -F notes.md v<version>`. The workflow adds a
+# Full Changelog link to the previous tag. Publishing the release is what
+# triggers `.github/workflows/publish.yml`, which stages the package for npm.
+#
+# Nothing is built or attached here: npm distributes the CLI. A tag with a
+# pre-release suffix (for example v0.3.0-beta.1) creates a GitHub pre-release,
+# which publish.yml routes to the `next` dist-tag.
+#
+# The `git fetch --force` in the notes step restores the annotated tag object:
+# checkout turns `refs/tags/<tag>` into a lightweight tag, which would make
+# `git tag -l --format='%(contents)'` return the commit message instead of the
+# tag message.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Build release notes
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          touch release_notes.txt
+          git fetch --force --no-tags origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          TAG_MSG=$(git tag -l --format='%(contents)' "${GITHUB_REF_NAME}")
+          if [ -n "${TAG_MSG}" ]; then
+            printf '%s\n' "${TAG_MSG}" > release_notes.txt
+          else
+            echo "::warning::Tag ${GITHUB_REF_NAME} has no annotated message; the release body holds only the changelog link."
+          fi
+          PREV_TAG=$(git tag --sort=-version:refname | grep -v "^${GITHUB_REF_NAME}$" | head -1)
+          if [ -n "${PREV_TAG}" ]; then
+            printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' \
+              "${REPOSITORY}" "${PREV_TAG}" "${GITHUB_REF_NAME}" >> release_notes.txt
+          fi
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "@grrrck/seams ${{ github.ref_name }}"
+          body_path: release_notes.txt
+          prerelease: ${{ contains(github.ref_name, '-') }}
