@@ -503,7 +503,10 @@ npx @grrrck/seams init --docs --workflow
 
 The first and last commands select the complete collection.
 Add `--dry-run` to any command to see its selection without writing files.
-At project scope, `init` leaves `seams-adopt` out of the installed copies and gives its full text to the running agent for this one setup.
+At project scope, `init` leaves `seams-adopt` out of the installed copies.
+When an agent runs `init`, it receives the full adoption skill in the output.
+If the output is cut off or you ran `init` yourself, the agent can read the skill and its references with `seams skills get seams-adopt`.
+If you ran `init` with `npx` or `npm exec`, keep the same package argument so the agent reads from the same bundle.
 A global `init` keeps `seams-adopt` installed so it can serve many projects.
 When you start adoption with `seams init`, your `AGENTS.md` introduces the CLI, gives examples for browsing, searching, and reading project documents, and points to `seams quickstart`.
 Agents can still read the files directly.

@@ -155,6 +155,8 @@ An installation with no recorded skills gains nothing, and a pre-group metadata 
   This exclusion applies to every group selection.
   A global install keeps the skill, because one home install serves many projects. `initSelection` maps one group flag to its adoption mode and both or neither to complete; `agentInstructions` then names the selected mode and its actual process hand-off through `SELECTION_MODES`.
   Documentation-only adoption points ready work to the existing implementation process, workflow-only adoption takes ready work from the existing decision and planning process, and complete adoption keeps the connected path.
+  Agent mode repeats the adoption mode and prints the recovery command after the inlined skill, where it remains visible when a tool keeps only the tail of its output.
+  Both handoffs point to `seams skills get seams-adopt` with the same package invocation used for `init`.
   The human handoff asks the operator to tell the agent they started with `seams init`.
   In either handoff, `seams-adopt` uses that context to introduce the CLI in `AGENTS.md`, with examples of the document commands and a pointer to `seams quickstart`.
   Adoption that starts with the skill alone adds no CLI pointer. `cli/test/init.test.ts` covers both scopes, every selection, the dry runs, and the handoff text.

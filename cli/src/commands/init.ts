@@ -262,22 +262,38 @@ export function agentInstructions(report: InstallReport, selection: InitSelectio
   if (skill === undefined) {
     throw new Error("The seams-adopt skill is not bundled with this package.");
   }
+  const mode = SELECTION_MODES[selection];
   return (
     [
       installStatusLine(report),
       "",
       `Installed skill selection: ${SELECTION_LABELS[selection]}.`,
-      `Adoption mode: ${SELECTION_MODES[selection].mode}.`,
-      SELECTION_MODES[selection].path,
+      `Adoption mode: ${mode.mode}.`,
+      mode.path,
       "Follow this mode's path in the `seams-adopt` skill below.",
       "",
       "The `seams-adopt` skill now guides adoption of seams.",
-      "If your harness has not loaded the newly installed skills yet, the skill's full text follows inline,",
-      "the same content as `seams skills get seams-adopt`; continue with it in this session.",
+      "Read the full skill and its references below, the same content as `seams skills get seams-adopt`.",
       "",
-    ].join("\n") + formatBundledSkill(skill)
+    ].join("\n") +
+    formatBundledSkill(skill) +
+    "\n" +
+    [
+      "Next step: continue adoption in this session with the `seams-adopt` skill above.",
+      `Adoption mode: ${mode.mode}.`,
+      ...(report.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
+      "If this output was cut off, read the full skill and its references before continuing.",
+      adoptionSkillRecovery,
+      "",
+    ].join("\n")
   );
 }
+
+const adoptionSkillRecovery = [
+  "Use `seams skills get seams-adopt` with the same launcher as `init`.",
+  "If you used `npx` or `npm exec --package=…`, keep that package argument and replace `init` and its flags with `skills get seams-adopt`.",
+  "If needed, save the output to a temporary file and read it in sections.",
+].join("\n");
 
 /** The next-steps text printed in human mode. */
 export function humanNextSteps(report: InstallReport): string {
@@ -286,10 +302,10 @@ export function humanNextSteps(report: InstallReport): string {
       ? "Dry run: nothing was written, so nothing is installed yet."
       : "The seams skills are installed.",
     "",
-    "Next steps: ask your agent to run the `seams-adopt` skill.",
+    "Next steps: ask your agent to read and follow the bundled `seams-adopt` skill.",
     ...(report.dryRun ? [] : ["Tell your agent you started adoption with `seams init`."]),
-    "It guides adopting seams in this project. Your agent can read the skill without an installation,",
-    "with `seams skills get seams-adopt`.",
+    ...(report.scope === "project" ? ["Project installs deliberately leave out `seams-adopt`."] : []),
+    adoptionSkillRecovery,
   ].join("\n");
 }
 

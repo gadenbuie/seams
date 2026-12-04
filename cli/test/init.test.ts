@@ -358,10 +358,14 @@ describe("seams init (agent mode)", () => {
     assert.match(result.stdout, /the same content as `seams skills get seams-adopt`/);
     const skill = readBundledSkill("seams-adopt");
     assert.ok(skill !== undefined, "seams-adopt is bundled");
-    assert.ok(
-      result.stdout.includes(formatBundledSkill(skill)),
-      "the instructions carry the skill's full text",
-    );
+    const inline = formatBundledSkill(skill);
+    const inlineStart = result.stdout.indexOf(inline);
+    assert.notEqual(inlineStart, -1, "the instructions carry the skill's full text");
+    const footer = result.stdout.slice(inlineStart + inline.length);
+    assert.match(footer, /continue adoption in this session/);
+    assert.match(footer, /Adoption mode: complete\./);
+    assert.match(footer, /Project installs deliberately leave out `seams-adopt`/);
+    assert.match(footer, /`seams skills get seams-adopt` with the same launcher as `init`/);
   });
 
   it("never reads stdin: it completes with a closed stdin pipe", () => {
@@ -564,7 +568,7 @@ describe("seams init (agent mode)", () => {
     const skill = readBundledSkill("seams-adopt");
     assert.ok(skill !== undefined, "seams-adopt is bundled");
     const modeLines = (text: string): string =>
-      text.slice(0, text.length - formatBundledSkill(skill).length);
+      text.slice(0, text.indexOf(formatBundledSkill(skill)));
 
     const docs = modeLines(instructions(["--docs"]));
     assert.match(docs, /^Installed skill selection: documentation and planning\.$/m);
@@ -712,8 +716,9 @@ describe("seams init (human mode)", () => {
       targets: [],
     });
     assert.match(nextSteps, /The seams skills are installed\./);
-    assert.match(nextSteps, /ask your agent to run the `seams-adopt` skill/);
+    assert.match(nextSteps, /ask your agent to read and follow the bundled `seams-adopt` skill/);
     assert.match(nextSteps, /Tell your agent you started adoption with `seams init`/);
-    assert.match(nextSteps, /seams skills get seams-adopt/);
+    assert.match(nextSteps, /Project installs deliberately leave out `seams-adopt`/);
+    assert.match(nextSteps, /`seams skills get seams-adopt` with the same launcher as `init`/);
   });
 });

@@ -600,7 +600,7 @@ describe("the installed tarball", () => {
       assert.match(text, /Install the seams skills for this project or globally\?/);
       assert.match(text, /Install the skills for which agent harnesses\?/);
       assert.match(text, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
-      assert.match(text, /Next steps: ask your agent to run the `seams-adopt` skill\./);
+      assert.match(text, /Next steps: ask your agent to read and follow the bundled `seams-adopt` skill\./);
       assert.ok(
         !existsSync(path.join(humanProject, ".agents", "skills", "seams-adopt")),
         "seams-adopt must not be installed at project scope",
