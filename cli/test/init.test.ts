@@ -448,7 +448,8 @@ describe("seams init (agent mode)", () => {
     // The handoff still inlines the skill's full text at global scope.
     const skill = readBundledSkill("seams-adopt");
     assert.ok(skill !== undefined);
-    assert.ok(report.instructions.endsWith(formatBundledSkill(skill)));
+    assert.ok(report.instructions.includes(formatBundledSkill(skill)));
+    assert.doesNotMatch(report.instructions, /Project installs deliberately leave out `seams-adopt`/);
     const meta = JSON.parse(
       readFileSync(path.join(env.home, ".agents", "seams-skills.json"), "utf8"),
     );
@@ -632,8 +633,9 @@ describe("seams init (agent mode)", () => {
     }
     const skill = readBundledSkill("seams-adopt");
     assert.ok(skill !== undefined);
-    assert.ok(report.instructions.endsWith(formatBundledSkill(skill)));
+    assert.ok(report.instructions.includes(formatBundledSkill(skill)));
     assert.match(report.instructions, /The `seams-adopt` skill now guides adoption of seams\./);
+    assert.match(report.instructions, /`seams skills get seams-adopt` with the same launcher as `init`/);
   });
 
   it("exits 2 for usage errors", () => {
