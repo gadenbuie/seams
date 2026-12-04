@@ -490,7 +490,7 @@ The README describes how to install the skills and start a project with the CLI.
 
 The `seams-adopt` skill sets up a new project or moves an existing one to seams.
 
-### Install the selected skills
+### Start adoption and choose whether to install skills
 
 Run `seams init` with the selection you want:
 
@@ -503,9 +503,21 @@ npx @grrrck/seams init --docs --workflow
 
 The first and last commands select the complete collection.
 Add `--dry-run` to any command to see its selection without writing files.
-At project scope, `init` leaves `seams-adopt` out of the installed copies and gives its full text to the running agent for this one setup.
-A global `init` keeps `seams-adopt` installed so it can serve many projects.
-When you start adoption with `seams init`, your `AGENTS.md` introduces the CLI, gives examples for browsing, searching, and reading project documents, and points to `seams quickstart`.
+
+`init` starts adoption first and installs skills only when you ask.
+When an agent runs it, or no terminal is available, `init` installs nothing.
+Add `--install-skills` to install the selected skills, and add `--scope project|global` to choose where; `--scope` needs `--install-skills` in this mode, and the scope defaults to project.
+At a terminal, `init` asks whether to install for this project, install globally, or skip, and skip is the default.
+It asks which agent harnesses to install for only after you choose a scope.
+With `--install-skills`, the scope question defaults to project and still offers skip, and an explicit `--scope` skips the question.
+
+Either way, `init` tells the agent to run `seams skills get seams-adopt` and read the skill before continuing, with references read as needed.
+It names the adoption mode you selected, whether or not skills were installed.
+If you ran `init` with `npx` or `npm exec`, keep the same package argument so the agent reads from the same bundle.
+At project scope, an install leaves `seams-adopt` out of the installed copies, because the skill runs once.
+A global install keeps `seams-adopt` installed so it can serve many projects.
+The agent explains what it proposes and agrees it with you before it writes, moves, or rewrites any file.
+When you start adoption with `seams init`, the agent proposes an `AGENTS.md` line that introduces the CLI, with examples for browsing, searching, and reading project documents and a pointer to `seams quickstart`, and adds it once you agree.
 Agents can still read the files directly.
 
 `seams install` accepts the same `--docs` and `--workflow` flags when you want to install skills without starting adoption. `seams skills install` also accepts repeated `--skill <name>` options for a custom selection or for explicit skills added to a group selection.

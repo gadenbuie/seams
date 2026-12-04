@@ -264,7 +264,7 @@ describe("installReportLines (text)", () => {
     ],
   };
 
-  it("renders the detection line, the target table, and the outcome counts", () => {
+  it("shows skipped targets with their paths alongside the outcome counts", () => {
     assert.deepEqual(installReportLines(baseReport), [
       "Agents detected: pi",
       "",
@@ -276,16 +276,43 @@ describe("installReportLines (text)", () => {
     ]);
   });
 
-  it("starts with the table when the agents were chosen rather than detected", () => {
+  it("lists unique skill names and destination directories for routine installs", () => {
     const lines = installReportLines({
       ...baseReport,
       detected: false,
+      agents: ["claude-code", "codex", "pi"],
       targets: [
         { skill: "seams-track", agent: "pi", action: "install", path: "/project/.agents/skills/seams-track" },
+        { skill: "seams-track", agent: "codex", action: "install", path: "/project/.agents/skills/seams-track" },
+        { skill: "seams-track", agent: "claude-code", action: "install", path: "/project/.claude/skills/seams-track" },
+        { skill: "seams-orient", agent: "pi", action: "install", path: "/project/.agents/skills/seams-orient" },
+        { skill: "seams-work", agent: "pi", action: "unchanged", path: "/project/.agents/skills/seams-work" },
       ],
     });
-    assert.equal(lines[0], "| Skill | Agent | Action | Path |");
-    assert.equal(lines[lines.length - 1], "Installed 1, unchanged 0, skipped 0, failed 0.");
+    assert.deepEqual(lines, [
+      "Installed skills into:",
+      "",
+      "- `/project/.agents/skills`",
+      "- `/project/.claude/skills`",
+      "",
+      "Installed skills: seams-orient, seams-track",
+      "",
+      "Installed 4, unchanged 1, skipped 0, failed 0.",
+    ]);
+  });
+
+  it("reports failed targets with their reasons without listing successful target paths", () => {
+    const lines = installReportLines({
+      ...baseReport,
+      targets: [
+        { skill: "seams-track", agent: "pi", action: "install", path: "/project/.agents/skills/seams-track" },
+        { skill: "seams-orient", agent: "pi", action: "failed", reason: "permission denied", path: "/project/.agents/skills/seams-orient" },
+      ],
+    });
+    assert.ok(lines.includes("Installed skills: seams-track"));
+    assert.ok(lines.includes("| seams-orient | pi | failed (permission denied) | /project/.agents/skills/seams-orient |"));
+    assert.ok(!lines.some((line) => line.includes("/skills/seams-track")));
+    assert.equal(lines.at(-1), "Installed 1, unchanged 0, skipped 0, failed 1.");
   });
 
   it("ends a dry run with the nothing-written notice", () => {
@@ -296,6 +323,8 @@ describe("installReportLines (text)", () => {
         { skill: "seams-track", agent: "pi", action: "install", path: "/project/.agents/skills/seams-track" },
       ],
     });
-    assert.equal(lines[lines.length - 1], "Dry run: nothing written.");
+    assert.ok(lines.includes("Would install skills into:"));
+    assert.ok(lines.includes("Would install skills: seams-track"));
+    assert.equal(lines.at(-1), "Dry run: nothing written.");
   });
 });

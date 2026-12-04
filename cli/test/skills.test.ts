@@ -14,7 +14,7 @@ import {
   readBundledSkill,
   skillInvocation,
 } from "../src/skills/bundled.ts";
-import { formatBundledSkill } from "../src/commands/init.ts";
+import { formatBundledSkill } from "../src/commands/skills.ts";
 import { bundledSkillsDir } from "../src/skills/bundled.ts";
 import { packageRoot } from "../src/config.ts";
 
@@ -298,14 +298,24 @@ describe("seams skills get", () => {
     }
   });
 
-  it("prints exactly the shared formatter's text, the same content `seams init` inlines", () => {
-    // `seams init` agent mode inlines formatBundledSkill("seams-adopt"); this
-    // locks the command's text output byte for byte to that shared formatter.
+  it("retrieves the adoption skill and its references from the bundle", () => {
     const result = run(["skills", "get", "seams-adopt"]);
     assert.equal(result.status, 0, result.stderr);
-    const skill = readBundledSkill("seams-adopt");
-    assert.ok(skill);
-    assert.equal(result.stdout, formatBundledSkill(skill));
+    assert.match(result.stdout, /^# Adopt seams$/m);
+    assert.match(result.stdout, /^=== references\/eliciting-canon\.md ===$/m);
+    assert.match(result.stdout, /^=== references\/manifest\.md ===$/m);
+  });
+
+  it("separates bundled files and supplies missing trailing newlines", () => {
+    const text = formatBundledSkill({
+      name: "demo",
+      files: [
+        { path: "SKILL.md", absolutePath: "/skills/demo/SKILL.md", content: "# Demo skill\n" },
+        { path: "reference.md", absolutePath: "/skills/demo/reference.md", content: "no trailing newline" },
+        { path: "assets/x.md", absolutePath: "/skills/demo/assets/x.md", content: "trailing newline\n" },
+      ],
+    });
+    assert.equal(text, "# Demo skill\n\n=== reference.md ===\nno trailing newline\n\n=== assets/x.md ===\ntrailing newline\n");
   });
 
   it("returns the skill's files with paths and contents in JSON", () => {

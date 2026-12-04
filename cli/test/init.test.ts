@@ -1,6 +1,6 @@
 /**
  * Tests for `seams init`: agent mode (noninteractive, hands adoption to the
- * agent with the seams-adopt skill inlined), the human-mode prompts, mode
+ * agent to the bundled seams-adopt skill), the human-mode prompts, mode
  * selection from the running-inside environment signals, the non-TTY
  * fallback, and dry runs.
  *
@@ -33,11 +33,10 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
-import { listBundledSkills, readBundledSkill } from "../src/skills/bundled.ts";
+import { listBundledSkills } from "../src/skills/bundled.ts";
 import {
   agentInstructions,
   chooseInitMode,
-  formatBundledSkill,
   humanNextSteps,
   initSelection,
   initSkillNames,
@@ -47,6 +46,10 @@ import {
 } from "../src/commands/init.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
+
+/** The human-mode scope prompt, which offers skipping the installation. */
+const SCOPE_PROMPT =
+  "Install the seams skills for this project, globally, or skip installation? [project/global/skip] (default: skip) ";
 
 /** Every bundled skill is an install target, so the count follows the source. */
 const SKILL_COUNT = listBundledSkills().length;
@@ -133,7 +136,7 @@ function realHomeListing(dir: string): string[] | null {
  */
 function scriptedDialog(
   answers: string[],
-  given?: { scope?: "project" | "global"; detected?: string[] },
+  given?: { scope?: "project" | "global"; detected?: string[]; installSkills?: boolean },
 ) {
   const input = new PassThrough();
   const output = new PassThrough();
@@ -260,26 +263,6 @@ describe("insideAgentSignals", () => {
   });
 });
 
-describe("formatBundledSkill", () => {
-  it("prints SKILL.md first and each other file under a header, ending every file with a newline", () => {
-    // The shared formatter behind `seams skills get` and the inlined skill
-    // text in `seams init` agent mode. The second file has no trailing
-    // newline, so the formatter must add one.
-    const text = formatBundledSkill({
-      name: "demo",
-      files: [
-        { path: "SKILL.md", absolutePath: "/skills/demo/SKILL.md", content: "# Demo skill\n" },
-        { path: "reference.md", absolutePath: "/skills/demo/reference.md", content: "no trailing newline" },
-        { path: "assets/x.md", absolutePath: "/skills/demo/assets/x.md", content: "trailing newline\n" },
-      ],
-    });
-    assert.equal(
-      text,
-      "# Demo skill\n\n=== reference.md ===\nno trailing newline\n\n=== assets/x.md ===\ntrailing newline\n",
-    );
-  });
-});
-
 describe("initSkillNames", () => {
   it("a project install selects every bundled skill except seams-adopt", () => {
     assert.deepEqual(initSkillNames("project"), projectSkills);
@@ -324,7 +307,7 @@ describe("seams init (agent mode)", () => {
   it("installs every bundled skill except seams-adopt, and hands adoption to the agent", () => {
     const env = makeEnv();
     markers(env, { pi: true });
-    const result = run(env, ["init", "--agent"]);
+    const result = run(env, ["init", "--agent", "--install-skills"]);
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Agents detected: pi/);
@@ -349,19 +332,115 @@ describe("seams init (agent mode)", () => {
     assert.deepEqual(readdirSync(env.project).sort(), [".agents", "skills-lock.json"]);
   });
 
-  it("prints the full seams-adopt skill inline, the same content as skills get", () => {
+  it("installs nothing and writes no files by default, even with a detected harness", () => {
     const env = makeEnv();
     markers(env, { pi: true });
     const result = run(env, ["init", "--agent"]);
 
-    assert.match(result.stdout, /The `seams-adopt` skill now guides adoption of seams\./);
-    assert.match(result.stdout, /the same content as `seams skills get seams-adopt`/);
-    const skill = readBundledSkill("seams-adopt");
-    assert.ok(skill !== undefined, "seams-adopt is bundled");
-    assert.ok(
-      result.stdout.includes(formatBundledSkill(skill)),
-      "the instructions carry the skill's full text",
-    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /No skills were installed\./);
+    assert.doesNotMatch(result.stdout, /Agents detected/);
+    assert.doesNotMatch(result.stdout, /^Installed \d+, unchanged/m);
+    assert.deepEqual(readdirSync(env.project).sort(), [], "no project files were written");
+    assert.ok(!existsSync(path.join(env.home, ".agents")), "no global skills were written");
+    // The handoff still tells the agent how to read the skill.
+    assert.match(result.stdout, /Next step: run `seams skills get seams-adopt` now/);
+    assert.match(result.stdout, /Consult its references as needed/);
+    assert.doesNotMatch(result.stdout, /^# Adopt seams$/m);
+  });
+
+  it("reports install: null in JSON by default", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    const report = runJson(env, ["--json", "init", "--agent"]);
+
+    assert.equal(report.command, "init");
+    assert.equal(report.mode, "agent");
+    assert.equal(report.install, null);
+    assert.match(report.instructions, /No skills were installed\./);
+    assert.match(report.instructions, /Next step: run `seams skills get seams-adopt` now/);
+    assert.deepEqual(readdirSync(env.project).sort(), []);
+  });
+
+  it("does not install by default under the global --agent flag or the non-TTY fallback", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+
+    const global = runJson(env, ["--json", "--agent", "init"]);
+    assert.equal(global.mode, "agent");
+    assert.equal(global.modeReason, "--agent");
+    assert.equal(global.install, null);
+
+    const auto = runJson(env, ["--json", "init"]);
+    assert.equal(auto.mode, "agent");
+    assert.equal(auto.modeReason, "no TTY");
+    assert.equal(auto.install, null);
+
+    assert.deepEqual(readdirSync(env.project).sort(), []);
+    assert.ok(!existsSync(path.join(env.home, ".agents")));
+  });
+
+  it("--install-skills opts in under the global --agent flag too", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    const report = runJson(env, ["--json", "--agent", "init", "--install-skills", "--dry-run"]);
+    assert.equal(report.install.scope, "project");
+    assert.deepEqual(report.install.agents, ["pi"]);
+    assert.deepEqual(readdirSync(env.project).sort(), []);
+  });
+
+  it("a default dry run says no skills would be installed and plans nothing", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    const report = runJson(env, ["--json", "init", "--agent", "--dry-run"]);
+    assert.equal(report.dryRun, true);
+    assert.equal(report.install, null);
+    assert.match(report.instructions, /No skills were installed\./);
+    assert.deepEqual(readdirSync(env.project).sort(), []);
+  });
+
+  it("--scope without --install-skills is a usage error in agent mode and writes nothing", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    for (const args of [
+      ["init", "--agent", "--scope", "project"],
+      ["init", "--agent", "--scope", "global"],
+      ["init", "--agent", "--scope", "project", "--dry-run"],
+      ["--agent", "init", "--scope", "global"],
+      // No TTY selects agent mode, so the same rule applies.
+      ["init", "--scope", "project"],
+    ]) {
+      const result = run(env, args);
+      assert.equal(result.status, 2, `${args.join(" ")}: ${result.stdout}${result.stderr}`);
+      assert.match(result.stderr, /--scope/);
+      assert.match(result.stderr, /--install-skills/);
+    }
+    assert.deepEqual(readdirSync(env.project).sort(), []);
+    assert.ok(!existsSync(path.join(env.home, ".agents")));
+  });
+
+  it("--install-skills with --scope is accepted", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    const result = run(env, ["init", "--agent", "--install-skills", "--scope", "project", "--dry-run"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Dry run: nothing written\./);
+  });
+
+  it("prints a short handoff with an explicit next command instead of the skill body", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    const result = run(env, ["init", "--agent", "--install-skills"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Start a seams adoption conversation with the operator/);
+    assert.match(result.stdout, /get approval before writing, moving, or rewriting project files/);
+    assert.match(result.stdout, /Adoption mode: complete\./);
+    assert.match(result.stdout, /Project installs deliberately leave out `seams-adopt`/);
+    assert.match(result.stdout, /Next step: run `seams skills get seams-adopt` now/);
+    assert.match(result.stdout, /Use the same launcher and package as `init`/);
+    assert.match(result.stdout, /redirect the command's output to a temporary file/);
+    assert.doesNotMatch(result.stdout, /^# Adopt seams$/m);
   });
 
   it("never reads stdin: it completes with a closed stdin pipe", () => {
@@ -384,7 +463,7 @@ describe("seams init (agent mode)", () => {
   it("behaves as agent mode without a TTY and says so", () => {
     const env = makeEnv();
     markers(env, { pi: true });
-    const result = run(env, ["init"]);
+    const result = run(env, ["init", "--install-skills"]);
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /No interactive terminal was detected; continuing in noninteractive agent mode\./);
@@ -400,7 +479,7 @@ describe("seams init (agent mode)", () => {
 
     // claude-code: CLAUDE_CONFIG_DIR names an existing directory.
     markers(env, { claude: true });
-    const report = runJson(env, ["--json", "init", "--agent", "--dry-run"], {
+    const report = runJson(env, ["--json", "init", "--agent", "--install-skills", "--dry-run"], {
       env: childEnv(env, ["CODEX_HOME"]),
     });
     assert.deepEqual(report.install.agents, ["claude-code"]);
@@ -408,7 +487,7 @@ describe("seams init (agent mode)", () => {
 
     // codex: CODEX_HOME names an existing directory.
     markers(env, { codex: true });
-    const codex = runJson(env, ["--json", "init", "--agent", "--dry-run"], {
+    const codex = runJson(env, ["--json", "init", "--agent", "--install-skills", "--dry-run"], {
       env: childEnv(env, ["CLAUDE_CONFIG_DIR"]),
     });
     assert.deepEqual(codex.install.agents, ["codex"]);
@@ -416,7 +495,7 @@ describe("seams init (agent mode)", () => {
 
     // pi: ~/.pi/agent exists (Pi keeps no config-directory variable).
     markers(env, { pi: true });
-    const pi = runJson(env, ["--json", "init", "--agent", "--dry-run"], {
+    const pi = runJson(env, ["--json", "init", "--agent", "--install-skills", "--dry-run"], {
       env: childEnv(env, ["CLAUDE_CONFIG_DIR", "CODEX_HOME"]),
     });
     assert.deepEqual(pi.install.agents, ["pi"]);
@@ -429,7 +508,7 @@ describe("seams init (agent mode)", () => {
     };
     const env = makeEnv();
     markers(env, { pi: true });
-    const report = runJson(env, ["--json", "init", "--agent", "--scope", "global"]);
+    const report = runJson(env, ["--json", "init", "--agent", "--install-skills", "--scope", "global"]);
 
     assert.equal(report.install.scope, "global");
     assert.ok(
@@ -441,10 +520,8 @@ describe("seams init (agent mode)", () => {
       [...new Set(report.install.targets.map((target: { skill: string }) => target.skill))].sort(),
       allSkills,
     );
-    // The handoff still inlines the skill's full text at global scope.
-    const skill = readBundledSkill("seams-adopt");
-    assert.ok(skill !== undefined);
-    assert.ok(report.instructions.endsWith(formatBundledSkill(skill)));
+    assert.match(report.instructions, /Next step: run `seams skills get seams-adopt` now/);
+    assert.doesNotMatch(report.instructions, /Project installs deliberately leave out `seams-adopt`/);
     const meta = JSON.parse(
       readFileSync(path.join(env.home, ".agents", "seams-skills.json"), "utf8"),
     );
@@ -456,7 +533,7 @@ describe("seams init (agent mode)", () => {
 
   it("with no detected harness it installs nothing, hands off anyway, and exits 0", () => {
     const env = makeEnv();
-    const result = run(env, ["init", "--agent"]);
+    const result = run(env, ["init", "--agent", "--install-skills"]);
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(
@@ -470,7 +547,7 @@ describe("seams init (agent mode)", () => {
   it("dry run writes nothing but prints the instructions", () => {
     const env = makeEnv();
     markers(env, { pi: true });
-    const result = run(env, ["init", "--agent", "--dry-run"]);
+    const result = run(env, ["init", "--agent", "--install-skills", "--dry-run"]);
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Dry run: nothing written\./);
@@ -481,7 +558,7 @@ describe("seams init (agent mode)", () => {
   it("dry-run instructions say what would be installed, not that it is installed", () => {
     const env = makeEnv();
     markers(env, { pi: true });
-    const report = runJson(env, ["--json", "init", "--agent", "--dry-run"]);
+    const report = runJson(env, ["--json", "init", "--agent", "--install-skills", "--dry-run"]);
 
     assert.match(report.instructions, /Dry run: nothing was written; the seams skills would be installed for: pi\./);
     assert.ok(!report.instructions.includes("The seams skills are installed for"),
@@ -492,14 +569,14 @@ describe("seams init (agent mode)", () => {
     const env = makeEnv();
     markers(env, { pi: true });
 
-    const project = runJson(env, ["--json", "init", "--agent", "--dry-run"]);
+    const project = runJson(env, ["--json", "init", "--agent", "--install-skills", "--dry-run"]);
     assert.deepEqual(
       [...new Set(project.install.targets.map((target: { skill: string }) => target.skill))].sort(),
       projectSkills,
       "a project-scope dry run reports every bundled skill except seams-adopt",
     );
 
-    const global = runJson(env, ["--json", "init", "--agent", "--scope", "global", "--dry-run"]);
+    const global = runJson(env, ["--json", "init", "--agent", "--install-skills", "--scope", "global", "--dry-run"]);
     assert.deepEqual(
       [...new Set(global.install.targets.map((target: { skill: string }) => target.skill))].sort(),
       allSkills,
@@ -511,7 +588,7 @@ describe("seams init (agent mode)", () => {
   it("a --docs dry run selects the documentation closure without the workflow skills or seams-adopt", () => {
     const env = makeEnv();
     markers(env, { pi: true });
-    const report = runJson(env, ["--json", "init", "--agent", "--docs", "--scope", "project", "--dry-run"]);
+    const report = runJson(env, ["--json", "init", "--agent", "--install-skills", "--docs", "--scope", "project", "--dry-run"]);
     const selected = [...new Set(report.install.targets.map((target: { skill: string }) => target.skill))].sort();
 
     assert.deepEqual(selected, [
@@ -534,7 +611,7 @@ describe("seams init (agent mode)", () => {
   it("--docs --workflow selects the complete collection, still without project-scope seams-adopt", () => {
     const env = makeEnv();
     markers(env, { pi: true });
-    const report = runJson(env, ["--json", "init", "--agent", "--docs", "--workflow", "--dry-run"]);
+    const report = runJson(env, ["--json", "init", "--agent", "--install-skills", "--docs", "--workflow", "--dry-run"]);
     const selected = [...new Set(report.install.targets.map((target: { skill: string }) => target.skill))].sort();
     assert.deepEqual(selected, projectSkills);
   });
@@ -542,7 +619,7 @@ describe("seams init (agent mode)", () => {
   it("a real --docs install writes the closure and never project-scope seams-adopt", () => {
     const env = makeEnv();
     markers(env, { pi: true });
-    const result = run(env, ["init", "--agent", "--docs"]);
+    const result = run(env, ["init", "--agent", "--install-skills", "--docs"]);
     assert.equal(result.status, 0, result.stderr);
     const installed = readdirSync(path.join(env.project, ".agents", "skills")).sort();
     assert.ok(!installed.includes("seams-adopt"), "seams-adopt is never installed at project scope");
@@ -557,24 +634,17 @@ describe("seams init (agent mode)", () => {
     const instructions = (args: string[]): string => {
       const env = makeEnv();
       markers(env, { pi: true });
-      return runJson(env, ["--json", "init", "--agent", ...args]).instructions as string;
+      return runJson(env, ["--json", "init", "--agent", "--install-skills", ...args]).instructions as string;
     };
-    // The hand-off's mode lines sit before the inlined skill text, so the
-    // mode lines can be checked on their own.
-    const skill = readBundledSkill("seams-adopt");
-    assert.ok(skill !== undefined, "seams-adopt is bundled");
-    const modeLines = (text: string): string =>
-      text.slice(0, text.length - formatBundledSkill(skill).length);
-
-    const docs = modeLines(instructions(["--docs"]));
+    const docs = instructions(["--docs"]);
     assert.match(docs, /^Installed skill selection: documentation and planning\.$/m);
     assert.match(docs, /^Adoption mode: documentation-only\.$/m);
     assert.match(docs, /point ready work to the project's existing implementation process/);
-    assert.match(docs, /Follow this mode's path in the `seams-adopt` skill below\./);
+    assert.match(docs, /Next step: run `seams skills get seams-adopt` now/);
     assert.ok(!docs.includes("seams-route"), "the docs hand-off never names an uninstalled workflow skill");
     assert.ok(!docs.includes("seams-work"), "the docs hand-off never names an uninstalled workflow skill");
 
-    const workflow = modeLines(instructions(["--workflow"]));
+    const workflow = instructions(["--workflow"]);
     assert.match(workflow, /^Installed skill selection: implementation workflow\.$/m);
     assert.match(workflow, /^Adoption mode: workflow-only\.$/m);
     assert.match(workflow, /take ready work from the project's existing decision and planning process/);
@@ -584,12 +654,12 @@ describe("seams init (agent mode)", () => {
     );
     assert.ok(!workflow.includes("seams-plan"), "the workflow hand-off never names an uninstalled planning skill");
 
-    const complete = modeLines(instructions([]));
+    const complete = instructions([]);
     assert.match(complete, /^Installed skill selection: complete\.$/m);
     assert.match(complete, /^Adoption mode: complete\.$/m);
     assert.match(complete, /`seams-route` and `seams-work`/);
 
-    const both = modeLines(instructions(["--docs", "--workflow"]));
+    const both = instructions(["--docs", "--workflow"]);
     assert.match(both, /^Installed skill selection: complete\.$/m);
     assert.match(both, /^Adoption mode: complete\.$/m);
   });
@@ -602,7 +672,7 @@ describe("seams init (agent mode)", () => {
     const original = readFileSync(installed, "utf8");
     writeFileSync(installed, original + "\n<!-- hand edit -->\n");
 
-    const result = run(env, ["init", "--agent"]);
+    const result = run(env, ["init", "--agent", "--install-skills"]);
     assert.equal(result.status, 1, "a modified copy is a finding");
     assert.match(result.stdout, /The seams skills are installed for: pi\./);
     assert.match(result.stdout, /target\(s\) were skipped or failed; run `seams skills check` to inspect them\./);
@@ -613,7 +683,7 @@ describe("seams init (agent mode)", () => {
   it("JSON output gives the actions and the printed instruction text", () => {
     const env = makeEnv();
     markers(env, { pi: true });
-    const report = runJson(env, ["--json", "init", "--agent"]);
+    const report = runJson(env, ["--json", "init", "--agent", "--install-skills"]);
 
     assert.equal(report.command, "init");
     assert.equal(report.mode, "agent");
@@ -626,10 +696,8 @@ describe("seams init (agent mode)", () => {
       assert.equal(target.action, "install");
       assert.notEqual(target.skill, "seams-adopt");
     }
-    const skill = readBundledSkill("seams-adopt");
-    assert.ok(skill !== undefined);
-    assert.ok(report.instructions.endsWith(formatBundledSkill(skill)));
-    assert.match(report.instructions, /The `seams-adopt` skill now guides adoption of seams\./);
+    assert.match(report.instructions, /Next step: run `seams skills get seams-adopt` now/);
+    assert.doesNotMatch(report.instructions, /^# Adopt seams$/m);
   });
 
   it("exits 2 for usage errors", () => {
@@ -639,6 +707,7 @@ describe("seams init (agent mode)", () => {
     assert.equal(run(env, ["init", "extra"]).status, 2);
     // --agent is a mode flag without a value; naming an agent is install's job.
     assert.equal(run(env, ["init", "--agent", "pi"]).status, 2);
+    assert.equal(run(env, ["init", "--agent", "--install-skills", "--scope", "bogus"]).status, 2);
   });
 });
 
@@ -647,27 +716,55 @@ describe("seams init (human mode)", () => {
     const dialog = scriptedDialog(["global", "pi, codex"]);
     const choices = await dialog.promise;
     assert.deepEqual(choices, { scope: "global", agents: ["pi", "codex"] });
-    assert.match(dialog.output(), /Install the seams skills for this project or globally\?/);
+    assert.ok(dialog.output().includes(SCOPE_PROMPT), "the scope prompt offers project, global, or skip");
     assert.match(dialog.output(), /Install the skills for which agent harnesses\?/);
   });
 
-  it("defaults to project and to every supported agent on empty answers", async () => {
-    const choices = await scriptedDialog(["", ""]).promise;
+  it("skips installation on a blank scope answer and never asks about agents", async () => {
+    const dialog = scriptedDialog([""]);
+    const choices = await dialog.promise;
+    assert.deepEqual(choices, { scope: null, agents: [] });
+    assert.ok(dialog.output().includes(SCOPE_PROMPT));
+    assert.ok(!dialog.output().includes("agent harnesses?"), "the agent question never appeared");
+  });
+
+  it("skips installation on an explicit skip answer", async () => {
+    const dialog = scriptedDialog(["skip"]);
+    const choices = await dialog.promise;
+    assert.deepEqual(choices, { scope: null, agents: [] });
+    assert.ok(!dialog.output().includes("agent harnesses?"));
+  });
+
+  it("defaults to every supported agent on an empty agents answer when installing", async () => {
+    const choices = await scriptedDialog(["project", ""]).promise;
     assert.equal(choices.scope, "project");
     assert.deepEqual(choices.agents, ["claude-code", "codex", "pi"]);
+  });
+
+  it("with --install-skills the blank scope answer defaults to project, and skip is still allowed", async () => {
+    const blank = scriptedDialog(["", ""], { installSkills: true });
+    const choices = await blank.promise;
+    assert.equal(choices.scope, "project");
+    assert.deepEqual(choices.agents, ["claude-code", "codex", "pi"]);
+    assert.match(blank.output(), /\(default: project\) /);
+    assert.ok(!blank.output().includes("(default: skip)"));
+
+    const skip = scriptedDialog(["skip"], { installSkills: true });
+    assert.deepEqual(await skip.promise, { scope: null, agents: [] });
+    assert.ok(!skip.output().includes("agent harnesses?"));
   });
 
   it("defaults the agents answer to the detected harnesses when there are any", async () => {
     // Human mode now also runs with harnesses installed, so the empty
     // agents answer defaults to what is installed, not to every harness.
-    const dialog = scriptedDialog(["", ""], { detected: ["claude-code"] });
+    const dialog = scriptedDialog(["project", ""], { detected: ["claude-code"] });
     const choices = await dialog.promise;
     assert.deepEqual(choices.agents, ["claude-code"]);
     assert.match(dialog.output(), /default: claude-code\)/);
   });
 
   it("shows default: all in the agents prompt when nothing is detected", async () => {
-    const dialog = scriptedDialog(["", "pi"]);
+    const dialog = scriptedDialog(["project", "pi"]);
     const choices = await dialog.promise;
     assert.deepEqual(choices.agents, ["pi"]);
     assert.match(dialog.output(), /default: all\)/);
@@ -677,7 +774,7 @@ describe("seams init (human mode)", () => {
     const dialog = scriptedDialog(["nowhere", "global", "pi"]);
     const choices = await dialog.promise;
     assert.deepEqual(choices, { scope: "global", agents: ["pi"] });
-    assert.match(dialog.output(), /Choose project or global\./);
+    assert.match(dialog.output(), /Choose project, global, or skip\./);
   });
 
   it("re-asks after an unknown agent name", async () => {
@@ -691,12 +788,19 @@ describe("seams init (human mode)", () => {
     const dialog = scriptedDialog(["pi"], { scope: "global" });
     const choices = await dialog.promise;
     assert.deepEqual(choices, { scope: "global", agents: ["pi"] });
-    assert.ok(!dialog.output().includes("project or globally?"), "the scope prompt never appeared");
+    assert.ok(!dialog.output().includes("skip installation?"), "the scope prompt never appeared");
   });
 
   it("aborts with nothing written when the input ends before the answers are complete", async () => {
     await assert.rejects(scriptedDialog(["global"]).promise, PromptAbortedError);
     await assert.rejects(scriptedDialog([]).promise, PromptAbortedError);
+    await assert.rejects(scriptedDialog([], { installSkills: true, scope: "global" }).promise, PromptAbortedError);
+  });
+
+  it("--scope given with --install-skills still asks for the agents", async () => {
+    const dialog = scriptedDialog(["pi"], { scope: "project", installSkills: true });
+    assert.deepEqual(await dialog.promise, { scope: "project", agents: ["pi"] });
+    assert.ok(!dialog.output().includes("skip installation?"));
   });
 
   it("human-mode next steps tell the operator to pass the init context to seams-adopt", () => {
@@ -710,10 +814,19 @@ describe("seams init (human mode)", () => {
       metaPath: "",
       warnings: [],
       targets: [],
-    });
+    }, "complete");
     assert.match(nextSteps, /The seams skills are installed\./);
-    assert.match(nextSteps, /ask your agent to run the `seams-adopt` skill/);
+    assert.match(nextSteps, /ask your agent to read and follow the bundled `seams-adopt` skill/);
     assert.match(nextSteps, /Tell your agent you started adoption with `seams init`/);
+    assert.match(nextSteps, /Project installs deliberately leave out `seams-adopt`/);
+    assert.match(nextSteps, /Have your agent run `seams skills get seams-adopt`/);
+    assert.match(nextSteps, /Use the same launcher and package as `init`/);
+  });
+
+  it("human-mode next steps after a skipped install say so and still point to seams-adopt", () => {
+    const nextSteps = humanNextSteps(undefined, "complete");
+    assert.match(nextSteps, /No skills were installed\./);
+    assert.doesNotMatch(nextSteps, /The seams skills are installed\./);
     assert.match(nextSteps, /seams skills get seams-adopt/);
   });
 });

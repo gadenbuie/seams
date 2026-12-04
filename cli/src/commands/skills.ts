@@ -18,9 +18,7 @@
  * unmanaged, and divergent copies for manual reconciliation.
  *
  * The install report lines, JSON payload, and exit codes are shared with
- * `seams install` and `seams init` (./install.ts exports them), and the
- * text `skills get` prints is the same formatter `seams init` inlines
- * (./init.ts exports it), so the commands cannot drift apart.
+ * `seams install` and `seams init` (./install.ts exports them).
  */
 import { parseArgs } from "node:util";
 import os from "node:os";
@@ -43,7 +41,6 @@ import {
   statusTag,
 } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
-import { formatBundledSkill } from "./init.ts";
 import { installExitCode, installPayload, installReportLines } from "./install.ts";
 
 /** One `skills` subcommand. Later units add entries to the map. */
@@ -182,11 +179,21 @@ function runGet(ctx: CommandContext, args: string[]): number {
     return 0;
   }
 
-  // Text mode prints exactly what `seams init` inlines: the shared
-  // formatter prints SKILL.md first, then each reference and asset under a
-  // header naming its path relative to the skill's folder.
   process.stdout.write(formatBundledSkill(skill));
   return 0;
+}
+
+/** Print SKILL.md first, then each reference and asset under its path. */
+export function formatBundledSkill(
+  skill: NonNullable<ReturnType<typeof readBundledSkill>>,
+): string {
+  let text = "";
+  for (const file of skill.files) {
+    if (file.path !== "SKILL.md") text += `\n=== ${file.path} ===\n`;
+    text += file.content;
+    if (!file.content.endsWith("\n")) text += "\n";
+  }
+  return text;
 }
 
 const INSTALL_OPTIONS = {

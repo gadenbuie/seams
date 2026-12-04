@@ -13,11 +13,12 @@
  * harnesses are detected. `--dry-run` runs the preflight alone and writes
  * nothing.
  */
+import path from "node:path";
 import { parseArgs } from "node:util";
 import { installSkills, UnsupportedAgentError } from "../skills/install.ts";
 import type { AgentId, InstallReport, Scope } from "../skills/install.ts";
 import { skillGroupFlags } from "../skills/skillGroups.ts";
-import { jsonEnvelope, markdownTable, printJson, printText } from "../output.ts";
+import { jsonEnvelope, markdownBullet, markdownTable, printJson, printText } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
 
 const USAGE =
@@ -40,47 +41,45 @@ export function parseScopeValue(
   return "invalid";
 }
 
-/**
- * Text lines for an install report: detection, the target list as a Markdown
- * table (truly rectangular: skill, agent, action, path), and the outcome.
- * The detection and outcome lines are plain sentences, and blank lines keep
- * the table its own block instead of a lazy continuation of a sentence.
- */
+/** Summarize routine installs and show target details only for exceptions. */
 export function installReportLines(report: InstallReport): string[] {
-  const lines: string[] = [];
+  const sections: string[][] = [];
   if (report.detected && report.agents.length > 0) {
-    lines.push(`Agents detected: ${report.agents.join(", ")}`);
+    sections.push([`Agents detected: ${report.agents.join(", ")}`]);
   }
-  if (report.targets.length > 0) {
-    if (lines.length > 0) lines.push("");
-    lines.push(
-      ...markdownTable(
-        ["Skill", "Agent", "Action", "Path"],
-        report.targets.map((target) => [
-          target.skill,
-          target.agent,
-          target.reason === undefined ? target.action : `${target.action} (${target.reason})`,
-          target.path,
-        ]),
-      ),
-    );
-    lines.push("");
+  const installed = report.targets.filter((target) => target.action === "install");
+  if (installed.length > 0) {
+    const verb = report.dryRun ? "Would install" : "Installed";
+    const directories = [...new Set(installed.map((target) => path.dirname(target.path)))].sort();
+    const skills = [...new Set(installed.map((target) => target.skill))].sort();
+    sections.push([
+      `${verb} skills into:`,
+      "",
+      ...directories.map((directory) => markdownBullet(`\`${directory.replace(/[\r\n]/g, " ")}\``)),
+    ], [`${verb} skills: ${skills.join(", ")}`]);
+  }
+  const exceptions = report.targets.filter((target) => target.action !== "install" && target.action !== "unchanged");
+  if (exceptions.length > 0) {
+    sections.push(markdownTable(
+      ["Skill", "Agent", "Action", "Path"],
+      exceptions.map((target) => [
+        target.skill,
+        target.agent,
+        target.reason === undefined ? target.action : `${target.action} (${target.reason})`,
+        target.path,
+      ]),
+    ));
   }
   if (report.dryRun) {
-    lines.push("Dry run: nothing written.");
-    return lines;
+    sections.push(["Dry run: nothing written."]);
+  } else {
+    const unchanged = report.targets.length - installed.length - exceptions.length;
+    const failed = exceptions.filter((target) => target.action === "failed").length;
+    sections.push([
+      `Installed ${installed.length}, unchanged ${unchanged}, skipped ${exceptions.length - failed}, failed ${failed}.`,
+    ]);
   }
-  const counts = { install: 0, unchanged: 0, skipped: 0, failed: 0 };
-  for (const target of report.targets) {
-    if (target.action === "install") counts.install += 1;
-    else if (target.action === "unchanged") counts.unchanged += 1;
-    else if (target.action === "failed") counts.failed += 1;
-    else counts.skipped += 1;
-  }
-  lines.push(
-    `Installed ${counts.install}, unchanged ${counts.unchanged}, skipped ${counts.skipped}, failed ${counts.failed}.`,
-  );
-  return lines;
+  return sections.flatMap((lines, index) => index === 0 ? lines : ["", ...lines]);
 }
 
 /**

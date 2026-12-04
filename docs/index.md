@@ -297,7 +297,7 @@ source:  a planning conversation between the operator and Claude</code></pre>
 <p class="home-install-cmd">Run <code>npx @grrrck/seams init</code> to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything.</p>
 <button class="home-copy" type="button" data-copy="Run npx @grrrck/seams init to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything." aria-label="Copy the prompt: Run npx @grrrck/seams init to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything."><span class="home-install-hint" data-idle="copy" data-copied="copied">copy</span></button>
 </div>
-<p>Paste the prompt into any agent that can reach your project. It installs the skills for the harnesses it detects, then hands the rest to the <code>seams-adopt</code> skill, which reads your existing files and asks before moving or rewriting anything.</p>
+<p>Paste the prompt into any agent that can reach your project. The command starts adoption without installing skills. Your agent reads the bundled <code>seams-adopt</code> skill, explains what it proposes, and asks before changing project files.</p>
 <p class="home-install-note">The CLI is optional. Without it, use the <a href="guide.md#the-skills">guide&rsquo;s group table</a> to choose the skills for your adoption mode, then copy or link those folders into your agent&rsquo;s skill directory. Keep the folders together so their references to sibling skills still resolve.</p>
 </div>
 </section>

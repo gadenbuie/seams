@@ -57,22 +57,25 @@ Options:
 
 ## `seams init`
 
-Install the seams skills and hand adoption to the agent.
+Start adoption and optionally install the seams skills.
 
 ```sh
-seams init [--scope project|global] [--docs] [--workflow] [--dry-run] [--agent]
+seams init [--install-skills] [--scope project|global] [--docs] [--workflow] [--dry-run] [--agent]
 ```
 
 Options:
 
-- `--agent`: Run the noninteractive agent mode, which installs the skills and prints instructions to the running agent.
+- `--agent`: Run noninteractively and hand adoption to the agent without installing skills by default.
   Also available as a global flag before the command name.
+- `--install-skills`: Install the selected skills before the agent handoff.
+  In interactive mode, make project installation the default choice instead of skipping.
 - `--scope <scope>`: Install for this project or for the current user.
+  In agent mode, requires --install-skills.
   The value is one of project, global.
-- `--docs`: Select the shared foundation, documentation and planning, and shared shaping and hand-off skills.
-  Giving both flags, or neither, selects the complete collection.
-- `--workflow`: Select the shared foundation, shared shaping and hand-off, and implementation workflow skills.
-  Giving both flags, or neither, selects the complete collection.
+- `--docs`: Select documentation and planning adoption, and those skills if installing.
+  Giving both group flags, or neither, selects complete adoption.
+- `--workflow`: Select implementation workflow adoption, and those skills if installing.
+  Giving both group flags, or neither, selects complete adoption.
 - `--dry-run`: Run the preflight and write nothing.
 
 ## `seams install`
