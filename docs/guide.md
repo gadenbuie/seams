@@ -387,6 +387,11 @@ A change to existing behavior or structure updates the documents that already de
 A design overview explains how the current system fits together and why difficult parts work that way.
 It gives a maintainer exact references to the supporting code and tests.
 It doesn't contain task status, execution checklists, or a narrative of the latest change.
+A design overview can also own the detailed current contract for a subsystem, such as lifecycle rules, ordering guarantees, and failure behavior, and it may use words such as "must" and "never".
+That wording does not make the overview canon.
+The overview states the contract, canon, an accepted proposal, or your direct request permits a change to it, and code and tests show what the system does now.
+An intentional contract change updates the overview, the code, and the tests together.
+Exhaustive field schemas and function signatures stay in code or generated reference.
 Most concepts and flows belong inside their owning subsystem overview.
 A standalone cross-cutting document can use a `concept_` or `flow_` filename prefix in the same flat `overviews/` folder.
 When you want a design overview created or refreshed outside a unit of work, run `/seams-overview`.

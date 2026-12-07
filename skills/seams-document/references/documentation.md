@@ -66,7 +66,10 @@ Include only what helps a maintainer understand the current design:
 - a past decision or rejected alternative only when it explains the current design, with a link to the proposal or canon that holds the decision;
 - deployment or terminology only when readers need it.
 
-Keep interface details in code, quality requirements in canon or tests, and volatile risks, debt estimates, task status, and implementation history in work records.
+Keep exhaustive field schemas and function signatures in code or generated reference.
+State cross-component obligations, lifecycle rules, ordering guarantees, failure behavior, and compatibility expectations in the owning overview, in normative wording when it helps; that wording does not give the overview authority over canon.
+When intentional work changes such a contract, update the overview, implementation, and tests together.
+Keep quality requirements in canon or tests, and volatile risks, debt estimates, task status, and implementation history in work records.
 Don't create a decision log.
 
 ## Maintain during work

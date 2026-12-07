@@ -1,6 +1,6 @@
 ---
 name: seams-reconcile
-description: "Find drift in a seams project and bring canon, memory, and code back in line: memory acting like canon, canon that the code contradicts, planned invariants that are now enforced, stale proposals and plans, stale or duplicated documentation, decision ledgers that should become principles, and questions that canon could have answered. Proposes canon changes for the operator to accept; never edits canon on its own. Run only when the operator asks for it, as /seams-reconcile [scope] [notes]."
+description: "Find drift in a seams project and bring canon, memory, and code back in line: memory claiming canon authority, canon that the code contradicts, planned invariants that are now enforced, stale proposals and plans, stale or duplicated documentation, decision ledgers that should become principles, and questions that canon could have answered. Proposes canon changes for the operator to accept; never edits canon on its own. Run only when the operator asks for it, as /seams-reconcile [scope] [notes]."
 metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
@@ -32,9 +32,11 @@ Use `<skills>/seams-document/references/documentation.md` for documentation chec
 
 ### Memory acting like canon
 
-- Documents outside canon that read like rules, e.g., "must", "always", "never", or a spec written in the present tense.
+- Documents outside canon that claim independent authority, e.g., by saying they override canon, authorize work on their own, or can only change through their own process.
   Report each one and ask whether it should become canon or be relabeled as memory.
-  A design overview can explain a rule, but it must link to its owning canon or proposal.
+  Normative wording such as "must" or "never", or a present-tense specification, is not drift by itself: a design overview may own a subsystem's current contract.
+  Check that such a contract agrees with canon and the code, and that intentional contract changes updated the overview with the work.
+  A design overview that explains an accepted rule must link to its owning canon or proposal.
 - Draft proposals or old plans that agents are following as if they were accepted.
   Look for work items that cite a draft.
 - Accepted proposals whose approved canon changes are still waiting for implementation.

@@ -40,8 +40,12 @@ Code and tests aren't statements in this sense, but the list includes them becau
     A reviewer can reject any change that breaks it.
 - Design overview
   - **Location:** `docs/design/overviews/`
-  - **Weight and context:** Descriptive weight for the current design.
-    It helps maintainers and reviewers understand the system, but doesn't override reality or canon.
+  - **Weight and context:** Descriptive weight for the current design, including the detailed current contract for a system or subsystem.
+    It may use normative language, e.g., "must" and "never", to state behavior that compatible implementations and changes are expected to preserve.
+    This language does not make the overview canon or give it independent authority to authorize or prohibit work.
+    Canon, accepted proposals, and direct operator requests determine whether a contract change is authorized; work items carry that authorized scope.
+    Code, tests, and runtime evidence establish current behavior.
+    The overview helps maintainers and reviewers understand the system, but doesn't override reality or canon.
 - User documentation
   - **Location:** The project's documentation locations
   - **Weight and context:** Descriptive weight for expected use.
@@ -105,7 +109,9 @@ A plan, note, finding, design overview, or user documentation has no more author
 A proposal moves its durable parts into canon when the operator accepts it, not when its selected work lands.
 Acceptance changes intent; implementation changes reality.
 An accepted invariant that existing code doesn't follow yet is marked **Planned**, and it binds new work immediately.
-A design overview can explain an accepted rule or decision, but the overview links to its canon or proposal instead of claiming authority for itself.
+A design overview can explain an accepted rule or decision, or own the current detailed statement of a subsystem contract, without claiming independent authority.
+When it explains an accepted rule or decision, the overview links to its canon or proposal.
+Normative wording does not change the overview's authority as memory.
 
 ## 4. Only an accepted proposal or a direct request from the operator authorizes work
 

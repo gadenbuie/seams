@@ -76,11 +76,23 @@ Include the parts a maintainer needs to understand the current design:
 
 A past decision belongs in an overview only as explanation of the present.
 Link to the proposal or canon that holds the decision rather than turning the overview into a decision log.
-Keep interface contracts in code, quality requirements in canon or tests, and volatile risks, debt estimates, task status, and execution history in work records.
+Keep exhaustive field schemas and function signatures in code or generated reference, quality requirements in canon or tests, and volatile risks, debt estimates, task status, and execution history in work records.
 
 There is no required template.
 Design overviews borrow content ideas from architecture practices, such as system context, building blocks, runtime flows, and cross-cutting concepts, without adopting formal section names.
 Choose only the sections that help the intended reader.
+
+An overview may own the detailed current contract for a system or subsystem: cross-component obligations, lifecycle rules, ordering guarantees, failure behavior, and compatibility expectations that need connected prose.
+It may use words such as "must" and "never" for them.
+Three things stay separate.
+The overview states the current contract.
+Canon, an accepted proposal, or a direct request from the operator permits a change to it.
+Code, tests, and runtime evidence show what the system does now.
+An intentional contract change updates the overview, the implementation, and the tests together, and changes canon only when the accepted rules that govern the contract also change.
+A substantial contract can have its own descriptively named overview.
+For example, a rule the operator has accepted into canon, such as "the public API never removes a field within a major version", stays in canon.
+How a retry sequence orders its requests belongs in an overview.
+The full list of request fields belongs in code or generated reference.
 
 Rules, contracts, and status each need one owning home.
 An overview may repeat enough context to show how parts relate and to make the document understandable on its own.

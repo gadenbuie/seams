@@ -25,7 +25,7 @@ The idea comes from standards writing and from architecture description.
 A separate invariant says which statements authorize work.
 
 **Normative and informative text.** The W3C [QA Framework: Specification Guidelines](https://www.w3.org/TR/qaframe-spec/) (2005) asks specification writers to make clear which content is normative, i.e., binding, and which is informative, i.e., explanatory, e.g., by labeling each section.
-It also recommends the requirement keywords from [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) (MUST, SHOULD, MAY), and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174) clarifies that the keywords carry that meaning only in capitals. seams takes the split between binding and explanatory text, and it ties the split to a statement's home, so an agent can tell a statement's type from where it lives.
+It also recommends the requirement keywords from [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) (MUST, SHOULD, MAY), and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174) clarifies that the keywords carry that meaning only in capitals. seams takes the split between binding and explanatory text, and it ties the split to a statement's home, so an agent can tell a statement's type from where it lives. seams does not keep all normative wording in canon: a design overview may state a subsystem's current contract in normative terms, and the statement's home decides whether it can authorize work.
 The comparison stops at enforcement.
 A standards body has editors and a formal process, and seams has an operator who accepts changes.
 

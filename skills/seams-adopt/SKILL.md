@@ -224,16 +224,21 @@ The mode bounds the move: preserve useful existing documents and active work in 
 Sort statements, not files.
 One document often mixes several types.
 
-| What the statement is                                                   | Where it goes                                                                                                                            |
-| :---------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
-| Purpose, direction, users, non-goals                                    | `vision.md`                                                                                                                              |
-| A way of choosing between options that has an acceptable opposite       | `principles.md`                                                                                                                          |
-| A rule the project won't trade for any gain, which a reviewer can check | `invariants.md` (mark it **Planned** if the code doesn't follow it yet)                                                                  |
-| A plan, idea, or option that was never accepted                         | `.agents/plans/` or a proposal, as memory                                                                                                |
-| Short-lived research, experiments, and background                       | The notes home, once the operator confirms it                                                                                            |
-| The reasoning behind a past decision                                    | The proposal or record it came from; turn it into a principle if it applies widely                                                       |
-| Selected scope, status, sequence, hand-offs                             | The tracker                                                                                                                              |
-| A description of current behavior or system structure                   | Check it against the code and tests, then keep it in its owning user document or design overview. Fix or remove prose that misstates it. |
+| What the statement is                                                   | Where it goes                                                                                                                                                                  |
+| :---------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Purpose, direction, users, non-goals                                    | `vision.md`                                                                                                                                                                    |
+| A way of choosing between options that has an acceptable opposite       | `principles.md`                                                                                                                                                                |
+| A rule the project won't trade for any gain, which a reviewer can check | `invariants.md` (mark it **Planned** if the code doesn't follow it yet)                                                                                                        |
+| A plan, idea, or option that was never accepted                         | `.agents/plans/` or a proposal, as memory                                                                                                                                      |
+| Short-lived research, experiments, and background                       | The notes home, once the operator confirms it                                                                                                                                  |
+| The reasoning behind a past decision                                    | The proposal or record it came from; turn it into a principle if it applies widely                                                                                             |
+| Selected scope, status, sequence, hand-offs                             | The tracker                                                                                                                                                                    |
+| A current contract for a subsystem, even in "must" wording              | Keep it in the owning design overview, checked against the code and tests, unless the operator says it binds regardless of a change's other benefits; then it is an invariant. |
+| A description of current behavior or system structure                   | Check it against the code and tests, then keep it in its owning user document or design overview. Fix or remove prose that misstates it.                                       |
+
+Sort by a statement's authority and purpose, not by words such as "must" or by a file's overall label.
+Don't guess which statements bind.
+Ask the operator which of them the project won't trade for any gain, and leave the rest in their owning overview.
 
 A statement whose opposite no project would choose, e.g., "write correct code", is a platitude, not a principle.
 Rewrite it as the ranking its cost shows, or drop it.
