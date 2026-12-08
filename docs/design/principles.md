@@ -32,6 +32,8 @@ For example, a read-back saves the operator from reading a detailed plan, and it
 Each reader should receive the smallest set of statements its role and task need.
 An implementer doesn't need unselected ideas, and a reviewer shouldn't read the implementer's notes, because the notes would weaken an independent review.
 Point to files instead of copying them, so each fact keeps one home.
+A skill can carry its own copy of a reference that another skill also uses, when each skill needs it at its own moment and must work on its own.
+Keep such copies identical with a check, so the fact still has one version.
 
 ## Make room for scratchpads
 
@@ -151,3 +153,18 @@ A project should be able to use the parts that help it and keep the rest of its 
 
 Offer the complete path as the default because the workflow skills add value, but do not make adopting that path a precondition for benefiting from seams.
 When a boundary would make a shared procedure less useful or duplicate it, keep the procedure shared and make the hand-off clear.
+
+## Keep the core in the documentation skills
+
+The rules and procedures at the core of seams, e.g., how authority works, when to ask the operator, and how to judge work against canon, live in the shared foundation and documentation skills.
+The workflow skills build on them and improve how work gets done when they are installed, but they never hold the only copy of a core rule.
+A documentation-only installation is the baseline.
+A workflow-only installation is a compatibility option, and it may lack some of this advice.
+When a core rule first appears in a workflow skill, move it to the foundation or documentation skill that owns it, and point to it from the workflow skill.
+
+## Add a skill only for a moment no skill covers
+
+A skill earns its place by being loaded at the right time.
+A new skill needs its own moment, a reader and a time to load it that no existing skill covers, and a description that makes that moment obvious.
+Otherwise add a reference to the skill that owns the moment.
+When guidance would sit in a skill that is unlikely to be loaded at that moment, prefer a small skill with a clear moment.
