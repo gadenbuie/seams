@@ -10,7 +10,7 @@ They give maintainers and fresh agent sessions an understanding that would be sl
 They also give the operator something useful to read when judging whether the finished system matches their intent.
 
 An overview is maintained memory, not canon.
-It has descriptive weight when a reader wants to understand the current design, but it does not authorize work or override the operator's accepted direction.
+It has descriptive weight when a reader wants to understand the current design, but it cannot change the project's direction.
 Code, tests, and runtime evidence establish what exists.
 An overview guides readers to that reality through exact references; it never replaces the need to check them.
 

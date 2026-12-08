@@ -391,7 +391,7 @@ describe("seams find, notes", () => {
     assert.deepEqual(json.warnings, []);
     assert.deepEqual(
       json.results.map((r) => [r.path, r.authority, r.line]),
-      [["_dev/notes/scratch.md", "note (not authorization)", 3]],
+      [["_dev/notes/scratch.md", "note (scratch)", 3]],
     );
     assert.match(json.results[0].excerpt, /wobbly experiment/);
   });

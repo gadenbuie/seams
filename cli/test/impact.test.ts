@@ -113,7 +113,7 @@ describe("seams impact", () => {
     assert.equal(entry.lines[0].kind, "text");
     assert.ok(entry.lines[0].text.includes("src/a/b.ts"));
     const draft = json.groups[3].entries[0];
-    assert.equal(draft.authority, "draft proposal (not authorization)");
+    assert.equal(draft.authority, "draft proposal (not accepted)");
     assert.equal(draft.status, "draft");
 
     assert.equal(json.shown, 8);
@@ -170,7 +170,7 @@ describe("seams impact", () => {
       "  - `9` — The parser [module][parser] is affected by this change.",
       "  - `11` — [parser]: ../../src/a/b.ts",
       "",
-      "## Other proposals — draft proposal (not authorization)",
+      "## Other proposals — draft proposal (not accepted)",
       "- `.agents/proposals/0002-draft.md`",
       "  - `9` — A draft that names src/a/b.ts in passing.",
       "",

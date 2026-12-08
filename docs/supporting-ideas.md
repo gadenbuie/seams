@@ -74,7 +74,7 @@ Dekker writes about safety in organizations, and his analysis doesn't transfer d
 ## 3. Proposals and selection
 
 In seams, the operator selects work by accepting a proposal.
-Ideas, drafts, and plans authorize nothing.
+Only acceptance selects work.
 
 **Proposal lifecycles.** Python's [PEP 1](https://peps.python.org/pep-0001/) defines a proposal document with a status, including Draft, Accepted, Rejected, Deferred, Withdrawn, and Final.
 The [Rust RFC process](https://github.com/rust-lang/rfcs) ends each discussion with a decision to merge, close, or postpone, and it notes that an accepted RFC doesn't guarantee that the feature ships. seams takes the proposal document, the explicit status, and the rule that rejected proposals stay on record with their reasons.

@@ -160,7 +160,7 @@ Include:
 - one or two sentences on what the project is;
 - where canon lives, and that canon changes only with the operator's approval;
 - where design overviews and user documentation live;
-- use the proposals home for proposals and the plans home for plans; a proposal has no authority until it is accepted;
+- use the proposals home for proposals and the plans home for plans; work starts only when a proposal is accepted;
 - keep ephemeral notes in the notes home, the scratch pad for short-lived work;
 - respect `.gitignore`: never force-add a document it ignores;
 - the manifest `.agents/seams.json` as the machine-readable record of the documentation homes;

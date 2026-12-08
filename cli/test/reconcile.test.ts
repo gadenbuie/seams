@@ -341,7 +341,7 @@ describe("seams reconcile", () => {
       ],
       [
         ".agents/proposals/0002-draft.md",
-        "draft proposal (not authorization)",
+        "draft proposal (not accepted)",
         "draft",
         "proposal status 'draft' is not terminal and it names changed files",
       ],

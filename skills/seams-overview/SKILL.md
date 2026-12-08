@@ -61,7 +61,7 @@ Maintaining the overviews a unit of work touches stays with `seams-work`.
 - The operator confirms the scope before a new overview is written.
   A refresh rewrites in place and reports what changed and why.
 - An overview is maintained memory, not canon.
-  It never authorizes work, never overrides canon, and never becomes a decision log.
+  It explains the system as it is; it does not set direction, replace canon, or record decisions.
 - Write the current explanation instead of appending a narrative of the latest change.
 - Keep the creation test honest.
   When the subject does not need its own document, say so, even if the operator asked for one.

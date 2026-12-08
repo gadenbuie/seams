@@ -325,7 +325,7 @@ describe("seams read outline", () => {
     );
 
     const draft = run(["read", "outline", ".agents/proposals/0002-duplicate.md"], cwd);
-    assert.ok(draft.stdout.startsWith(".agents/proposals/0002-duplicate.md · draft proposal (not authorization)\n"));
+    assert.ok(draft.stdout.startsWith(".agents/proposals/0002-duplicate.md · draft proposal (not accepted)\n"));
   });
 
   it("outlines a file literally named outline when it is the document", () => {
@@ -366,7 +366,7 @@ describe("seams read, notes", () => {
     const result = run(["read", "_dev/notes/scratch.md"], cwd);
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
-    const header = "_dev/notes/scratch.md · note (not authorization) · lines 1-4";
+    const header = "_dev/notes/scratch.md · note (scratch) · lines 1-4";
     assert.ok(result.stdout.startsWith(header + "\n"));
     assert.equal(
       result.stdout.slice(header.length + 1),
@@ -378,18 +378,18 @@ describe("seams read, notes", () => {
     const cwd = copyFixture("notes-project");
     const result = run(["read", "summary.md"], cwd);
     assert.equal(result.status, 0);
-    assert.ok(result.stdout.startsWith("_dev/notes/summary.md · note (not authorization) ·"));
+    assert.ok(result.stdout.startsWith("_dev/notes/summary.md · note (scratch) ·"));
 
     const nested = run(["read", "nested/idea.md"], cwd);
     assert.equal(nested.status, 0);
-    assert.ok(nested.stdout.startsWith("_dev/notes/nested/idea.md · note (not authorization) ·"));
+    assert.ok(nested.stdout.startsWith("_dev/notes/nested/idea.md · note (scratch) ·"));
   });
 
   it("returns a note section by heading", () => {
     const cwd = copyFixture("notes-project");
     const result = run(["read", "_dev/notes/summary.md", "--section", "Session summary"], cwd);
     assert.equal(result.status, 0);
-    assert.ok(result.stdout.startsWith("_dev/notes/summary.md · note (not authorization) · lines 6-8\n"));
+    assert.ok(result.stdout.startsWith("_dev/notes/summary.md · note (scratch) · lines 6-8\n"));
   });
 
   it("outlines a note with its headings and sizes", () => {
@@ -398,7 +398,7 @@ describe("seams read, notes", () => {
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
     const out = result.stdout.split("\n").filter((line) => line.length > 0);
-    assert.equal(out[0], "_dev/notes/scratch.md · note (not authorization)");
+    assert.equal(out[0], "_dev/notes/scratch.md · note (scratch)");
     assert.match(out[3], /^\| 1-4 \| \d+(\.\d+)? B \| # Scratch pad \|$/);
   });
 
@@ -417,7 +417,7 @@ describe("seams read, notes", () => {
     const note = run(["read", "_dev/notes/vision.md"], cwd);
     assert.equal(note.status, 0);
     assert.ok(
-      note.stdout.startsWith("_dev/notes/vision.md · note (not authorization) ·"),
+      note.stdout.startsWith("_dev/notes/vision.md · note (scratch) ·"),
     );
   });
 
@@ -440,7 +440,7 @@ describe("seams read, notes", () => {
 
 describe("seams read folder documents", () => {
   const folderIndex = ".agents/proposals/0009-folder-form/index.md";
-  const folderHeader = `${folderIndex} · draft proposal (not authorization) · lines 1-10`;
+  const folderHeader = `${folderIndex} · draft proposal (not accepted) · lines 1-10`;
 
   it("resolves a bare name, the folder path, and the index path to one document", () => {
     const cwd = copyFixture("folder-project");

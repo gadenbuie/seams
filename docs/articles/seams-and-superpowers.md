@@ -128,7 +128,7 @@ seams does not mainly work by granting or denying permission.
 It leans into how coding agents already work: they act on what they read, so placement gives them a clearer signal about weight. seams calls that weight a statement's [**authority**](../guide.md#authority-says-how-much-weight-a-statement-carries), and it tracks separately how much the code backs the statement, which it calls [**grounding**](../guide.md#grounding-says-what-the-code-supports).
 Authority depends on the question.
 Canon carries the most weight for intent and constraints, an accepted proposal and its work items carry more weight within their selected scope, and code, tests, and runtime evidence decide what exists.
-A draft proposal, for example, is memory and authorizes nothing, while an accepted proposal authorizes the work it describes.
+A draft proposal, for example, is memory, while an accepted proposal is the selection that starts work.
 
 Agents can read any file in the repository; no mechanism restricts them to particular statements.
 Their prompts and tasks direct their attention, so seams puts information in common places where agents with relevant roles are likely to look.

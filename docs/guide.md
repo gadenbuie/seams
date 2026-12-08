@@ -44,7 +44,7 @@ A preference you would trade under some pressure is a principle, however firmly 
 
 Permission to act is a separate question from authority.
 An accepted proposal authorizes the work it describes.
-A note or a draft authorizes nothing.
+A note or a draft is a record of an idea, not a decision to act.
 A detailed plan in `.agents/plans/` doesn't become binding because it is well written, and an old proposal doesn't become active because an agent finds it useful.
 Only you can accept a proposal or a change to canon.
 
@@ -325,7 +325,7 @@ Every proposal ends with one of these statuses:
 - **Rejected** means you decided against it.
   If the reason applies beyond this proposal, it becomes a principle.
 - **Deferred** means you have decided not to do the work now.
-  The proposal stays in memory and authorizes nothing.
+  The proposal stays in memory, and no work follows from it.
 - **Withdrawn** means the proposal is no longer relevant.
 
 Accepting a proposal records your intent.
@@ -350,7 +350,7 @@ A unit is ready only when no consequential decision is left for the implementer 
 A consequential decision is one about product behavior, persistent data, public or shared interfaces, safety, or acceptance.
 
 A plan document records its status in its frontmatter, and the status takes four values. `draft` means the planner has written the plan and you have not yet confirmed its outline and read-back.
-A draft authorizes nothing, and search tools that skip drafts will not find it. `active` means you confirmed the plan, and the planner sets it. `done` means every unit in the plan has landed, and when the plan document is the tracker, a closing unit in the plan sets it. `abandoned` means you dropped the work or the plan was replaced, and the planner sets it and says why in the plan body.
+Work does not start from a draft, and search tools that skip drafts will not find it. `active` means you confirmed the plan, and the planner sets it. `done` means every unit in the plan has landed, and when the plan document is the tracker, a closing unit in the plan sets it. `abandoned` means you dropped the work or the plan was replaced, and the planner sets it and says why in the plan body.
 
 You don't need to read the units.
 Before creating them, the planner shows you a short outline and a **read-back**.

@@ -116,14 +116,14 @@ export function authorityOf(doc: {
     case "proposal": {
       if (doc.status === "accepted") return "accepted proposal";
       const prefix = doc.status === null || doc.status === undefined ? "" : `${doc.status} `;
-      return `${prefix}proposal (not authorization)`;
+      return `${prefix}proposal (not accepted)`;
     }
     case "plan": {
       const prefix = doc.status === null || doc.status === undefined ? "" : `${doc.status} `;
       return `${prefix}plan`;
     }
     case "note":
-      return "note (not authorization)";
+      return "note (scratch)";
   }
 }
 

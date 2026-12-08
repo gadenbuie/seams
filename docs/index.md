@@ -102,7 +102,7 @@ description: "A set of conventions and agent skills for building software with c
 <tr>
 <th scope="row" class="home-perm-kind">memory</th>
 <td class="home-perm-where"><code>.agents/</code> · <code>docs/design/overviews/</code> · your tracker</td>
-<td>You and your agents use it for the work it describes. A proposal authorizes nothing until you accept it.</td>
+<td>You and your agents use it for the work it describes. A proposal authorizes work only after you accept it.</td>
 </tr>
 <tr>
 <th scope="row" class="home-perm-kind">reality</th>
@@ -129,7 +129,7 @@ source:  a planning conversation between the operator and Claude</code></pre>
 <div class="home-excerpt-doc" id="home-proposal-doc">
 <h3>Summary</h3>
 <p>seams will become the single framework that combines the current seams docs with the operator's planning and routing skills (<code>work-shaping</code>, <code>orient-me</code>, <code>kata-plan</code>, and <code>route-work</code>). The framework covers the steps from an idea to work that agents can carry out without the operator. Work tracking stays open, so a project can use kata or any other tracker.</p>
-<p>The ideas below came out of one conversation. The operator agreed to most of them during the conversation, and the proposal lists the rest as open questions. Nothing in this proposal authorizes changes to the docs until the operator accepts it.</p>
+<p>The ideas below came out of one conversation. The operator agreed to most of them during the conversation, and the proposal lists the rest as open questions. Changes to the docs wait until the operator accepts this proposal.</p>
 <div class="home-excerpt-rest">
 <h3>Motivation</h3>
 <p>Coding agents and humans have different strengths and limits, and the current docs don't account for both. A human can only read a limited amount of text in one sitting. An agent reads everything, but it can't tell which sentences the operator considers important, so a small sentence in an old file can end up guiding its work. Agents also build a half-formed plan exactly as written, and they keep a ledger of every decision instead of turning decisions into reusable lessons. Over time, unaccepted plans and notes pile up, and the operator spends a lot of effort pulling the project back toward their intent.</p>
@@ -148,7 +148,7 @@ source:  a planning conversation between the operator and Claude</code></pre>
 <p>Agents have no sense of time, so the framework talks about context boundaries rather than points in time.</p>
 <h4>Statement types, authority, and grounding</h4>
 <p>Each statement in a project has a type, e.g., aim, candidate, finding, principle, invariant, open decision, selection, progress note, or observation of the code. Different readers should see different types. For example, an implementer should not see unselected candidates, and a reviewer should not see the implementer's progress notes.</p>
-<p>Authority is the core term for the type of a statement, and it says what a statement allows or requires. For example, a reviewer can reject a change that breaks an invariant, while a candidate authorizes nothing. The framework keeps &ldquo;authority&rdquo; because the word gives agents a clear signal about what a statement permits.</p>
+<p>Authority is the core term for the type of a statement, and it says what a statement allows or requires. For example, a reviewer can reject a change that breaks an invariant, while a candidate on its own permits no change. The framework keeps &ldquo;authority&rdquo; because the word gives agents a clear signal about what a statement permits.</p>
 <p>Grounding is a second property of a statement, and it says how much the code and tests back the statement, i.e., planned, applied, or enforced. A principle that nobody has applied yet has less grounding than a principle that the code and tests now follow. A statement with less grounding is easier to set aside. Some principles are aspirational, i.e., how the operator wants to run the project, and others are learned from the work.</p>
 <h4>Where docs live</h4>
 <p>Canon lives in <code>docs/design/</code>, because canon is the shared record that humans read. Memory, e.g., plans, work records, and shaping plans, lives in <code>.agents/</code>, so the location of a file shows that it is not canon. Agents read both folders. Shaping plans live in <code>.agents/proposals/</code> while they are drafts, and their accepted parts move into <code>docs/design/</code>.</p>

@@ -12,7 +12,6 @@ metadata:
 
 A proposal is how the operator and an agent decide what to build.
 It records the question, the options you explored, what the operator agreed, what was set aside, and what is still open.
-While it is a draft, it authorizes nothing.
 When the operator accepts it, the work it describes is selected, and its durable parts move into canon.
 Acceptance changes intent; implementation changes reality.
 The accepted canon guides planning, implementation, review, and other new work.
@@ -146,8 +145,7 @@ Do not infer installation from memory.
 
 ## Rules
 
-- A draft proposal authorizes nothing.
-  Do not implement any part of it.
+- Do not implement any part of a draft proposal.
 - Never edit canon except to apply changes the operator accepted.
 - One proposal per question.
   If the discussion splits into separate questions, start a second proposal and link them.

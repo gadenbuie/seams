@@ -26,12 +26,12 @@ describe("authorityOf", () => {
     assert.equal(authorityOf({ type: "canon" }), "canon");
     assert.equal(authorityOf({ type: "overview" }), "memory (verify against code)");
     assert.equal(authorityOf({ type: "proposal", status: "accepted" }), "accepted proposal");
-    assert.equal(authorityOf({ type: "proposal", status: "draft" }), "draft proposal (not authorization)");
-    assert.equal(authorityOf({ type: "proposal", status: "rejected" }), "rejected proposal (not authorization)");
-    assert.equal(authorityOf({ type: "proposal", status: null }), "proposal (not authorization)");
+    assert.equal(authorityOf({ type: "proposal", status: "draft" }), "draft proposal (not accepted)");
+    assert.equal(authorityOf({ type: "proposal", status: "rejected" }), "rejected proposal (not accepted)");
+    assert.equal(authorityOf({ type: "proposal", status: null }), "proposal (not accepted)");
     assert.equal(authorityOf({ type: "plan", status: "draft" }), "draft plan");
     assert.equal(authorityOf({ type: "plan", status: null }), "plan");
-    assert.equal(authorityOf({ type: "note" }), "note (not authorization)");
+    assert.equal(authorityOf({ type: "note" }), "note (scratch)");
   });
 });
 
@@ -87,11 +87,11 @@ describe("discoverDocuments", () => {
 
     const draft = byPath(documents, ".agents/proposals/0002-second.md");
     assert.equal(draft.status, "draft");
-    assert.equal(draft.authority, "draft proposal (not authorization)");
+    assert.equal(draft.authority, "draft proposal (not accepted)");
 
     const unlabeled = byPath(documents, ".agents/proposals/0004-unlabeled.md");
     assert.equal(unlabeled.status, null);
-    assert.equal(unlabeled.authority, "proposal (not authorization)");
+    assert.equal(unlabeled.authority, "proposal (not accepted)");
 
     const plan = byPath(documents, ".agents/plans/plan-alpha.md");
     assert.equal(plan.type, "plan");
@@ -264,7 +264,7 @@ describe("discoverDocuments, notes", () => {
     assert.equal(scratch.title, "Scratch pad");
     assert.equal(scratch.description, null);
     assert.deepEqual(scratch.problems, []);
-    assert.equal(scratch.authority, "note (not authorization)");
+    assert.equal(scratch.authority, "note (scratch)");
     assert.equal("status" in scratch, false);
     assert.equal("created" in scratch, false);
 
@@ -331,7 +331,7 @@ describe("discoverDocuments folder documents", () => {
     assert.equal(folder.type, "proposal");
     assert.equal(folder.title, "Folder Form");
     assert.equal(folder.status, "draft");
-    assert.equal(folder.authority, "draft proposal (not authorization)");
+    assert.equal(folder.authority, "draft proposal (not accepted)");
     assert.deepEqual(folder.problems, []);
   });
 

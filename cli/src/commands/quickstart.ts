@@ -71,13 +71,13 @@ function locationsBlock(project: Project): string {
     "  They are memory, not canon, so check their claims against the code and tests.",
     project.disabled.has("proposals")
       ? disabled("proposals", "Proposals")
-      : `- **Proposals** live in ${home("proposals")}: ideas and decisions worked out with the operator.\n  A proposal has no authority until its status is accepted.`,
+      : `- **Proposals** live in ${home("proposals")}: ideas and decisions worked out with the operator.\n  Only an accepted proposal starts work.`,
     project.disabled.has("plans")
       ? disabled("plans", "Plans")
       : `- **Plans** live in ${home("plans")}: analysis and context for linked work.\n  They carry working weight only and never change direction on their own.`,
     project.disabled.has("notes")
       ? disabled("notes", "Notes")
-      : `- **Notes** live in ${home("notes")}: experiments, research, and background.\n  They are the lowest-weight memory, they authorize nothing, and they stay out of general listings and searches.`,
+      : `- **Notes** live in ${home("notes")}: experiments, research, and background.\n  They are the lowest-weight memory, and they stay out of general listings and searches.`,
     "- **The tracker** is named in `AGENTS.md`.",
     "  Every piece of work has one record there: the objective, the progress, the decisions, and the evidence.",
   ].join("\n");

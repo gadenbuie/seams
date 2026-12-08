@@ -47,7 +47,7 @@ A leaf closes when it lands on the root's integration branch, so dependents beco
 
 1. **Confirm the work is authorized.** It comes from an accepted proposal, or the operator asked for it directly.
    If the proposal is still a draft, stop and say so.
-   A draft authorizes nothing.
+   A draft selects no work.
 1. Read the proposal and the canon that governs the work (`docs/design/vision.md`, `principles.md`, and `invariants.md`, or the project's equivalent).
    The proposal's approved canon changes should already have landed at acceptance.
    If they are missing, stop and tell the operator.
@@ -138,7 +138,7 @@ A plan document's frontmatter `status` is its one status source.
 It takes these values:
 
 - `draft`: written, but the operator has not confirmed the outline and the read-back.
-  A draft authorizes nothing, and search tools that skip drafts will not find it.
+  Work does not start from a draft, and search tools that skip drafts will not find it.
 - `active`: the operator confirmed the plan.
   Step 2 collects that confirmation before anything is created, so set `active` when you create the plan document here.
   If you write the document before the operator confirms, leave it `draft` until the confirmation, then set `active`.

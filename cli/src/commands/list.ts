@@ -48,14 +48,14 @@ const TYPE_HEADINGS: Record<DocType, string> = {
  * what every document in the group shares. `above` sits between the heading
  * and the base path; `after` sits directly under it. Canon needs neither: the
  * heading `## Canon` already says what its documents are. The notes note
- * doubles as the not-authorization label, because a note's authority is fixed
- * text too, and the proposals note carries the safety hint that the status
+ * doubles as the authority label for notes, because a note's authority is fixed
+ * text too, and the proposals note carries the acceptance rule that the status
  * row no longer states.
  */
 const GROUP_NOTES: Partial<Record<DocType, { above?: string; after?: string }>> = {
   overview: { above: "Note: verify important claims against code." },
-  proposal: { after: "Note: a proposal authorizes nothing until its status is accepted." },
-  note: { above: "Note: notes are local working notes kept for a limited time; they authorize nothing." },
+  proposal: { after: "Note: work starts only when a proposal is accepted." },
+  note: { above: "Note: notes are local working notes kept for a limited time; they are scratch, not decisions." },
 };
 
 /** The documentation home each document type lives in. */

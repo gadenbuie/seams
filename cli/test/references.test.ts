@@ -79,7 +79,7 @@ describe("findReferences", () => {
       lines: [{ line: 9, text: "The parser lives at src/a/b.ts and runs through src/a/b.ts:12.", kind: "text" }],
     });
     assert.equal(byPath.get(".agents/proposals/0001-accepted.md")?.status, "accepted");
-    assert.equal(byPath.get(".agents/proposals/0002-draft.md")?.authority, "draft proposal (not authorization)");
+    assert.equal(byPath.get(".agents/proposals/0002-draft.md")?.authority, "draft proposal (not accepted)");
     assert.equal(byPath.get(".agents/plans/plan-done.md")?.type, "plan");
     // The canon home's index keeps its home's type but is navigation, not
     // canon, and carries no status.

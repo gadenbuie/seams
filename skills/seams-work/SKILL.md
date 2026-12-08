@@ -37,7 +37,7 @@ You do not decide what to build, and you do not change canon.
    Follow `<skills>/seams-document/references/documentation.md` to discover, maintain, and verify that documentation.
 
    Do not read draft proposals, plans, or notes unless the item links them.
-   They authorize nothing, and they can pull you off scope.
+   They are not part of the work, and they can pull you off scope.
 
 1. Confirm the current revision and worktree state.
    Preserve changes that are not yours.

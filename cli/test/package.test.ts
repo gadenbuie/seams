@@ -470,7 +470,7 @@ describe("the installed tarball", () => {
     assert.match(notes.stdout, /^## Notes$/m);
     assert.match(
       notes.stdout,
-      /^Note: notes are local working notes kept for a limited time; they authorize nothing\.$/m,
+      /^Note: notes are local working notes kept for a limited time; they are scratch, not decisions.$/m,
     );
     assert.match(notes.stdout, /^Base path: `_dev\/notes\/`$/m);
     assert.match(

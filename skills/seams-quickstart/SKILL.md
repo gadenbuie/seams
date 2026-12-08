@@ -24,11 +24,11 @@ The skills carry the procedures, and this text only points at sources of truth; 
 - **Design overviews** live in `docs/design/overviews/`: maintained explanations of the current system.
   They are memory, not canon, so check their claims against the code and tests.
 - **Proposals** live in `.agents/proposals/`: ideas and decisions worked out with the operator.
-  A proposal has no authority until its status is accepted.
+  Only an accepted proposal starts work.
 - **Plans** live in `.agents/plans/`: analysis and context for linked work.
   They carry working weight only and never change direction on their own.
 - **Notes** live in `_dev/notes/`: experiments, research, and background.
-  They are the lowest-weight memory, they authorize nothing, and they stay out of general listings and searches.
+  They are the lowest-weight memory, and they stay out of general listings and searches.
 - **The tracker** is named in `AGENTS.md`.
   Every piece of work has one record there: the objective, the progress, the decisions, and the evidence.
 

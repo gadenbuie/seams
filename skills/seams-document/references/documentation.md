@@ -31,7 +31,7 @@ The commands change how fast you find a passage, not what you read or what you o
 ## Notes are scratch, not documentation
 
 Local working notes hold short-lived experiments, research, and background.
-They are the lowest-weight project memory: they authorize nothing, they are uncommitted by default, and general documentation reads do not surface them.
+They are the lowest-weight project memory: they are uncommitted by default, and general documentation reads do not surface them.
 
 `seams list` and `seams find` omit notes, so a documentation read never drags scratch material in.
 Read notes only when the task calls for them, with `seams list --type notes`, `seams find "<words>" --type notes`, or `seams read` by path, and never present a note as a decision or as evidence that work is done.

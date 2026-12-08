@@ -65,7 +65,7 @@ describe("seams list", () => {
     assert.ok(result.stdout.includes("against code.\n\nBase path: `docs/design/overviews/`\n\n- "));
     assert.ok(
       result.stdout.includes(
-        "Base path: `.agents/proposals/`\nNote: a proposal authorizes nothing until its status is accepted.\n\n- ",
+        "Base path: `.agents/proposals/`\nNote: work starts only when a proposal is accepted.\n\n- ",
       ),
     );
 
@@ -302,7 +302,7 @@ describe("seams list, notes", () => {
     // note line under the heading, not on every row.
     assert.equal(
       out[out.indexOf("## Notes") + 1],
-      "Note: notes are local working notes kept for a limited time; they authorize nothing.",
+      "Note: notes are local working notes kept for a limited time; they are scratch, not decisions.",
     );
     assert.ok(out.includes("Base path: `_dev/notes/`"));
     const scratch = docRows(result.stdout, "scratch.md");
