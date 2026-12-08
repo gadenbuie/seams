@@ -83,7 +83,7 @@ The project measures its changes on a [public evaluation suite](https://github.c
 
 ## seams sorts the project's statements by weight
 
-seams is a set of conventions, [twelve skills](../guide.md#the-skills), and an [optional command line tool](../cli.md), written by Garrick Aden-Buie.
+seams is a set of conventions, [ten skills](../guide.md#the-skills), and an [optional command line tool](../cli.md), written by Garrick Aden-Buie.
 The **operator** is the person who decides what to build and works with coding agents.
 
 seams starts from a different view of the same problem.
@@ -142,9 +142,9 @@ The label reports what a document is, not whether its contents are true.
 
 ### Operators and agents invoke skills
 
-Operators and agents use twelve skills to apply the seams procedures.
+Operators and agents use ten skills to apply the seams procedures.
 The operator runs five: `seams-adopt`, `seams-propose`, `seams-plan`, `seams-route`, and `seams-overview`.
-Agents (or their operators) load five others when their work calls for them: `seams-document`, `seams-orient`, `seams-shape`, `seams-track`, and `seams-work`.
+Agents (or their operators) load three others when their work calls for them: `seams-orient`, `seams-track`, and `seams-work`.
 Either the operator or an agent can run `seams-quickstart` and `seams-review`.
 Each skill's frontmatter lists its group and who may invoke it.
 

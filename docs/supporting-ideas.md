@@ -278,7 +278,7 @@ Inspection and review studies don't show that a model reviewer finds what a trai
 **Small batches.** The [2017 State of DevOps Report](https://dora.dev/research/2017/2017-state-of-devops-report.pdf) reports associations between delivery performance and practices such as test automation, continuous integration, short-lived branches, and small batches. seams prefers small units and fast checks.
 The report shows associations in its surveyed population, not universal causes, and seams sizes units by coherence and risk, not by a fixed limit.
 
-**Work-shaping patterns.** The patterns in the `seams-shape` skill come from established practice in manufacturing, scheduling, and distributed systems.
+**Work-shaping patterns.** The shaping patterns that `seams-plan` and `seams-route` carry come from established practice in manufacturing, scheduling, and distributed systems.
 They include first-article inspection, the critical path method, the theory of constraints, Little's law, work-in-progress limits, weighted shortest job first, idempotent steps, and checkpoints.
 They were built for machines and people, and using them to schedule agents is a synthesis.
 

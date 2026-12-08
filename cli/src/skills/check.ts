@@ -67,9 +67,9 @@
  * files. Seams metadata is rewritten only after the library resolves, so a
  * partial write surfaces as `modified` or `missing` on the next check.
  */
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import path from "node:path";
-import { bundledSkillsDir, listBundledSkills } from "./bundled.ts";
+import { bundledSkillsDir, skillGroupsIn } from "./bundled.ts";
 import { skillFolderHash } from "./hash.ts";
 import {
   agentSkillsDir,
@@ -534,13 +534,13 @@ export type UpdateReason = "outdated" | "missing" | "adoptable" | "required";
 
 /**
  * The skills update backfills when an installation's records lack them: the
- * running bundle's foundation skills, except `seams-adopt`, which runs once
- * and a project-scope install leaves out on purpose.
+ * foundation skills of the bundle update reads from, except `seams-adopt`,
+ * which runs once and a project-scope install leaves out on purpose.
  */
-function requiredSharedSkills(): string[] {
-  return listBundledSkills()
-    .filter((skill) => skill.group === "foundation" && skill.name !== "seams-adopt")
-    .map((skill) => skill.name);
+function requiredSharedSkills(sourceDir: string): string[] {
+  return [...skillGroupsIn(sourceDir)]
+    .filter(([name, group]) => group === "foundation" && name !== "seams-adopt")
+    .map(([name]) => name);
 }
 
 /** Why adoption waits: the record holds an older hash for the skill. */
@@ -620,6 +620,40 @@ export interface UpdateTarget {
 
 export interface UpdateOptions extends CheckOptions {
   dryRun?: boolean;
+  /**
+   * Retired skills whose unmodified copies the caller agreed to remove. Any
+   * other retired copy is left in place and reported.
+   */
+  removeRetired?: string[];
+}
+
+/**
+ * The skills seams retired, each with what took over its guidance
+ * (proposals 0014 and 0015). The running package no longer bundles them, so
+ * update never refreshes a copy of one; it removes an unmodified copy only
+ * when the caller agreed.
+ */
+export const RETIRED_SKILLS: Readonly<Record<string, string>> = {
+  "seams-document": "seams-quickstart",
+  "seams-reconcile": "seams-review",
+  "seams-shape": "seams-plan and seams-route",
+};
+
+/** One installed copy of a retired skill that update removed or left in place. */
+export interface RetiredCopy {
+  skill: string;
+  agent: AgentId;
+  /** The agent's path to the copy. */
+  path: string;
+  /** What took over the retired skill's guidance. */
+  replacement: string;
+  /**
+   * `removed`: the copy and its record are gone. `planned`: a dry run would
+   * remove it. `reported`: left in place, because nobody agreed to remove it.
+   */
+  action: "removed" | "planned" | "reported";
+  /** The command that removes a copy left in place. */
+  command?: string;
 }
 
 export interface UpdateReport {
@@ -640,6 +674,12 @@ export interface UpdateReport {
    * adoption targets.
    */
   kept: CheckEntry[];
+  /**
+   * Unmodified copies of retired skills: removed when the caller agreed,
+   * otherwise left in place and reported with the command that removes them.
+   * A modified copy of a retired skill is in `kept` instead.
+   */
+  retired: RetiredCopy[];
   /**
    * The classification update started from, as `skills check` reports it.
    * Copies that were not selected are unchanged.
@@ -788,8 +828,34 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
   // bundles cannot be reinstalled; it is kept with a note, never guessed at.
   const targets: UpdateTarget[] = [];
   const kept: CheckEntry[] = [];
+  const retired: RetiredCopy[] = [];
+  const removeRetired = new Set(options.removeRetired ?? []);
   for (const entry of entries) {
     const bundledFacts = bundled.get(entry.skill);
+    // A retired skill: an unmodified recorded copy (or a record whose copy is
+    // already gone) is removed only when the caller agreed, and reported
+    // otherwise. Any other copy differs from what seams installed, or seams
+    // never recorded it, so it stays for the user to remove.
+    const replacement = bundledFacts === undefined ? RETIRED_SKILLS[entry.skill] : undefined;
+    if (replacement !== undefined) {
+      if (entry.state === "ok" || entry.state === "missing") {
+        const agreed = removeRetired.has(entry.skill);
+        retired.push({
+          skill: entry.skill,
+          agent: entry.agent,
+          path: entry.path,
+          replacement,
+          action: agreed ? (dryRun ? "planned" : "removed") : "reported",
+          ...(agreed ? {} : { command: `seams skills update --scope ${classification.scope}` }),
+        });
+      } else {
+        entry.note =
+          `retired and replaced by ${replacement}; this copy is not the one seams installed, ` +
+          "so it stays until you remove it";
+        kept.push(entry);
+      }
+      continue;
+    }
     if (entry.state === "adoptable") {
       targets.push({
         skill: entry.skill,
@@ -833,7 +899,7 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
     string,
     { mode: InstallMode; items: BackfillItem[]; facts: { hash: string; version?: string } }
   >();
-  for (const required of requiredSharedSkills()) {
+  for (const required of requiredSharedSkills(classification.sourceDir)) {
     const facts = bundled.get(required);
     if (facts === undefined || recordedNames.length === 0) continue;
     if (recordedMeta?.skills[required] !== undefined) continue;
@@ -852,6 +918,7 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
     warnings,
     targets,
     kept,
+    retired,
     entries,
     metaUpdated: false,
   };
@@ -940,6 +1007,24 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
     scope: classification.scope,
     skills: {},
   };
+
+  // Retired skills the caller agreed to remove: delete each unmodified copy,
+  // then drop the agent from the record, and the record once no agent is left.
+  // A shared canonical folder (symlink mode) goes only with the last agent.
+  for (const copy of retired) {
+    if (copy.action !== "removed") continue;
+    const record = meta.skills[copy.skill];
+    if (record === undefined) continue;
+    const destination = await skillDestination(cwd, classification.scope, record.mode, copy.agent, copy.skill);
+    const remaining = record.agents.filter((agent) => agent !== copy.agent);
+    if (destination.link !== undefined) rmSync(destination.link, { recursive: true, force: true });
+    if (record.mode === "copy" || remaining.length === 0) {
+      rmSync(destination.content, { recursive: true, force: true });
+    }
+    if (remaining.length === 0) delete meta.skills[copy.skill];
+    else record.agents = remaining;
+    metaDirty = true;
+  }
 
   // One library call per (agent, install mode); the metadata records one mode
   // per skill, so the groups can never mix modes. Adoptable targets never

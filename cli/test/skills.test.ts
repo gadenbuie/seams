@@ -24,7 +24,6 @@ const SCRIPT = path.resolve(import.meta.dirname, "..", "scripts", "bundle-skills
 /** Every seams skill, in name order. */
 const SKILL_NAMES = [
   "seams-adopt",
-  "seams-document",
   "seams-orient",
   "seams-overview",
   "seams-plan",
@@ -32,7 +31,6 @@ const SKILL_NAMES = [
   "seams-quickstart",
   "seams-review",
   "seams-route",
-  "seams-shape",
   "seams-track",
   "seams-work",
 ];
@@ -80,7 +78,6 @@ describe("listBundledSkills", () => {
     // "The groups"), keyed by skill name.
     const expected: Record<string, { group: string; invocation: string }> = {
       "seams-adopt": { group: "foundation", invocation: "operator" },
-      "seams-document": { group: "foundation", invocation: "agent" },
       "seams-orient": { group: "foundation", invocation: "agent" },
       "seams-overview": { group: "docs", invocation: "operator" },
       "seams-plan": { group: "docs", invocation: "operator" },
@@ -88,8 +85,7 @@ describe("listBundledSkills", () => {
       "seams-quickstart": { group: "foundation", invocation: "any" },
       "seams-review": { group: "foundation", invocation: "any" },
       "seams-route": { group: "workflow", invocation: "operator" },
-      "seams-shape": { group: "handoff", invocation: "agent" },
-      "seams-track": { group: "handoff", invocation: "agent" },
+      "seams-track": { group: "workflow", invocation: "agent" },
       "seams-work": { group: "workflow", invocation: "agent" },
     };
     const byName = new Map(listBundledSkills().map((skill) => [skill.name, skill]));
@@ -202,9 +198,9 @@ describe("seams skills list", () => {
         `${skill.name} invocation`,
       );
     }
-    const document = envelope.skills.find((s: { name: string }) => s.name === "seams-document");
-    assert.equal(document.group, "foundation");
-    assert.equal(document.invocation, "agent");
+    const quickstart = envelope.skills.find((s: { name: string }) => s.name === "seams-quickstart");
+    assert.equal(quickstart.group, "foundation");
+    assert.equal(quickstart.invocation, "any");
     const plan = envelope.skills.find((s: { name: string }) => s.name === "seams-plan");
     assert.equal(plan.group, "docs");
     assert.equal(plan.invocation, "operator");
@@ -223,7 +219,7 @@ describe("seams skills list", () => {
     // Each description sits on its own sub-bullet line.
     assert.match(
       result.stdout,
-      /^  - Set up seams in a new project, or move an existing project's documentation and work tracking to seams:/m,
+      /^  - Run only when the operator asks to set up seams in a project, or to move an existing project's documentation and work tracking to seams,/m,
     );
   });
 
@@ -234,7 +230,7 @@ describe("seams skills list", () => {
     // the accepted proposal's group table uses.
     assert.match(
       result.stdout,
-      /^- `seams-document`$\n^  - Group: Shared foundation$\n^  - Invocation: agent$/m,
+      /^- `seams-quickstart`$\n^  - Group: Shared foundation$\n^  - Invocation: any$/m,
     );
     assert.match(
       result.stdout,
@@ -242,17 +238,16 @@ describe("seams skills list", () => {
     );
     assert.match(
       result.stdout,
-      /^- `seams-track`$\n^  - Group: Shared shaping and hand-off$\n^  - Invocation: agent$/m,
+      /^- `seams-track`$\n^  - Group: Implementation workflow$\n^  - Invocation: agent$/m,
     );
     assert.match(
       result.stdout,
       /^- `seams-route`$\n^  - Group: Implementation workflow$\n^  - Invocation: operator$/m,
     );
     // Every skill carries both facts, in bundle order, matching the proposal
-    // table for all twelve skills.
+    // table for all ten skills.
     const groups = [...result.stdout.matchAll(/^  - Group: (.+)$/gm)].map((m) => m[1]);
     assert.deepEqual(groups, [
-      "Shared foundation",
       "Shared foundation",
       "Shared foundation",
       "Documentation and planning",
@@ -261,22 +256,19 @@ describe("seams skills list", () => {
       "Shared foundation",
       "Shared foundation",
       "Implementation workflow",
-      "Shared shaping and hand-off",
-      "Shared shaping and hand-off",
+      "Implementation workflow",
       "Implementation workflow",
     ]);
     const invocations = [...result.stdout.matchAll(/^  - Invocation: (.+)$/gm)].map((m) => m[1]);
     assert.deepEqual(invocations, [
       "operator",
       "agent",
-      "agent",
       "operator",
       "operator",
       "operator",
       "any",
       "any",
       "operator",
-      "agent",
       "agent",
       "agent",
     ]);

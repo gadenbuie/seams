@@ -400,24 +400,19 @@ describe("group selection", () => {
   // test instead of silently changing what an installation selects.
   const docsGroup = [
     "seams-adopt",
-    "seams-document",
     "seams-orient",
     "seams-overview",
     "seams-plan",
     "seams-propose",
     "seams-quickstart",
     "seams-review",
-    "seams-shape",
-    "seams-track",
   ].sort();
   const workflowGroup = [
     "seams-adopt",
-    "seams-document",
     "seams-orient",
     "seams-quickstart",
     "seams-review",
     "seams-route",
-    "seams-shape",
     "seams-track",
     "seams-work",
   ].sort();
@@ -489,7 +484,7 @@ describe("group selection", () => {
     const env = makeEnv();
     const report = runJson(env, [
       "--json", "skills", "install", "--workflow",
-      "--skill", "seams-shape", "--skill", "seams-overview",
+      "--skill", "seams-track", "--skill", "seams-overview",
       "--agent", "pi", "--dry-run",
     ]);
     assert.deepEqual(
@@ -507,7 +502,7 @@ describe("group selection", () => {
         mode: "copy",
         agents: ["pi"],
         groups: ["workflow"],
-        skills: ["seams-overview", "seams-shape"],
+        skills: ["seams-overview", "seams-track"],
         dryRun: true,
       });
       assert.deepEqual(selected(report), [...workflowGroup, "seams-overview"].sort());

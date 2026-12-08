@@ -35,24 +35,19 @@ const SKILL_COUNT = listBundledSkills().length;
 /** The closures the accepted proposal fixes (0011, "The groups"), pinned here like the skills install tests pin them. */
 const docsClosure = [
   "seams-adopt",
-  "seams-document",
   "seams-orient",
   "seams-overview",
   "seams-plan",
   "seams-propose",
   "seams-quickstart",
   "seams-review",
-  "seams-shape",
-  "seams-track",
 ].sort();
 const workflowClosure = [
   "seams-adopt",
-  "seams-document",
   "seams-orient",
   "seams-quickstart",
   "seams-review",
   "seams-route",
-  "seams-shape",
   "seams-track",
   "seams-work",
 ].sort();

@@ -91,9 +91,9 @@ Options:
 - `--scope <scope>`: Install for this project or for the current user.
   The value is one of project, global.
   The default is `project`.
-- `--docs`: Select the shared foundation, documentation and planning, and shared shaping and hand-off skills.
+- `--docs`: Select the shared foundation and the documentation and planning skills.
   Giving both flags, or neither, selects the complete collection.
-- `--workflow`: Select the shared foundation, shared shaping and hand-off, and implementation workflow skills.
+- `--workflow`: Select the shared foundation and the implementation workflow skills.
   Giving both flags, or neither, selects the complete collection.
 - `--agent <id>`: Install for these harnesses instead of the detected ones, repeating the option for more than one.
 - `--dry-run`: Run the preflight and write nothing.
@@ -190,4 +190,4 @@ Subcommands:
 - `seams skills get`: print a bundled skill and its references and assets.
 - `seams skills install`: install the complete collection, selected groups, or explicit skills for agent(s).
 - `seams skills list`: list the bundled skills with their groups and invocation.
-- `seams skills update`: refresh recorded copies and add missing shared foundation skills.
+- `seams skills update`: refresh recorded copies, add missing shared foundation skills, and offer to remove retired skills.

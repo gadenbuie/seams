@@ -44,9 +44,14 @@ For example, [`docs/design/overviews/index.md`](docs/design/overviews/index.md) 
   A tracker is a reference in `seams-track`, not a requirement.
 - Skill frontmatter allows only `name`, `description`, `license`, `compatibility`, `metadata`, and `allowed-tools`.
   Mark who runs a skill with `metadata.invocation` (`operator`, `agent`, or `any` when both run it), and say in the description when only the operator should run it.
-  Mark each skill's group with `metadata.group`: `foundation`, `docs`, `handoff`, or `workflow`.
+  Mark each skill's group with `metadata.group`: `foundation`, `docs`, or `workflow`.
+- Write a skill's description entirely as a trigger that says when to use the skill.
+  For a skill the model invokes, speak to the model directly.
+  Leave what the skill does to its body, which the model reads once it loads the skill.
 - The skills refer to each other as siblings, e.g., `<skills>/seams-track/references/kata.md`.
   Keep those paths valid when you rename or move a file.
+- The shaping references in `skills/seams-plan/references/` and `skills/seams-route/references/` are copies.
+  Change both together; `make check` fails when they differ.
 
 ## Verification
 

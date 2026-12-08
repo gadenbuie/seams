@@ -226,7 +226,7 @@ function fingerprint(project: string, hasLink: boolean): Record<string, string> 
 
 /** Whether the bundle at `sourceDir` supplies the required shared skill. */
 function bundlesRequiredSkill(sourceDir: string): boolean {
-  return existsSync(path.join(sourceDir, "seams-document"));
+  return existsSync(path.join(sourceDir, "seams-review"));
 }
 
 /** Assert update's dry-run selection for `state` against one bundle. */
@@ -236,12 +236,12 @@ async function expectDry(project: string, agent: AgentId, sourceDir: string, sta
   // that supplies it: the installation's records lack it, so its planned
   // target is part of the plan. It never adds a kept entry here: nothing in
   // the matrix setup sits at its destination.
-  const backfill = dry.targets.filter((t) => t.skill === "seams-document");
-  const targets = dry.targets.filter((t) => t.skill !== "seams-document");
+  const backfill = dry.targets.filter((t) => t.skill === "seams-review");
+  const targets = dry.targets.filter((t) => t.skill !== "seams-review");
   if (bundlesRequiredSkill(sourceDir)) {
     assert.deepEqual(
       backfill.map((t) => [t.skill, t.agent, t.reason, t.action]),
-      [["seams-document", agent, "required", "planned"]],
+      [["seams-review", agent, "required", "planned"]],
       `${state}: the required shared skill is planned`,
     );
   } else {
@@ -368,13 +368,13 @@ async function runCase(c: MatrixCase): Promise<void> {
       // only the protected copy's own paths and record are frozen.
       const real = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
       assert.deepEqual(
-        real.targets.filter((t) => t.skill !== "seams-document"),
+        real.targets.filter((t) => t.skill !== "seams-review"),
         [],
         `${c.key}: a real update targets nothing but the required skill`,
       );
       assert.deepEqual(
-        real.targets.filter((t) => t.skill === "seams-document").map((t) => [t.skill, t.agent, t.reason, t.action]),
-        [["seams-document", c.agent, "required", "updated"]],
+        real.targets.filter((t) => t.skill === "seams-review").map((t) => [t.skill, t.agent, t.reason, t.action]),
+        [["seams-review", c.agent, "required", "updated"]],
         `${c.key}: the required shared skill is added`,
       );
       assert.equal(real.metaUpdated, true, `${c.key}: the required skill is recorded`);
@@ -393,7 +393,7 @@ async function runCase(c: MatrixCase): Promise<void> {
       assert.deepEqual(metaAfter.skills[ORIENT], metaBefore.skills[ORIENT], `${c.key}: the record is unchanged`);
       assert.deepEqual(
         Object.keys(metaAfter.skills).sort(),
-        ["seams-document", ORIENT],
+        [ORIENT, "seams-review"],
         `${c.key}: only the required skill joins the records`,
       );
     }

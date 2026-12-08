@@ -101,7 +101,8 @@ The npm `skills` library does the writes.
 Everything it cannot do safely is seams' own preflight in `cli/src/skills/install.ts`.
 
 Group membership lives in each skill's `metadata.group` frontmatter, not in a second list of names in the CLI. `listBundledSkills` in `cli/src/skills/bundled.ts` reads that group and validates `metadata.invocation`; `expandSkillGroups` and `GROUP_CLOSURES` in `cli/src/skills/skillGroups.ts` turn the selectable `docs` and `workflow` groups into skill names.
-The `docs` closure contains `foundation`, `docs`, and `handoff`; the `workflow` closure contains `foundation`, `handoff`, and `workflow`.
+The `docs` closure contains `foundation` and `docs`; the `workflow` closure contains `foundation` and `workflow`.
+Proposal 0015 retired the `handoff` group.
 Both flags or neither select the complete collection. `installSkills` combines group selections with explicit skill names by union and deduplicates them, while an explicit-skill-only selection remains custom (`cli/test/skills-install.test.ts`). `seams init` and `seams install` expose the two group flags, and `seams skills install` also accepts repeated `--skill` options.
 
 - The bundled skills come from the repository's `skills/` directory, copied at build and pack time by `cli/scripts/bundle-skills.mjs` (see `cli/src/skills/bundled.ts`).
@@ -179,5 +180,9 @@ The library's placement knowledge is trusted only for the allowlisted agents, so
 A new bundled skill needs a known `metadata.group` and a valid `metadata.invocation`: group expansion rejects a missing or unknown group, and bundle reading rejects a missing or unknown invocation.
 Changing a group changes every installation closure that includes it, so the selection and update tests must change with that intent.
 Update must not become a general mechanism for installing every unrecorded skill in a selected group; its only additive repair is the required shared skills backfill described above.
+A skill seams retired (`RETIRED_SKILLS` in `cli/src/skills/check.ts`) is no longer bundled, so update never refreshes a copy of it.
+Update removes an unmodified recorded copy only when the caller passes the skill in `removeRetired`, dropping the agent from the record and the record once no agent is left; a shared symlink-mode folder goes only with the last agent.
+The `skills update` command fills `removeRetired` by asking once per retired skill, only at a terminal with no agent signal, never in a dry run or with `--json` or `--agent`.
+Otherwise every unmodified copy is reported with the command that removes it, and a modified copy is kept for manual reconciliation with a note naming its replacement (`cli/test/skills-check.test.ts`, "update and retired skills").
 The JSON envelope is stable for consumers, so payload fields change deliberately.
 The package tests in `cli/test/package.test.ts` pack the tarball, install it into a temporary project, and exercise the agent and interactive setup modes, so the tarball's contents are part of the checks.

@@ -20,12 +20,13 @@
  * The install report lines, JSON payload, and exit codes are shared with
  * `seams install` and `seams init` (./install.ts exports them).
  */
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import os from "node:os";
 import path from "node:path";
 import { listBundledSkills, readBundledSkill } from "../skills/bundled.ts";
-import { checkSkills, updateSkills } from "../skills/check.ts";
-import type { CheckEntry, UpdateTarget } from "../skills/check.ts";
+import { checkSkills, RETIRED_SKILLS, updateSkills } from "../skills/check.ts";
+import type { CheckEntry, RetiredCopy, UpdateTarget } from "../skills/check.ts";
 import { UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
 import type { AgentId, InstallMode, Scope } from "../skills/install.ts";
 import { skillGroupFlags } from "../skills/skillGroups.ts";
@@ -41,6 +42,7 @@ import {
   statusTag,
 } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
+import { insideAgentSignals } from "./init.ts";
 import { installExitCode, installPayload, installReportLines } from "./install.ts";
 
 /** One `skills` subcommand. Later units add entries to the map. */
@@ -53,14 +55,13 @@ const USAGE = "Usage: seams skills <list | get | install | check | update> [opti
 
 /**
  * The human label for each bundled `metadata.group` value, as the accepted
- * proposal's group table (`.agents/proposals/0011-separable-documentation-and-workflow.md`,
- * "The groups") names them. The JSON payload keeps the machine value; only
+ * proposals' group tables (0011, "The groups", and 0015, which retired the
+ * hand-off group) name them. The JSON payload keeps the machine value; only
  * the text list renders the label. An unknown value falls back to itself.
  */
 const GROUP_LABELS: Record<string, string> = {
   foundation: "Shared foundation",
   docs: "Documentation and planning",
-  handoff: "Shared shaping and hand-off",
   workflow: "Implementation workflow",
 };
 
@@ -406,6 +407,52 @@ const UPDATE_OPTIONS = {
   "dry-run": { type: "boolean" },
 } as const;
 
+/**
+ * At a terminal, ask once per retired skill whether to remove its unmodified
+ * copies, and return the skills the person agreed to. The answer defaults to
+ * no, and an input that ends answers no.
+ */
+async function askToRemoveRetired(scope: Scope, agents: AgentId[] | undefined): Promise<string[]> {
+  const check = await checkSkills({ scope, agents });
+  const counts = new Map<string, number>();
+  for (const entry of check.entries) {
+    if (RETIRED_SKILLS[entry.skill] === undefined || entry.bundledHash !== undefined) continue;
+    if (entry.state !== "ok" && entry.state !== "missing") continue;
+    counts.set(entry.skill, (counts.get(entry.skill) ?? 0) + 1);
+  }
+  if (counts.size === 0) return [];
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const agreed: string[] = [];
+  try {
+    for (const [skill, count] of counts) {
+      const where = count === 1 ? "1 location" : `${count} locations`;
+      let answer = "";
+      try {
+        answer = await rl.question(
+          `${skill} is retired and replaced by ${RETIRED_SKILLS[skill]}. Remove its copy from ${where}? [y/N] `,
+        );
+      } catch {
+        answer = "";
+      }
+      if (/^y(es)?$/i.test(answer.trim())) agreed.push(skill);
+    }
+  } finally {
+    rl.close();
+  }
+  return agreed;
+}
+
+/** One retired copy as a bullet, saying what happened and what replaced it. */
+function retiredLine(copy: RetiredCopy, dryRun: boolean): string {
+  const what = `\`${copy.skill}\` (${copy.agent}) at \`${copy.path}\``;
+  if (copy.action === "removed") return markdownBullet(`${what}: removed; replaced by ${copy.replacement}.`);
+  if (copy.action === "planned") return markdownBullet(`${what}: would remove; replaced by ${copy.replacement}.`);
+  return markdownBullet(
+    `${what}: retired and replaced by ${copy.replacement}${dryRun ? "" : "; left in place"}. ` +
+      `To remove it, run \`${copy.command}\` at a terminal.`,
+  );
+}
+
 async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
   let values;
   try {
@@ -418,13 +465,21 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
   const scope = scopeResult;
   const dryRun = values["dry-run"] === true;
 
+  const agents = values.agent === undefined ? undefined : (values.agent as AgentId[]);
+
+  // Removing a retired skill's copies is the person's call: ask only at a
+  // terminal with no agent signal, never in a dry run, with --json, or when
+  // an agent or a script runs update. Otherwise the copies stay and the
+  // report says how to remove them.
+  const interactive =
+    !dryRun && !ctx.json && !ctx.agent &&
+    process.stdin.isTTY === true && process.stdout.isTTY === true &&
+    insideAgentSignals().length === 0;
+
   let report;
   try {
-    report = await updateSkills({
-      scope,
-      agents: values.agent === undefined ? undefined : (values.agent as AgentId[]),
-      dryRun,
-    });
+    const removeRetired = interactive ? await askToRemoveRetired(scope, agents) : [];
+    report = await updateSkills({ scope, agents, dryRun, removeRetired });
   } catch (error) {
     if (error instanceof UnsupportedAgentError) return usageError(error.message);
     process.stderr.write(`seams: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -442,6 +497,7 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
         warnings: report.warnings,
         targets: report.targets,
         kept: report.kept,
+        retired: report.retired,
         entries: report.entries,
         metaUpdated: report.metaUpdated,
       }),
@@ -480,8 +536,15 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
     ).join("\n"));
     printText("");
   }
+  if (report.retired.length > 0) {
+    printText("Retired skills:");
+    for (const copy of report.retired) printText(retiredLine(copy, report.dryRun));
+    printText("");
+  }
   if (report.dryRun) {
-    if (report.targets.length === 0) printText("Nothing to update from the running package.");
+    if (report.targets.length === 0 && report.retired.length === 0) {
+      printText("Nothing to update from the running package.");
+    }
     printText("Dry run: nothing written.");
     return 0;
   }
@@ -518,7 +581,7 @@ function subcommandMap(): Record<string, Subcommand> {
     get: { summary: "print a bundled skill and its references and assets", run: runGet },
     install: { summary: "install the complete collection, selected groups, or explicit skills for agent(s)", run: runInstall },
     check: { summary: "classify every installed skill copy against the running package", run: runCheck },
-    update: { summary: "refresh recorded copies and add missing shared foundation skills", run: runUpdate },
+    update: { summary: "refresh recorded copies, add missing shared foundation skills, and offer to remove retired skills", run: runUpdate },
   };
 }
 

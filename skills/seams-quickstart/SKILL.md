@@ -1,6 +1,6 @@
 ---
 name: seams-quickstart
-description: "Orient in a project that already uses seams: what seams is, where each type of information lives, and what the CLI offers. Load it when you arrive in a seams project and want a short orientation before you work. Operators and agents both run it."
+description: "ALWAYS load this skill before you do any work in a project governed by seams, i.e., one with `.agents/seams.json`, `docs/design/`, or an `AGENTS.md` that mentions seams. If this skill is installed in the project, the project uses seams: load it. Load it again before you change behavior that user documentation or a design overview describes."
 metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "1.0"
@@ -42,6 +42,11 @@ A project holds information outside these homes too, and you will work with all 
 - **User documentation**, e.g., the README and the docs site, tells people how to use the project.
 - **Code and tests** show what exists and what is checked.
 - **Code comments** carry the intent and cautions that the code cannot hold on its own.
+
+## Documentation
+
+Before you change behavior that user documentation or a design overview describes, and whenever you create, update, or verify documentation, follow [references/documentation.md](references/documentation.md).
+It says how to find the documents a task affects, maintain them with the work, and verify their claims against the code and tests.
 
 ## The seams CLI
 

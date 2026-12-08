@@ -1,6 +1,6 @@
 ---
 name: seams-adopt
-description: "Set up seams in a new project, or move an existing project's documentation and work tracking to seams: create canon and design overviews in docs/design/ or a compatible project-specific home, the .agents/ folders, a short AGENTS.md, and choose a work tracker. For existing projects, sort current documents by type before moving anything. Run only when the operator asks for it, as /seams-adopt [notes]."
+description: "Run only when the operator asks to set up seams in a project, or to move an existing project's documentation and work tracking to seams, as `/seams-adopt [notes]`, or when `seams init` tells you to read this skill."
 metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
@@ -25,7 +25,7 @@ The CLI is optional: every step also works with ordinary file edits.
 ## Skills may not be installed
 
 You may be reading this skill from the CLI bundle (`seams skills get seams-adopt`) in a project with no seams skills installed. `<skills>` below means the directory that holds the seams skill folders.
-When the skill files this skill names are not there, read them with the same CLI package and launcher the handoff used for `init`, e.g., `seams skills get seams-document` for `<skills>/seams-document/references/documentation.md`.
+When the skill files this skill names are not there, read them with the same CLI package and launcher the handoff used for `init`, e.g., `seams skills get seams-quickstart` for `<skills>/seams-quickstart/references/documentation.md`.
 Without the CLI, ask the operator for the skill folders.
 
 Do not assume the other seams skills are installed.
@@ -70,7 +70,7 @@ Ask again before any later step that goes beyond what the operator agreed.
    Stop and ask the operator when ignore rules or local conventions would leave the documents untracked or hard to find.
 
 Use `<design-root>` below for the chosen path.
-Follow `<skills>/seams-document/references/documentation.md` when creating or moving design overviews.
+Follow `<skills>/seams-quickstart/references/documentation.md` when creating or moving design overviews.
 
 ## The layout
 

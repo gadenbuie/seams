@@ -14,7 +14,7 @@ Read these files first and follow them:
 - <skill>/assets/roles/triage.md  (implementer, fixer)
 - <skills>/seams-track/references/<kata.md | github.md | markdown.md>, or <your tracker note>  (implementer, fixer)
 - <skills>/seams-work/SKILL.md, section "When you meet a question"  (implementer, fixer)
-- <skills>/seams-document/references/documentation.md  (implementer, fixer)
+- <skills>/seams-quickstart/references/documentation.md  (implementer, fixer)
 - <skills>/seams-review/SKILL.md  (reviewer)
 
 Then read the task (<`kata show <ref>` | `gh issue view <n> --json title,body,comments` | path#heading>)

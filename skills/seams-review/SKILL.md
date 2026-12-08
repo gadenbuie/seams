@@ -1,6 +1,6 @@
 ---
 name: seams-review
-description: "Load when you review a commit range, a branch, or a pull request in a project that has docs/design/ or an AGENTS.md that mentions seams, or when the operator asks you to review an epic or the project's documents, as /seams-review [proposal | tracker reference | range]."
+description: "Load when you review a commit range, a branch, or a pull request in a project that has `docs/design/` or an `AGENTS.md` that mentions seams, or when the operator asks you to review an epic or the project's documents, as `/seams-review [proposal | tracker reference | range]`."
 metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "1.0"

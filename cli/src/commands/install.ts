@@ -138,12 +138,12 @@ export const installCommand: Command = {
     {
       name: "docs",
       description:
-        "Select the shared foundation, documentation and planning, and shared shaping and hand-off skills. Giving both flags, or neither, selects the complete collection.",
+        "Select the shared foundation and the documentation and planning skills. Giving both flags, or neither, selects the complete collection.",
     },
     {
       name: "workflow",
       description:
-        "Select the shared foundation, shared shaping and hand-off, and implementation workflow skills. Giving both flags, or neither, selects the complete collection.",
+        "Select the shared foundation and the implementation workflow skills. Giving both flags, or neither, selects the complete collection.",
     },
     {
       name: "agent",

@@ -1,6 +1,6 @@
 ---
 name: seams-route
-description: "Act as the router for planned work: read the tracker (kata epic, GitHub issue, Markdown plan or folder), send each ready unit to a low, medium, or high tier subagent in its own worktree, get each unit reviewed, land finished units on an integration branch, then run full checks and a final review. Run only when the operator asks for it, as /seams-route <tracker reference> [notes]."
+description: "Run only when the operator asks to run planned work through agents, as `/seams-route <tracker reference> [notes]`."
 metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
@@ -37,7 +37,7 @@ Subagents read their instructions from files; you point them at the files. `<ski
 | `assets/roles/fix.md`                                                             | An agent fixing findings it did not produce                                      |
 | `assets/roles/land.md`                                                            | Landers                                                                          |
 | `<skills>/seams-work/SKILL.md`                                                    | Implementers and fixers, for questions the task leaves open                      |
-| `<skills>/seams-document/references/documentation.md`                             | Implementers and fixers                                                          |
+| `<skills>/seams-quickstart/references/documentation.md`                           | Implementers and fixers                                                          |
 | `<skills>/seams-review/SKILL.md`                                                  | Reviewers                                                                        |
 
 Read only the tracker file you need.
@@ -49,7 +49,7 @@ Track these steps for yourself.
 Task state lives only in the tracker.
 
 - [ ] 1. Orient: read the tracker, the repository's agent instructions, and the canon that governs the work
-- [ ] 1b. Read the `seams-shape` references (see below) before any ordering, sizing, or dispatch decision
+- [ ] 1b. Read the shaping references (see below) before any ordering, sizing, or dispatch decision
 - [ ] 2. Set up: review method, tier mapping, integration branch, baseline
 - [ ] 3. Dispatch ready units in parallel, each in its own worktree
 - [ ] 4. Collect each implementer's report and check it
@@ -88,15 +88,17 @@ Task state lives only in the tracker.
    Fix small gaps in the tracker yourself and say so there.
    Ask the operator about anything that changes what gets built.
 
-### Read the seams-shape references
+### Read the shaping references
+
+How work is split, ordered, and dispatched changes its cost, speed, and correctness more than who carries it out.
+Two opposite errors cost the same: serializing independent work, and parallelizing dependent work.
 
 Before you decide what runs in parallel, in what order, at what width, or whether any leaf needs splitting, and before step 2, read these files in full with your own file reads in this session:
 
-- `<skills>/seams-shape/references/dispatch.md` and `flow.md`, always;
-- `sequence.md` when ordering or the critical path is in question;
-- `decompose.md` when any leaf may be oversized or the plan looks wrongly split.
+- `references/dispatch.md` and `references/flow.md`, always: dispatch an exemplar alone and check it against its **Verify:** before its dependents fan out, release no more workers than landing and review can absorb (`flow.md` §1 to §2), and isolate and resume failures instead of restarting (`flow.md` §5 to §6);
+- `references/sequence.md` when ordering or the critical path is in question;
+- `references/decompose.md` when any leaf may be oversized or the plan looks wrongly split (§4).
 
-Loading the skill is not reading its references.
 The first dispatch is the schedule, so read them before it.
 State in one line which files you read, then continue.
 
@@ -140,7 +142,7 @@ Skip this when the integration head is a commit that an earlier lander or router
 
 ## 3. Dispatch
 
-- Dispatch nothing until you have read the `seams-shape` references above.
+- Dispatch nothing until you have read the shaping references above.
 - Dispatch ready units (dependencies landed) up to the width you chose from `flow.md`: no more than landing and review can absorb, and no more than the harness runs well in parallel.
   Run units that touch the same code one after another, or give them disjoint files.
 - For each unit, choose its worktree path and branch, e.g., `task/<ref>-<slug>`, and record the current integration head as its Base: the start of its review unit.

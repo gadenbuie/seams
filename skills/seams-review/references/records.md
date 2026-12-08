@@ -1,7 +1,7 @@
 # The record side: do the documents describe what got built?
 
 Compare canon, design overviews, user documentation, proposals, plans, and notes with the code, the tests, and each other.
-Use `<skills>/seams-document/references/documentation.md` for how documentation should be written and maintained.
+Use `<skills>/seams-quickstart/references/documentation.md` for how documentation should be written and maintained.
 
 ## Collect the evidence
 

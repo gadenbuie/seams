@@ -4,10 +4,14 @@
  * The accepted proposal (`.agents/proposals/0011-separable-documentation-and-workflow.md`,
  * "The groups" and "Adoption modes") defines two selectable groups:
  *
- * - `docs` selects the shared foundation, the documentation and planning
- *   skills, and the shared shaping and hand-off skills;
- * - `workflow` selects the shared foundation, the shared shaping and
- *   hand-off skills, and the implementation workflow skills.
+ * - `docs` selects the shared foundation and the documentation and
+ *   planning skills;
+ * - `workflow` selects the shared foundation and the implementation
+ *   workflow skills.
+ *
+ * Proposal 0015 retired the shared shaping and hand-off group: its
+ * references were copied into `seams-plan` and `seams-route`, and
+ * `seams-track` joined the workflow group.
  *
  * Both together, which is also the selection when neither flag is given,
  * select every bundled skill.
@@ -24,15 +28,15 @@ export const SKILL_GROUP_NAMES = ["docs", "workflow"] as const;
 export type SkillGroupName = (typeof SKILL_GROUP_NAMES)[number];
 
 /** The `metadata.group` values the bundled skills carry. */
-const BUNDLED_GROUPS = ["foundation", "docs", "handoff", "workflow"] as const;
+const BUNDLED_GROUPS = ["foundation", "docs", "workflow"] as const;
 
 /**
  * The metadata groups each selectable group pulls in: the selected group
  * plus the shared groups its skills depend on.
  */
 const GROUP_CLOSURES: Record<SkillGroupName, readonly string[]> = {
-  docs: ["foundation", "docs", "handoff"],
-  workflow: ["foundation", "handoff", "workflow"],
+  docs: ["foundation", "docs"],
+  workflow: ["foundation", "workflow"],
 };
 
 /** A group name or bundled group value the closure rules cannot answer. */

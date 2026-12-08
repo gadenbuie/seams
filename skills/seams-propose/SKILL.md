@@ -1,6 +1,6 @@
 ---
 name: seams-propose
-description: "Work with the operator on a proposal: explore an idea or a question, record what you agree, what you set aside, and what is still open, and end with the operator accepting, rejecting, deferring, or withdrawing it. On acceptance, move the durable parts into canon (vision, principles, invariants) with the operator's approval. Run only when the operator asks for it, as /seams-propose <idea | question | existing proposal path> [notes]."
+description: "Run only when the operator asks to explore an idea or a question as a proposal, or to continue, accept, reject, defer, or withdraw one, as `/seams-propose <idea | question | proposal path> [notes]`."
 metadata:
   author: Garrick Aden-Buie (@gadenbuie)
   version: "2.0"
@@ -47,7 +47,7 @@ Aim for principles that answer whole kinds of questions, not a list of one-off d
    It is short on purpose.
 
 1. Read the documentation homes in `AGENTS.md`, the design and overview indexes, and any existing documents the question affects.
-   Use `<skills>/seams-document/references/documentation.md` to find them and to decide whether the work is likely to need a new or updated overview.
+   Use `<skills>/seams-quickstart/references/documentation.md` to find them and to decide whether the work is likely to need a new or updated overview.
 
 1. Search `.agents/proposals/` for a proposal on the same question.
    Continue an open draft instead of starting a new one.

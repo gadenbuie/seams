@@ -158,6 +158,27 @@ export function listBundledSkills(): BundledSkill[] {
   });
 }
 
+/**
+ * Each skill folder's `metadata.group` in `dir`, by name, or undefined for a
+ * skill without one. Unlike `listBundledSkills`, it reads any bundle and
+ * validates nothing else, so update can ask the bundle it updates from.
+ */
+export function skillGroupsIn(dir: string): Map<string, string | undefined> {
+  const groups = new Map<string, string | undefined>();
+  for (const name of skillNames(dir)) {
+    const { data } = parseFrontmatter(readFileSync(path.join(dir, name, "SKILL.md"), "utf8"));
+    const metadata = data.metadata;
+    groups.set(
+      name,
+      typeof metadata === "object" && metadata !== null &&
+        typeof (metadata as { group?: unknown }).group === "string"
+        ? (metadata as { group: string }).group
+        : undefined,
+    );
+  }
+  return groups;
+}
+
 /** One bundled skill's full contents, for `skills get`. */
 export interface BundledSkillContent {
   name: string;

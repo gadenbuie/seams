@@ -275,15 +275,12 @@ describe("initSkillNames", () => {
   it("a group selection selects its closure, seams-adopt still only at global scope", () => {
     const docsClosure = [
       "seams-adopt",
-      "seams-document",
       "seams-orient",
       "seams-overview",
       "seams-plan",
       "seams-propose",
       "seams-quickstart",
       "seams-review",
-      "seams-shape",
-      "seams-track",
     ].sort();
     assert.deepEqual(initSkillNames("project", ["docs"]), docsClosure.filter((n) => n !== "seams-adopt"));
     assert.deepEqual(initSkillNames("global", ["docs"]), docsClosure);
@@ -592,15 +589,12 @@ describe("seams init (agent mode)", () => {
     const selected = [...new Set(report.install.targets.map((target: { skill: string }) => target.skill))].sort();
 
     assert.deepEqual(selected, [
-      "seams-document",
       "seams-orient",
       "seams-overview",
       "seams-plan",
       "seams-propose",
       "seams-quickstart",
       "seams-review",
-      "seams-shape",
-      "seams-track",
     ]);
     assert.ok(!selected.includes("seams-route"), "seams-route is workflow-only");
     assert.ok(!selected.includes("seams-work"), "seams-work is workflow-only");
@@ -624,7 +618,7 @@ describe("seams init (agent mode)", () => {
     const installed = readdirSync(path.join(env.project, ".agents", "skills")).sort();
     assert.ok(!installed.includes("seams-adopt"), "seams-adopt is never installed at project scope");
     assert.ok(!installed.includes("seams-route"), "seams-route is not in the docs closure");
-    assert.ok(installed.includes("seams-document"), "the documentation skill installs");
+    assert.ok(installed.includes("seams-plan"), "the planning skill installs");
     // The metadata records the selected group.
     const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
     assert.deepEqual(meta.groups, ["docs"]);

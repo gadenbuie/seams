@@ -171,13 +171,12 @@ To adopt seams' conventions, invoke `/seams-adopt` with your coding agent.
 
 ### Shared foundation
 
-| Skill              | Invocation | Use it to                                                                                                       |
-| :----------------- | :--------- | :-------------------------------------------------------------------------------------------------------------- |
-| `seams-adopt`      | Operator   | Set up seams and its documentation homes, or move an existing project to it.                                    |
-| `seams-document`   | Agent      | Maintain user documentation and design overviews with the work, and verify their claims against code and tests. |
-| `seams-orient`     | Agent      | Explain something to you or ask you a question you can answer quickly.                                          |
-| `seams-quickstart` | Any        | Get a short tour of a project's information and the CLI.                                                        |
-| `seams-review`     | Any        | Review a change, an epic, or the project's documents against what you accepted and what the code does.          |
+| Skill              | Invocation | Use it to                                                                                              |
+| :----------------- | :--------- | :----------------------------------------------------------------------------------------------------- |
+| `seams-adopt`      | Operator   | Set up seams and its documentation homes, or move an existing project to it.                           |
+| `seams-orient`     | Agent      | Explain something to you or ask you a question you can answer quickly.                                 |
+| `seams-quickstart` | Any        | Get a short tour of a project's information and the CLI, and maintain documentation with the work.     |
+| `seams-review`     | Any        | Review a change, an epic, or the project's documents against what you accepted and what the code does. |
 
 ### Documentation and planning
 
@@ -187,24 +186,20 @@ To adopt seams' conventions, invoke `/seams-adopt` with your coding agent.
 | `seams-propose`  | Operator   | Write a proposal, identify affected documentation, and move accepted rules into canon.                |
 | `seams-plan`     | Operator   | Turn a proposal into tracked units, including the documentation each unit affects.                    |
 
-### Shared shaping and hand-off
-
-| Skill         | Invocation | Use it to                                        |
-| :------------ | :--------- | :----------------------------------------------- |
-| `seams-shape` | Agent      | Split and sequence work for planning or routing. |
-| `seams-track` | Agent      | Read and write the project's chosen tracker.     |
-
 ### Implementation workflow
 
 | Skill         | Invocation | Use it to                                                                           |
 | :------------ | :--------- | :---------------------------------------------------------------------------------- |
 | `seams-route` | Operator   | Send units to agents, review their implementation and documentation, and land them. |
+| `seams-track` | Agent      | Read and write the project's chosen tracker.                                        |
 | `seams-work`  | Agent      | Carry out one unit, maintain its documentation, and record questions.               |
 
 ### The boundary between documentation and implementation
 
 The groups follow the path from documentation toward implementation.
-Proposals and plans belong to documentation and planning because they record intent, decisions, and selected work. `seams-shape` stays whole because planners and routers both use it. `seams-track` is the hand-off to the project's chosen tracker, not a tracker or a requirement to adopt a particular tracker product.
+Proposals and plans belong to documentation and planning because they record intent, decisions, and selected work. `seams-plan` and `seams-route` each carry their own copy of the guidance for splitting and sequencing work, so each works without the other. `seams-track` belongs to the implementation workflow.
+It connects agents to the project's chosen tracker, and it isn't a tracker or a requirement to adopt a particular tracker product.
+A documentation-only installation writes ready items into the tracker by following the project's `AGENTS.md`.
 
 ```mermaid
 flowchart LR
@@ -214,38 +209,34 @@ flowchart LR
         Plan["seams-plan"]
     end
 
-    subgraph HANDOFF["Shared shaping and tracker hand-off"]
-        Shape["seams-shape<br/>kept whole"]
-        Track["seams-track<br/>tracker hand-off"]
-    end
+    Tracker[("Your tracker")]
 
     subgraph WORKFLOW["Implementation workflow"]
         Route["seams-route"]
+        Track["seams-track"]
         Work["seams-work"]
     end
 
     Propose --> Plan
-    Plan --> Shape
-    Plan --> Track
-    Shape --> Route
-    Track --> Work
+    Plan --> Tracker
+    Tracker --> Route
     Route --> Work
+    Track ~~~ Work
 
     subgraph FOUNDATION["Shared foundation"]
         direction LR
-        Docs["seams-document"]
         Adopt["seams-adopt"]
         Orient["seams-orient"]
         Quickstart["seams-quickstart"]
         Review["seams-review"]
-        Docs ~~~ Adopt ~~~ Orient ~~~ Quickstart ~~~ Review
+        Adopt ~~~ Orient ~~~ Quickstart ~~~ Review
     end
 
     Plan ~~~ Adopt
 ```
 
 The shared foundation is disconnected from the main path because its skills are used as needed rather than forming a stage.
-The invisible link between `seams-plan` and `seams-adopt` only positions the foundation beneath the hand-off.
+The invisible link between `seams-plan` and `seams-adopt` only positions the foundation beneath the path.
 It is not a dependency.
 
 ### Adoption modes
@@ -253,14 +244,14 @@ It is not a dependency.
 You can adopt either side of the boundary or the complete collection.
 Each mode includes the shared skills it needs, and each uses the tracker as its work record and hand-off.
 
-| Selection                            | Installed groups                                                               | Process hand-off                                                                                                          |
-| :----------------------------------- | :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
-| `--docs`                             | Shared foundation, documentation and planning, and shared shaping and hand-off | Ready items in your tracker go to your existing implementation process. `seams-route` and `seams-work` are not installed. |
-| `--workflow`                         | Shared foundation, shared shaping and hand-off, and implementation workflow    | Ready work comes from your existing decision and planning process. Unresolved decisions return to that process.           |
-| `--docs --workflow`, or neither flag | The complete collection                                                        | The connected path runs from an idea through planning and the tracker to implementation.                                  |
+| Selection                            | Installed groups                                  | Process hand-off                                                                                                                          |
+| :----------------------------------- | :------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| `--docs`                             | Shared foundation, and documentation and planning | Ready items in your tracker go to your existing implementation process. `seams-route`, `seams-track`, and `seams-work` are not installed. |
+| `--workflow`                         | Shared foundation, and implementation workflow    | Ready work comes from your existing decision and planning process. Unresolved decisions return to that process.                           |
+| `--docs --workflow`, or neither flag | The complete collection                           | The connected path runs from an idea through planning and the tracker to implementation.                                                  |
 
-The implementation workflow is a small layer over the shared shaping and tracker infrastructure.
-It adds only `seams-route` and `seams-work`, needs no service or agent runner, and runs in your existing agent harness.
+The implementation workflow is a small layer over the shared foundation.
+It adds only `seams-route`, `seams-track`, and `seams-work`, needs no service or agent runner, and runs in your existing agent harness.
 Small changes can skip the formal proposal and planning stages.
 Multi-agent routing is also optional: an agent can carry one ready item with `seams-work` without invoking `seams-route`.
 
@@ -541,14 +532,17 @@ For example:
 
 ```sh
 npx @grrrck/seams skills install --workflow --skill seams-overview
-npx @grrrck/seams skills install --skill seams-document --skill seams-track
+npx @grrrck/seams skills install --skill seams-review --skill seams-track
 ```
 
 Use `seams skills list` to see every bundled skill's group and invocation.
 An install adds the selected skills, but never removes an unselected or previously installed skill. `seams skills update` refreshes outdated and missing recorded copies and adopts byte-identical unmanaged copies.
 It leaves modified, unmanaged, and divergent copies for you to reconcile.
-When an existing installation has no `seams-document` record, update installs that shared skill at absent destinations the installation already uses, or adopts a byte-identical copy.
+When an existing installation lacks a shared foundation skill other than `seams-adopt`, update installs it at absent destinations the installation already uses, or adopts a byte-identical copy.
 It does not add an unselected documentation or workflow group.
+When a copy belongs to a skill seams retired, update says what replaced it.
+At a terminal, it asks whether to remove the copy, and it removes only a copy you haven't changed.
+When an agent or a script runs update, it removes nothing and prints the command that removes the copy.
 
 Without the CLI, copy or link the folders for your selected mode from [the skill table](#the-skills) into your agent harness's skill directory.
 Keep the folders together so references to sibling skills still resolve, then run `seams-adopt`.
