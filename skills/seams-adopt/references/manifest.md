@@ -36,7 +36,8 @@ Write `.agents/seams.json` exactly in this shape, with the chosen paths:
   Workflow-only adoption writes `null` for both when the project has no proposal or plan homes of its own, and records the project's existing homes when it has them.
   Documentation-only and complete adoption use the chosen homes instead of `null`.
 - Set `seamsVersion` to the installed package version when the CLI is available, e.g. from `seams --version`; otherwise leave `0.1.0`.
-- Leave `reconcile.lastReconciledRevision` as `null`.
+- Leave `reconcile.lastReconciledRevision` as `null`. `seams reconcile record` sets it after a review of the records.
+- Add `reconcile.mainBranch` only when recorded revisions must be on a branch other than the remote's default branch.
 - Keep the `$schema` URL as written; editors use it.
 
 The manifest must name any home that differs from the default layout.

@@ -281,7 +281,7 @@ describe("initSkillNames", () => {
       "seams-plan",
       "seams-propose",
       "seams-quickstart",
-      "seams-reconcile",
+      "seams-review",
       "seams-shape",
       "seams-track",
     ].sort();
@@ -598,7 +598,7 @@ describe("seams init (agent mode)", () => {
       "seams-plan",
       "seams-propose",
       "seams-quickstart",
-      "seams-reconcile",
+      "seams-review",
       "seams-shape",
       "seams-track",
     ]);

@@ -41,7 +41,7 @@ const docsClosure = [
   "seams-plan",
   "seams-propose",
   "seams-quickstart",
-  "seams-reconcile",
+  "seams-review",
   "seams-shape",
   "seams-track",
 ].sort();
@@ -50,6 +50,7 @@ const workflowClosure = [
   "seams-document",
   "seams-orient",
   "seams-quickstart",
+  "seams-review",
   "seams-route",
   "seams-shape",
   "seams-track",

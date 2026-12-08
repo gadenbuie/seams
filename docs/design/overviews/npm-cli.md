@@ -54,7 +54,7 @@ Read commands never write files and never use the network. `list`, `find`, `read
 `quickstart` prints the bundled `seams-quickstart` skill's text with the project's homes: `readBundledSkill` in `cli/src/skills/bundled.ts` supplies the skill, and each `<!-- seams:locations -->` ... `<!-- /seams:locations -->` block is replaced wholesale with a block whose homes come from `loadProject` in `cli/src/config.ts`, per key with the conventional fallback.
 Without a manifest the homes come from the same resolution, so a project whose conventional design home falls back to `.agents/design` prints `.agents/design/`, and for the usual layout the printed block matches the skill's own block.
 The marker lines are removed and the marker pair never reaches the output. `cli/test/quickstart.test.ts` covers the interpolation, the per-key fallback, and the no-manifest `.agents/design` case.
-The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` writes selected skill copies, and `skills update` replaces outdated or missing recorded copies and may add the required `seams-document` skill at destinations the installation already uses. `init` prints adoption instructions for the selected mode and installs the selected skill closure only when asked (`--install-skills` or an interactive scope answer); at project scope it leaves `seams-adopt` out, and at global scope it keeps the skill. `reconcile` writes only the file `--manifest-out` names.
+The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` writes selected skill copies, and `skills update` replaces outdated or missing recorded copies and may add the required shared skills at destinations the installation already uses. `init` prints adoption instructions for the selected mode and installs the selected skill closure only when asked (`--install-skills` or an interactive scope answer); at project scope it leaves `seams-adopt` out, and at global scope it keeps the skill. `reconcile` writes only the file `--manifest-out` names, and `reconcile record` rewrites only `reconcile.lastReconciledRevision` in the manifest.
 No command accepts a proposal, edits canon, or edits the body of an existing document.
 Noninteractive calls never open a prompt: `init` runs its interactive setup only at a terminal without a running-inside agent signal, and agent mode never prompts.
 Agent mode installs nothing unless `--install-skills` is given, and `--scope` without it is a usage error.
@@ -93,7 +93,7 @@ Manifest paths override the conventional defaults per key, so a project can move
 A shared home the project does not use can be disabled by setting its path to `null`, which the schema accepts for proposals, plans, and notes only: canon and overviews are the seams core and always need a home.
 A disabled home keeps its conventional default in `Project.paths`, so every reader stays total, and `Project.disabled` names the homes to skip: the manifest check reports no missing-home warning for them and the doctor prints an ok line naming the disabling, discovery (`discoverDocuments` in `cli/src/docs/discover.ts`) contributes no documents and no warning, `new` refuses with a `CreationError` instead of creating the folder, and `quickstart` describes the home as disabled instead of naming a folder.
 Nothing treats `paths.design` or `paths.overviews` as disablable, and `manifestIssues` leaves a `null` value to the schema, which reports the type problem once per key.
-The manifest also holds `reconcile.lastReconciledRevision`, state the CLI never advances. `cli/test/config.test.ts` covers the validation, the fallback, and the disabled homes.
+The manifest also holds `reconcile.lastReconciledRevision`, which only `seams reconcile record` advances, and the optional `reconcile.mainBranch`, the branch a recorded revision must be on. `cli/test/config.test.ts` covers the validation, the fallback, and the disabled homes.
 
 ## Skill installation: a stable identity and preserved edits
 
@@ -138,7 +138,8 @@ It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-
 
 Update works from the recorded skill copies rather than inferring a new installation from `groups`, and it leaves the field unchanged.
 That preserves a fresh documentation-only, workflow-only, complete, or explicit selection without installing other skills from an unselected group.
-One required shared skill is the exception: when any skill records exist but `seams-document` does not, `updateSkills` calls `planRequiredBackfill` in `cli/src/skills/check.ts` to add only `seams-document`.
+The required shared skills are the exception: they are the bundled foundation skills except `seams-adopt`, which runs once and a project-scope install leaves out (`requiredSharedSkills` in `cli/src/skills/check.ts`).
+When any skill records exist but one of them has none, `updateSkills` calls `planRequiredBackfill` to add only that skill.
 The backfill uses existing recorded agents and one install mode, never detects a new agent or invents a destination, adopts a byte-identical copy without writing it, and leaves a modified or divergent copy for manual reconciliation.
 An installation with no recorded skills gains nothing, and a pre-group metadata file keeps its absent `groups` field (`cli/test/skills-check.test.ts`).
 
@@ -150,6 +151,8 @@ An installation with no recorded skills gains nothing, and a pre-group metadata 
 - `new` never overwrites an existing file or folder, refuses a folder form when a file or folder of the same name already exists, never creates or edits canon, stops at a slug that resembles an open proposal unless `--force` is given, creates the folder form `name/index.md` only for proposals and plans and only when `--folder` is given, and touches the overviews index only with `--update-index` (`cli/src/commands/new.ts`, covered by `cli/test/new.test.ts`).
 - `impact` reports candidate documents, never a verdict; the reader judges whether a document is stale.
 - `reconcile` never edits a document and never advances `lastReconciledRevision`; it writes only the file `--manifest-out` names.
+  Without `--since`, it starts from the recorded revision.
+- `reconcile record` changes only `reconcile.lastReconciledRevision`, and refuses a revision that is not on the main branch (`reconcile.mainBranch`, or the remote's default branch) or that does not come after the revision already recorded (`cli/src/commands/reconcile.ts`, covered by `cli/test/reconcile.test.ts`).
 - `check` runs only the mechanical checks in `cli/src/check/index.ts` (frontmatter, numbering, status, manifest, links, index coverage, skill references); the frontmatter, manifest, and links checks leave the optional notes home alone, requiring no note metadata, warning about no missing notes directory, and not scanning notes' links, because a dangling link in uncommitted scratch is not a finding; formatting and project-specific checks stay with the project's own tooling.
 - `doctor` reports and never writes, and never claims that a harness loaded a skill or that documentation agrees with code.
 - `init` in agent mode never prompts, never scaffolds canon, and never writes the manifest; adoption is the `seams-adopt` skill's work.
@@ -175,6 +178,6 @@ The safety rules above rest on the accepted proposal and on the spike that verif
 The library's placement knowledge is trusted only for the allowlisted agents, so extending the allowlist needs the placement re-verified first.
 A new bundled skill needs a known `metadata.group` and a valid `metadata.invocation`: group expansion rejects a missing or unknown group, and bundle reading rejects a missing or unknown invocation.
 Changing a group changes every installation closure that includes it, so the selection and update tests must change with that intent.
-Update must not become a general mechanism for installing every unrecorded skill in a selected group; its only additive repair is the required `seams-document` backfill described above.
+Update must not become a general mechanism for installing every unrecorded skill in a selected group; its only additive repair is the required shared skills backfill described above.
 The JSON envelope is stable for consumers, so payload fields change deliberately.
 The package tests in `cli/test/package.test.ts` pack the tarball, install it into a temporary project, and exercise the agent and interactive setup modes, so the tarball's contents are part of the checks.

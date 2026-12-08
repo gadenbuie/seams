@@ -1277,14 +1277,24 @@ describe("update preserves the recorded selection and backfills the required ski
       await installSkills({ cwd: custom, scope: "project", mode: "copy", agents: ["pi"], skills: ["seams-orient"] });
       const customReport = await updateSkills({ cwd: custom, scope: "project" });
       // An empty custom selection still counts as a non-empty installation:
-      // the required shared skill is added, and the selection stays custom.
+      // the required shared skills it lacks are added, and the selection
+      // stays custom.
       assert.deepEqual(
         customReport.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
-        [["seams-document", "pi", "required", "updated"]],
+        [
+          ["seams-document", "pi", "required", "updated"],
+          ["seams-quickstart", "pi", "required", "updated"],
+          ["seams-review", "pi", "required", "updated"],
+        ],
       );
       const customMeta = readMeta(custom, "project");
       assert.deepEqual(customMeta.groups, [], "the custom selection stays empty");
-      assert.deepEqual(Object.keys(customMeta.skills).sort(), ["seams-document", "seams-orient"]);
+      assert.deepEqual(Object.keys(customMeta.skills).sort(), [
+        "seams-document",
+        "seams-orient",
+        "seams-quickstart",
+        "seams-review",
+      ]);
     } finally {
       rmSync(combined, { recursive: true, force: true });
       rmSync(custom, { recursive: true, force: true });
@@ -1696,7 +1706,10 @@ describe("seams skills check and update (commands)", () => {
       dry.targets.map((t: { reason: string; action: string }) => [t.reason, t.action]),
       [
         ["missing", "planned"],
-        // The explicit-skill installation lacks the required shared skill.
+        // The explicit-skill installation lacks the other required shared
+        // skills: seams-document, seams-quickstart, and seams-review.
+        ["required", "planned"],
+        ["required", "planned"],
         ["required", "planned"],
       ],
     );
@@ -1777,7 +1790,7 @@ describe("seams skills check and update (commands)", () => {
       update.stdout,
       /\| seams-orient \| claude-code \| adopted \(identical copy, no files written\) \|/,
     );
-    assert.match(update.stdout, /Updated 1, adopted 1, skipped 0, failed 0\./);
+    assert.match(update.stdout, /Updated 3, adopted 1, skipped 0, failed 0\./);
     assert.equal(readFileSync(path.join(stray, "SKILL.md"), "utf8"), strayBefore);
     const meta = JSON.parse(readFileSync(metaFile, "utf8"));
     assert.deepEqual(meta.skills["seams-orient"].agents, ["claude-code", "pi"]);
@@ -1813,14 +1826,19 @@ describe("seams skills check and update (commands)", () => {
       update.stdout,
       /\| seams-orient \| claude-code \| skipped \(adoptable\) \(the copy's layout does not match the install mode seams would record; run seams skills install to convert it\) \|/,
     );
-    assert.match(update.stdout, /Updated 1, adopted 0, skipped 1, failed 0\./);
+    assert.match(update.stdout, /Updated 3, adopted 0, skipped 1, failed 0\./);
     // The adoption was skipped, but the required shared skill was recorded.
     const metaAfter = JSON.parse(readFileSync(metaFile, "utf8")) as {
       skills: Record<string, unknown>;
     };
     const metaOld = JSON.parse(metaBefore) as { skills: Record<string, unknown> };
     assert.deepEqual(metaAfter.skills["seams-orient"], metaOld.skills["seams-orient"]);
-    assert.deepEqual(Object.keys(metaAfter.skills).sort(), ["seams-document", "seams-orient"]);
+    assert.deepEqual(Object.keys(metaAfter.skills).sort(), [
+      "seams-document",
+      "seams-orient",
+      "seams-quickstart",
+      "seams-review",
+    ]);
 
     // The folder was not recorded, so it stays adoptable.
     const check = run(env, ["--json", "skills", "check", "--agent", "claude-code", "--agent", "pi"]);
@@ -1833,6 +1851,8 @@ describe("seams skills check and update (commands)", () => {
         ["seams-document", "pi", "ok"],
         ["seams-orient", "claude-code", "adoptable"],
         ["seams-orient", "pi", "ok"],
+        ["seams-quickstart", "pi", "ok"],
+        ["seams-review", "pi", "ok"],
       ],
     );
   });

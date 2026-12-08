@@ -143,9 +143,9 @@ The label reports what a document is, not whether its contents are true.
 ### Operators and agents invoke skills
 
 Operators and agents use twelve skills to apply the seams procedures.
-The operator runs six: `seams-adopt`, `seams-propose`, `seams-plan`, `seams-route`, `seams-reconcile`, and `seams-overview`.
+The operator runs five: `seams-adopt`, `seams-propose`, `seams-plan`, `seams-route`, and `seams-overview`.
 Agents (or their operators) load five others when their work calls for them: `seams-document`, `seams-orient`, `seams-shape`, `seams-track`, and `seams-work`.
-Either the operator or an agent can run `seams-quickstart`.
+Either the operator or an agent can run `seams-quickstart` and `seams-review`.
 Each skill's frontmatter lists its group and who may invoke it.
 
 With the complete collection, the operator and agents can move work from an idea through a proposal and plan to implementation.
@@ -157,7 +157,7 @@ If the code does not yet follow an accepted invariant, the agent marks it *Plann
 A planner turns the accepted direction into units of work and records them in the project's chosen tracker, such as GitHub issues, Markdown files, or kata.
 The planner can also create a plan document or folder in `.agents/` when the work needs supporting files.
 Agents update the affected user documentation and design overviews as part of implementation.
-Afterward, the operator can run `seams-reconcile` to find drift among canon, memory, and code.
+Afterward, the operator can run `seams-review` to find drift among canon, memory, and code.
 For code review, the operator can use external tools rather than another seams workflow.
 
 The operator can run `seams-route` to send each unit to a subagent in its own worktree, or let one agent carry a ready unit without orchestrating subagents.
@@ -204,7 +204,7 @@ This is a real disagreement.
 Superpowers treats the session and the plan as its unit.
 The process is re-injected at each start, and the artifacts of a run are mostly disposable.
 
-seams treats the project as its unit and assumes an agent "keeps no memory between sessions or workers." So it maintains design overviews as current memory, keeps proposals and plans as history, and runs `seams-reconcile` to find drift between canon, memory, and code.
+seams treats the project as its unit and assumes an agent "keeps no memory between sessions or workers." So it maintains design overviews as current memory, keeps proposals and plans as history, and runs `seams-review` to find drift between canon, memory, and code.
 
 Each approach also has a cost the other avoids.
 The Superpowers bootstrap is paid for in every session, and the maintainers note that "its size is paid for constantly." seams puts the weight on the operator, who has to choose its operator-facing stages and maintain the document homes, and it cannot govern an agent that never reads the project's `AGENTS.md`.

@@ -35,7 +35,7 @@ export interface ProjectManifest {
    * proposals, plans, and notes. Design and overviews are the seams core.
    */
   paths?: Partial<Record<PathKey, string | null>>;
-  reconcile?: { lastReconciledRevision?: string | null };
+  reconcile?: { lastReconciledRevision?: string | null; mainBranch?: string };
 }
 
 export type PathSource = "manifest" | "conventional";

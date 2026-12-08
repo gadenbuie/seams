@@ -26,18 +26,19 @@ If it is unclear whether it should be involved, ask the operator.
 
 Subagents read their instructions from files; you point them at the files. `<skills>` is the directory that holds all the seams skills.
 
-| File                                                                              | Who reads it                                                           |
-| :-------------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
-| `<skills>/seams-track/references/kata.md`, `github.md`, `markdown.md`, `other.md` | You, and every implementer and fixer                                   |
-| `assets/prompt-subagent.md`                                                       | You, before the first dispatch: the template for every subagent prompt |
-| `assets/roles/implement.md`                                                       | Implementers                                                           |
-| `assets/roles/review-roborev.md`, `review-roborev-hook.md`, `review-subagent.md`  | Implementers and fixers: the one matching the review method            |
-| `assets/roles/triage.md`                                                          | Implementers, fixers, and the final review triage agent                |
-| `assets/roles/reviewer.md`                                                        | A fresh reviewer, when there is no roborev                             |
-| `assets/roles/fix.md`                                                             | An agent fixing findings it did not produce                            |
-| `assets/roles/land.md`                                                            | Landers                                                                |
-| `<skills>/seams-work/SKILL.md`                                                    | Implementers and fixers, for questions the task leaves open            |
-| `<skills>/seams-document/references/documentation.md`                             | Implementers, fixers, and reviewers of changed documentation           |
+| File                                                                              | Who reads it                                                                     |
+| :-------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
+| `<skills>/seams-track/references/kata.md`, `github.md`, `markdown.md`, `other.md` | You, and every implementer and fixer                                             |
+| `assets/prompt-subagent.md`                                                       | You, before the first dispatch: the template for every subagent prompt           |
+| `assets/roles/implement.md`                                                       | Implementers                                                                     |
+| `assets/roles/review-roborev.md`, `review-roborev-hook.md`, `review-subagent.md`  | Implementers and fixers: the one matching the review method                      |
+| `assets/roles/triage.md`                                                          | Implementers, fixers, and the final review triage agent                          |
+| `assets/roles/reviewer.md`                                                        | A fresh reviewer: a unit's review when there is no roborev, and the final review |
+| `assets/roles/fix.md`                                                             | An agent fixing findings it did not produce                                      |
+| `assets/roles/land.md`                                                            | Landers                                                                          |
+| `<skills>/seams-work/SKILL.md`                                                    | Implementers and fixers, for questions the task leaves open                      |
+| `<skills>/seams-document/references/documentation.md`                             | Implementers and fixers                                                          |
+| `<skills>/seams-review/SKILL.md`                                                  | Reviewers                                                                        |
 
 Read only the tracker file you need.
 You do not need to read the role files to route work.
@@ -155,6 +156,7 @@ A container's children must land together.
 Give the container a slice branch and worktree, created from the integration branch, e.g., `slice/<ref>-<slug>`.
 Its children start from the slice branch and land on it, one at a time, exactly as units land on the integration branch.
 When every child has landed and the container's "Before closing this work" steps pass, land the slice branch on the integration branch as one merge, and then close the container.
+A closing review of the slice branch is a fresh `reviewer` with the container's scope, following `seams-review`.
 
 ## 4. Collect
 
@@ -214,6 +216,8 @@ If they are missing, treat the acceptance as incomplete and ask the operator bef
 
 1. Review the whole integration branch against its target: `roborev review --branch --base <target>`, or a fresh `high` reviewer (`assets/roles/reviewer.md`).
    Include changed documentation in the review, and verify its claims against the code and tests.
+   Either way, also give a fresh `high` reviewer the epic scope of `seams-review`: the accepted proposal and the read-back recorded on the root item.
+   Each unit was reviewed against its own work item, so only this review can see the whole branch drift from what the operator accepted.
    A `high` agent triages the findings (`assets/roles/triage.md`) and gives fix specs to `medium` fixers.
    Run one round, and a second round only for fixes to high, critical, or blocking findings.
    Do not chase a clean final review.

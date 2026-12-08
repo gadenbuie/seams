@@ -518,7 +518,7 @@ function subcommandMap(): Record<string, Subcommand> {
     get: { summary: "print a bundled skill and its references and assets", run: runGet },
     install: { summary: "install the complete collection, selected groups, or explicit skills for agent(s)", run: runInstall },
     check: { summary: "classify every installed skill copy against the running package", run: runCheck },
-    update: { summary: "refresh recorded copies and backfill the required seams-document skill", run: runUpdate },
+    update: { summary: "refresh recorded copies and add missing shared foundation skills", run: runUpdate },
   };
 }
 

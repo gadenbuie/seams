@@ -30,7 +30,7 @@ It installs the bundled skills only if you choose a scope at the prompt or pass 
 | `list`      | List the documents in the project's documentation homes                         |
 | `new`       | Create a new proposal, plan, or overview                                        |
 | `read`      | Read a whole document, one section, or a line range                             |
-| `reconcile` | Collect bounded reconciliation evidence since a revision, without state changes |
+| `reconcile` | Collect bounded reconciliation evidence since a revision, or record how far a review of the records reached |
 | `schema`    | Print the bundled manifest JSON Schema                                          |
 | `skills`    | Inspect and install the bundled skills                                          |
 

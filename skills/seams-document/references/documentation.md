@@ -108,22 +108,7 @@ Don't defer them until the design overview changes, and don't put implementation
 Don't copy a plan wholesale into an overview.
 Include only what a maintainer needs after the work is done, and create an overview only when it meets the creation test above.
 
-## Review
+## Review and reconcile
 
-- Show documentation changes alongside the implementation.
-  Call out new cautions, unexpected complexity, and places where the implementation departed from the previous description.
-- Verify documentation claims, code references, and links before asking the operator to rely on them.
-- Ask the operator to read the relevant documentation and try the software.
-  Use corrections to improve the documentation, implementation, or canon as appropriate.
-  Only the operator accepts canon changes.
-
-## Reconcile and limit growth
-
-- Check for stale, duplicated, contradictory, and unused documents.
-  Verify current-state claims against code and tests.
-- Check whether finished proposals and plans contain lasting explanations that belong in an owning overview.
-  Move accepted explanations without moving task status or execution history.
-- Mark superseded material as historical and keep it outside normal navigation.
-  Don't let old plans compete with maintained overviews.
-- Add navigation tooling only when the collection is too large for a simple index.
-  Don't require a catalog script or a large frontmatter schema.
+When you review a change, an epic, or the project's documents, follow `<skills>/seams-review/SKILL.md`.
+Its record side checks for stale, duplicated, contradictory, and unused documents, and for lasting explanations left in finished proposals and plans.

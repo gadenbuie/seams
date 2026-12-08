@@ -125,9 +125,14 @@ The proposal remains useful because it explains why you made the decision.
 A completed plan is usually less useful than the code, Git history, and work record.
 Create an overview only when it helps a maintainer understand the system.
 
-Drift happens when memory starts guiding work like canon even though you never accepted that direction.
+Drift is a gap between two things that should agree, which nobody decided to accept.
+Canon, memory, the code, and your current intent should agree with each other, and drift can open between any two of them.
+A gap you accepted carries a marker, e.g., a **Planned** invariant, or a draft or deferred proposal, so drift is a gap with no marker.
+The most serious kind is memory guiding work like canon even though you never accepted that direction.
 For example, an agent might build from a detailed draft plan without realizing it was never accepted.
 The [invariants](design/invariants.md) prevent this by giving each kind of statement a home and saying where its authority applies.
+Other kinds build up as the work moves: landed work that does more or less than you accepted, an invariant the code breaks, a principle your recent decisions contradict, documentation that no longer describes the code, or a decision recorded only in a commit message.
+The `seams-review` skill looks for them.
 
 You decide what to commit and what to keep local, and you record that choice in `.gitignore`.
 Every reader, human or agent, can read what you commit. seams recommends committing canon and accepted proposals early, because their accepted intent guides agents as they work.
@@ -172,15 +177,15 @@ To adopt seams' conventions, invoke `/seams-adopt` with your coding agent.
 | `seams-document`   | Agent      | Maintain user documentation and design overviews with the work, and verify their claims against code and tests. |
 | `seams-orient`     | Agent      | Explain something to you or ask you a question you can answer quickly.                                          |
 | `seams-quickstart` | Any        | Get a short tour of a project's information and the CLI.                                                        |
+| `seams-review`     | Any        | Review a change, an epic, or the project's documents against what you accepted and what the code does.          |
 
 ### Documentation and planning
 
-| Skill             | Invocation | Use it to                                                                                             |
-| :---------------- | :--------- | :---------------------------------------------------------------------------------------------------- |
-| `seams-overview`  | Operator   | Create or refresh a design overview, with its scope agreed before the agent researches and writes it. |
-| `seams-propose`   | Operator   | Write a proposal, identify affected documentation, and move accepted rules into canon.                |
-| `seams-plan`      | Operator   | Turn a proposal into tracked units, including the documentation each unit affects.                    |
-| `seams-reconcile` | Operator   | Find drift in canon, documentation, memory, and code, and turn decisions into principles.             |
+| Skill            | Invocation | Use it to                                                                                             |
+| :--------------- | :--------- | :---------------------------------------------------------------------------------------------------- |
+| `seams-overview` | Operator   | Create or refresh a design overview, with its scope agreed before the agent researches and writes it. |
+| `seams-propose`  | Operator   | Write a proposal, identify affected documentation, and move accepted rules into canon.                |
+| `seams-plan`     | Operator   | Turn a proposal into tracked units, including the documentation each unit affects.                    |
 
 ### Shared shaping and hand-off
 
@@ -207,7 +212,6 @@ flowchart LR
         Overview["seams-overview"]
         Propose["seams-propose"]
         Plan["seams-plan"]
-        Reconcile["seams-reconcile"]
     end
 
     subgraph HANDOFF["Shared shaping and tracker hand-off"]
@@ -233,7 +237,8 @@ flowchart LR
         Adopt["seams-adopt"]
         Orient["seams-orient"]
         Quickstart["seams-quickstart"]
-        Docs ~~~ Adopt ~~~ Orient ~~~ Quickstart
+        Review["seams-review"]
+        Docs ~~~ Adopt ~~~ Orient ~~~ Quickstart ~~~ Review
     end
 
     Plan ~~~ Adopt
@@ -276,7 +281,7 @@ During implementation, you answer the questions only you can answer.
 | 2. Propose | You and an agent | You decide together what X means. You accept, reject, defer, or withdraw the proposal.                                                           | `/seams-propose <idea>`    |
 | 3. Plan    | An agent         | The planner turns the accepted proposal into units of work in the tracker. You confirm its outline and read-back.                                | `/seams-plan <proposal>`   |
 | 4. Do      | Agents           | A router sends each unit to an agent, gets it reviewed, and lands it on an integration branch.                                                   | `/seams-route <root item>` |
-| 5. Review  | You and agents   | Agents verify the documentation and the change. You read the documentation, try the software, and decide whether the result matches your intent. |                            |
+| 5. Review  | You and agents   | Agents verify the documentation and the change. You read the documentation, try the software, and decide whether the result matches your intent. | `/seams-review <proposal>` |
 
 ```mermaid
 flowchart LR
@@ -405,6 +410,12 @@ You can then read the documentation and try the software instead of reconstructi
 Documentation is useful review material because it presents the system at a higher level than the code.
 A guide, a design overview, or a help page can reveal a mismatch between your mental model and the software, an awkward connection between components, or a warning that points to a design problem.
 After you understand the system, you may still choose to review the code for correctness or style.
+
+The `seams-review` skill runs these checks from two sides.
+The intent side asks whether what got built is what you accepted, and compares the whole change with the proposal and its read-back, because each unit was only reviewed against its own work item.
+The record side asks whether the documents describe what got built.
+Run `/seams-review <proposal>` at the end of an epic, or `/seams-review` with no argument to review the records since the last review.
+You can also run it on a schedule you set up; a review that runs while you are away only reports, and changes no documents.
 
 Agent checks can show that documentation agrees with the code at a particular revision.
 They don't show that the design is what you want.

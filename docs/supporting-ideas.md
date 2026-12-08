@@ -47,7 +47,7 @@ seams separates canon, which the operator has accepted, from memory, which inclu
 The split comes from the study of how project knowledge decays.
 
 **Knowledge is easier to use than to maintain.** A [systematic review by Weinreich and Groher](https://se.jku.at/software-architecture-knowledge-management-approaches-and-their-support-for-knowledge-management-activities-a-systematic-literature-review/) (2016) found 56 approaches to architecture knowledge in 115 studies.
-Using captured knowledge was better supported than capturing, sharing, reusing, and above all maintaining it. seams therefore gives each fact one owning document, updates documentation with the work, and provides a reconcile step.
+Using captured knowledge was better supported than capturing, sharing, reusing, and above all maintaining it. seams therefore gives each fact one owning document, updates documentation with the work, and provides a review of the records.
 Memory has no single home or owner, and keeping it clear takes deliberate effort.
 The source supports the maintenance problem, not the claim that this particular procedure solves it.
 
@@ -68,7 +68,9 @@ This flow doesn't permit claims that something exists when it doesn't.
 It doesn't adopt the essay's suggestion to revisit the document only a few times a year, because seams asks agents to update affected documentation with each unit of work.
 This is a practitioner report, not evidence that either cadence works better for coding agents.
 
-**Drift.** Sidney Dekker's [Drift into Failure](https://www.routledge.com/Drift-into-Failure/Dekker/p/book/9781409422211) (2011) describes how complex systems move toward failure through many small steps, each of which looked reasonable at the time. seams uses "drift" for a narrower thing: a change in a project's direction that the operator never accepted.
+**Drift.** Sidney Dekker's [Drift into Failure](https://www.routledge.com/Drift-into-Failure/Dekker/p/book/9781409422211) (2011) describes how complex systems move toward failure through many small steps, each of which looked reasonable at the time. seams uses "drift" for a gap between two things that should agree, e.g., canon and the code, or a design overview and the code, which nobody decided to accept.
+The most serious kind is a change in a project's direction that the operator never accepted.
+Dekker's sense of many reasonable small steps applies most directly to an epic: each unit passes its own review while the whole moves away from what the operator accepted, which is why `seams-review` compares the whole change with the accepted proposal.
 Dekker writes about safety in organizations, and his analysis doesn't transfer directly to a code repository.
 
 ## 3. Proposals and selection

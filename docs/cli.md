@@ -151,15 +151,16 @@ Options:
 
 ## `seams reconcile`
 
-Collect bounded reconciliation evidence since a revision, without state changes.
+Collect bounded reconciliation evidence since a revision, or record how far a review of the records reached.
 
 ```sh
-seams reconcile --since <revision> [--limit N] [--manifest-out <path>]
+seams reconcile [--since <revision>] [--limit N] [--manifest-out <path>] | seams reconcile record <revision>
 ```
 
 Options:
 
 - `--since <revision>`: The revision to collect evidence from, which may be a commit, a tag, or `HEAD`.
+  Without it, the evidence starts from the manifest's recorded `reconcile.lastReconciledRevision`.
 - `--limit <N>`: The most changed files to report.
 - `--manifest-out <path>`: Write the JSON manifest to this path instead of printing only the summary.
 
@@ -189,4 +190,4 @@ Subcommands:
 - `seams skills get`: print a bundled skill and its references and assets.
 - `seams skills install`: install the complete collection, selected groups, or explicit skills for agent(s).
 - `seams skills list`: list the bundled skills with their groups and invocation.
-- `seams skills update`: refresh recorded copies and backfill the required seams-document skill.
+- `seams skills update`: refresh recorded copies and add missing shared foundation skills.

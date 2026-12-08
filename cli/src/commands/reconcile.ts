@@ -10,10 +10,19 @@
  * bounded summary plus a JSON manifest with exact paths, line numbers, and
  * commands for deeper inspection.
  *
- * The command never writes or advances `reconcile.lastReconciledRevision`,
+ * Without `--since`, the evidence starts from the manifest's
+ * `reconcile.lastReconciledRevision` when one is recorded.
+ *
+ * Collecting evidence never writes or advances `reconcile.lastReconciledRevision`,
  * never edits a document, and writes no file unless `--manifest-out` is
  * given. It does not interpret drift: the closing line points to the
- * `seams-reconcile` skill for those judgments.
+ * `seams-review` skill for those judgments.
+ *
+ * `seams reconcile record <revision>` is the one write: it records how far a
+ * review of the records reached, as `reconcile.lastReconciledRevision`. It
+ * refuses a revision that is not on the main branch (the manifest's
+ * `reconcile.mainBranch`, or the remote's default branch) and one that does
+ * not come after the revision already recorded.
  *
  * Text output is Markdown: a `##` heading per section, bullets for the
  * changed files and the findings, and the reference groups as `###`
@@ -21,13 +30,13 @@
  * bullets. JSON output is a stable manifest with exact paths and commands.
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import path from "node:path";
 import { indexCoverageCheck } from "../check/indexCoverage.ts";
 import { linksCheck } from "../check/links.ts";
 import type { Finding } from "../check/types.ts";
-import { findRoot, loadProject, type Project } from "../config.ts";
+import { findRoot, loadProject, manifestPath, MANIFEST_REPO_PATH, type Project } from "../config.ts";
 import { discoverDocuments } from "../docs/discover.ts";
 import { GROUP_ORDER, groupOf } from "../docs/groups.ts";
 import {
@@ -48,13 +57,14 @@ import type { Command, CommandContext } from "./index.ts";
 
 const DEFAULT_LIMIT = 50;
 
-const USAGE = "Usage: seams reconcile --since <revision> [--limit N] [--manifest-out <path>]";
+const USAGE =
+  "Usage: seams reconcile [--since <revision>] [--limit N] [--manifest-out <path>] | seams reconcile record <revision>";
 
 const NOTE =
   "No state was changed: reconcile.lastReconciledRevision was not advanced and no document was edited.";
 
 const SKILL_NOTE =
-  "This command reports evidence only. Interpret drift and propose corrections with the seams-reconcile skill.";
+  "This command reports evidence only. Interpret drift and propose corrections with the seams-review skill.";
 
 /** Terminal statuses per document type, from the status check's vocabularies. */
 const TERMINAL_STATUSES: Record<"proposal" | "plan", readonly string[]> = {
@@ -390,7 +400,162 @@ function candidatesFor(
   return candidates;
 }
 
+/** Resolve a revision spec to a full commit id, or undefined when git cannot. */
+function commitOf(project: Project, spec: string): string | undefined {
+  const result = git(project, ["rev-parse", "--verify", "--quiet", `${spec}^{commit}`]);
+  if (result.error || result.status !== 0) return undefined;
+  const id = (result.stdout ?? "").trim();
+  return id.length > 0 ? id : undefined;
+}
+
+/** Whether `ancestor` is `descendant` or comes before it, or an error message when git cannot tell. */
+function isAncestor(
+  project: Project,
+  ancestor: string,
+  descendant: string,
+): { yes?: boolean; error?: string } {
+  const result = git(project, ["merge-base", "--is-ancestor", ancestor, descendant]);
+  if (!result.error && result.status === 0) return { yes: true };
+  if (!result.error && result.status === 1) return { yes: false };
+  const stderr = (result.stderr ?? "").trim();
+  return { error: `git merge-base failed${stderr.length > 0 ? `: ${stderr}` : ""}` };
+}
+
+/**
+ * The branch a recorded revision must be on: the manifest's
+ * `reconcile.mainBranch`, or the remote's default branch.
+ */
+function mainBranch(project: Project): { branch?: string; error?: string } {
+  const configured = project.manifest?.reconcile?.mainBranch;
+  if (typeof configured === "string") return { branch: configured };
+  const result = git(project, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
+  const branch = (result.stdout ?? "").trim();
+  if (!result.error && result.status === 0 && branch.length > 0) return { branch };
+  return {
+    error:
+      "Cannot tell the main branch: the remote 'origin' has no default branch. " +
+      `Set reconcile.mainBranch in ${MANIFEST_REPO_PATH}, or run 'git remote set-head origin --auto'.`,
+  };
+}
+
+/** `seams reconcile record <revision>`: record how far a review of the records reached. */
+function runRecord(ctx: CommandContext, args: string[]): number {
+  let positionals: string[];
+  try {
+    ({ positionals } = parseArgs({ args, options: {}, allowPositionals: true }));
+  } catch (error) {
+    return usageError(error instanceof Error ? error.message : String(error));
+  }
+  if (positionals.length !== 1) {
+    return usageError("Give exactly one revision to record.");
+  }
+  const requested = positionals[0];
+
+  const project = loadProject(findRoot(process.cwd()));
+  if (project.manifest === undefined) {
+    process.stderr.write(
+      `No manifest at ${MANIFEST_REPO_PATH}, so there is nowhere to record the revision.\n`,
+    );
+    return 1;
+  }
+
+  const head = resolveRevision(project, "HEAD");
+  if (head.error !== undefined) {
+    process.stderr.write(`${head.error}\n`);
+    return 1;
+  }
+  const revision = commitOf(project, requested);
+  if (revision === undefined) {
+    process.stderr.write(`Unknown revision: ${requested}\n`);
+    return 1;
+  }
+
+  const main = mainBranch(project);
+  if (main.error !== undefined) {
+    process.stderr.write(`${main.error}\n`);
+    return 1;
+  }
+  const mainCommit = commitOf(project, main.branch!);
+  if (mainCommit === undefined) {
+    process.stderr.write(`Unknown main branch: ${main.branch}\n`);
+    return 1;
+  }
+  const onMain = isAncestor(project, revision, mainCommit);
+  if (onMain.error !== undefined) {
+    process.stderr.write(`${onMain.error}\n`);
+    return 1;
+  }
+  if (!onMain.yes) {
+    process.stderr.write(
+      `Revision ${requested} (${revision}) is not on the main branch ${main.branch}; nothing was recorded.\n`,
+    );
+    return 1;
+  }
+
+  const recorded = project.manifest.reconcile?.lastReconciledRevision;
+  const previous = typeof recorded === "string" ? recorded : null;
+  if (previous !== null) {
+    const previousCommit = commitOf(project, previous);
+    if (previousCommit === undefined) {
+      process.stderr.write(
+        `The recorded revision ${previous} is not in this repository; correct reconcile.lastReconciledRevision in ${MANIFEST_REPO_PATH} by hand.\n`,
+      );
+      return 1;
+    }
+    const after = isAncestor(project, previousCommit, revision);
+    if (after.error !== undefined) {
+      process.stderr.write(`${after.error}\n`);
+      return 1;
+    }
+    if (!after.yes) {
+      process.stderr.write(
+        `Revision ${requested} (${revision}) does not come after the recorded revision ${previous}; nothing was recorded.\n`,
+      );
+      return 1;
+    }
+  }
+
+  const changed = previous !== revision;
+  if (changed) {
+    // Rewrite the manifest with only the recorded revision changed. The file
+    // was already validated when the project loaded.
+    const file = manifestPath(project.root);
+    const raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    const reconcile = (raw.reconcile ?? {}) as Record<string, unknown>;
+    raw.reconcile = { ...reconcile, lastReconciledRevision: revision };
+    try {
+      writeFileSync(file, JSON.stringify(raw, null, 2) + "\n");
+    } catch (error) {
+      process.stderr.write(
+        `Could not write ${MANIFEST_REPO_PATH}: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      return 1;
+    }
+  }
+
+  if (ctx.json) {
+    printJson(
+      jsonEnvelope("reconcile record", {
+        requested,
+        revision,
+        previous,
+        mainBranch: main.branch,
+        changed,
+      }),
+    );
+    return 0;
+  }
+  printText(
+    changed
+      ? `Recorded ${revision} as reconcile.lastReconciledRevision in ${MANIFEST_REPO_PATH}.`
+      : `${revision} is already the recorded revision; ${MANIFEST_REPO_PATH} was not changed.`,
+  );
+  return 0;
+}
+
 function run(ctx: CommandContext): number {
+  if (ctx.args[0] === "record") return runRecord(ctx, ctx.args.slice(1));
+
   let values: { since?: string; limit?: string; "manifest-out"?: string };
   try {
     ({ values } = parseArgs({
@@ -406,9 +571,6 @@ function run(ctx: CommandContext): number {
     return usageError(error instanceof Error ? error.message : String(error));
   }
 
-  if (values.since === undefined) {
-    return usageError("Missing --since. Give the revision to collect evidence from.");
-  }
   const limit = positiveInt(values.limit, DEFAULT_LIMIT);
   if (limit === null) {
     return usageError(`--limit must be a whole number of at least 1, got '${values.limit}'.`);
@@ -416,18 +578,27 @@ function run(ctx: CommandContext): number {
 
   const project = loadProject(findRoot(process.cwd()));
 
+  // Without --since, start from the revision a review last recorded.
+  const recorded = project.manifest?.reconcile?.lastReconciledRevision;
+  const sinceSpec = values.since ?? (typeof recorded === "string" ? recorded : undefined);
+  if (sinceSpec === undefined) {
+    return usageError(
+      "Missing --since. Give the revision to collect evidence from, or record one with 'seams reconcile record <revision>'.",
+    );
+  }
+
   const head = resolveRevision(project, "HEAD");
   if (head.error !== undefined) {
     process.stderr.write(`${head.error}\n`);
     return 1;
   }
-  const since = resolveRevision(project, values.since);
+  const since = resolveRevision(project, sinceSpec);
   if (since.error !== undefined) {
     process.stderr.write(`${since.error}\n`);
     return 1;
   }
 
-  const changes = changedFiles(project, values.since);
+  const changes = changedFiles(project, sinceSpec);
   if (changes.error !== undefined) {
     process.stderr.write(`${changes.error}\n`);
     return 1;
@@ -462,7 +633,7 @@ function run(ctx: CommandContext): number {
   );
 
   const manifest: Manifest = {
-    since: { requested: values.since, resolved: since.resolved! },
+    since: { requested: sinceSpec, resolved: since.resolved! },
     head: head.resolved!,
     limit,
     changedFiles: {
@@ -644,13 +815,13 @@ function printFindings(section: Section<ManifestFinding>): void {
 }
 
 export const reconcileCommand: Command = {
-  summary: "collect bounded reconciliation evidence since a revision, without state changes",
+  summary: "collect bounded reconciliation evidence since a revision, or record how far a review of the records reached",
   usage: USAGE,
   options: [
     {
       name: "since",
       value: "<revision>",
-      description: "The revision to collect evidence from, which may be a commit, a tag, or `HEAD`.",
+      description: "The revision to collect evidence from, which may be a commit, a tag, or `HEAD`. Without it, the evidence starts from the manifest's recorded `reconcile.lastReconciledRevision`.",
     },
     {
       name: "limit",

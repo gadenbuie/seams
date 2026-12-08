@@ -65,6 +65,7 @@ Checking:
 - `seams doctor`: report the project's seams setup state.
 - `seams skills check`: classify every installed skill copy against the running package.
 - `seams reconcile --since <revision>`: collect reconciliation evidence since a revision, with no state changes.
+- `seams reconcile record <revision>`: record how far a review of the records reached.
 
 Installing:
 

@@ -42,9 +42,9 @@
  * are exactly the ones that are absent or still byte-identical to what seams
  * last wrote, so no user edit can be lost.
  *
- * Update also backfills the one required shared skill, `seams-document`, when
- * an installation with recorded skills lacks it (seams#039g, proposal 0011,
- * "Installation and updates"). The destinations come from the installation's
+ * Update also backfills the required shared skills, every bundled foundation
+ * skill except `seams-adopt`, when an installation with recorded skills lacks
+ * one (seams#039g, proposals 0011 and 0015). The destinations come from the installation's
  * existing records, one per recorded agent, all under one install mode, so
  * the backfill never invents a destination, never detects a new agent, and
  * never installs an unselected group's skills. The
@@ -69,7 +69,7 @@
  */
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { bundledSkillsDir } from "./bundled.ts";
+import { bundledSkillsDir, listBundledSkills } from "./bundled.ts";
 import { skillFolderHash } from "./hash.ts";
 import {
   agentSkillsDir,
@@ -528,12 +528,20 @@ export async function checkSkills(options: CheckOptions): Promise<CheckReport> {
 
 /**
  * Why update selected a copy: it is outdated, missing, or adoptable, or it is
- * the required shared skill (`seams-document`) an installation's records lack.
+ * a required shared skill an installation's records lack.
  */
 export type UpdateReason = "outdated" | "missing" | "adoptable" | "required";
 
-/** The one skill update backfills when an installation's records lack it. */
-const REQUIRED_SHARED_SKILL = "seams-document";
+/**
+ * The skills update backfills when an installation's records lack them: the
+ * running bundle's foundation skills, except `seams-adopt`, which runs once
+ * and a project-scope install leaves out on purpose.
+ */
+function requiredSharedSkills(): string[] {
+  return listBundledSkills()
+    .filter((skill) => skill.group === "foundation" && skill.name !== "seams-adopt")
+    .map((skill) => skill.name);
+}
 
 /** Why adoption waits: the record holds an older hash for the skill. */
 const ADOPT_RECONCILE_DETAIL =
@@ -641,7 +649,7 @@ export interface UpdateReport {
   metaUpdated: boolean;
 }
 
-/** One planned backfill destination for the required shared skill. */
+/** One planned backfill destination for a required shared skill. */
 interface BackfillItem {
   agent: AgentId;
   /** True when the destination already holds a byte-identical copy: the record is written, no file is. */
@@ -650,7 +658,7 @@ interface BackfillItem {
 }
 
 /**
- * Plan the required shared skill's backfill: one destination per recorded
+ * Plan one required shared skill's backfill: one destination per recorded
  * agent the run considers, minus the agents an untracked copy already covers,
  * all under one install mode. The single mode keeps the record honest — the
  * metadata records one mode per skill, so mixed-mode destinations would leave
@@ -666,6 +674,7 @@ interface BackfillItem {
 async function planRequiredBackfill(
   classification: Classification,
   skills: Record<string, SkillRecord>,
+  skill: string,
   facts: { hash: string; version?: string },
   dryRun: boolean,
 ): Promise<{ mode: InstallMode; items: BackfillItem[]; kept: CheckEntry[] }> {
@@ -675,12 +684,12 @@ async function planRequiredBackfill(
   // their copies were found untracked, and this run's adoption or
   // reconciliation already decided what happens to them.
   const covered = new Set(
-    classification.entries.filter((entry) => entry.skill === REQUIRED_SHARED_SKILL).map((entry) => entry.agent),
+    classification.entries.filter((entry) => entry.skill === skill).map((entry) => entry.agent),
   );
   const candidates = new Set<AgentId>();
   const modeCounts: Record<InstallMode, number> = { copy: 0, symlink: 0 };
   for (const [name, record] of Object.entries(skills)) {
-    if (name === REQUIRED_SHARED_SKILL) continue;
+    if (name === skill) continue;
     for (const agent of record.agents) {
       if (!isSupportedAgent(agent) || !classification.agents.includes(agent)) continue;
       modeCounts[record.mode] += 1;
@@ -701,7 +710,7 @@ async function planRequiredBackfill(
         classification.scope,
         candidate,
         agent,
-        REQUIRED_SHARED_SKILL,
+        skill,
       );
       const { state } = classifyRecorded(candidate, destination, facts.hash, facts);
       if (state === "modified" || state === "divergent") protectedCount += 1;
@@ -719,19 +728,19 @@ async function planRequiredBackfill(
       classification.scope,
       mode,
       agent,
-      REQUIRED_SHARED_SKILL,
+      skill,
     );
     const { state, installedHash } = classifyRecorded(mode, destination, facts.hash, facts);
     if (state === "modified" || state === "divergent") {
       // A differing copy at the destination is never touched and is reported
       // for manual reconciliation, like any other protected copy.
       const entry: CheckEntry = {
-        skill: REQUIRED_SHARED_SKILL,
+        skill: skill,
         agent,
         state,
         path: destination.target,
         bundledHash: facts.hash,
-        bundledPath: path.join(classification.sourceDir, REQUIRED_SHARED_SKILL),
+        bundledPath: path.join(classification.sourceDir, skill),
         note: "the required shared skill was not added; reconcile this copy first",
       };
       if (installedHash !== undefined) entry.installedHash = installedHash;
@@ -742,12 +751,12 @@ async function planRequiredBackfill(
       agent,
       adopt: state === "ok",
       target: {
-        skill: REQUIRED_SHARED_SKILL,
+        skill: skill,
         agent,
         reason: "required",
         action: dryRun ? "planned" : state === "ok" ? "adopted" : "updated",
         path: destination.target,
-        sourcePath: path.join(classification.sourceDir, REQUIRED_SHARED_SKILL),
+        sourcePath: path.join(classification.sourceDir, skill),
       },
     });
   }
@@ -762,9 +771,9 @@ async function planRequiredBackfill(
  * the mode being recorded, so the copy lands `ok` and nothing is rewritten;
  * otherwise the adoption is skipped with a reason. Modified, unmanaged, and
  * divergent copies are left alone and listed for manual reconciliation.
- * An installation with recorded skills but no record for `seams-document`
- * gains that one required shared skill at destinations its records already
- * use; nothing else is added and the recorded selection is never changed.
+ * An installation with recorded skills but no record for a required shared
+ * skill gains that skill at destinations its records already use; nothing
+ * else is added and the recorded selection is never changed.
  * Nothing is deleted. With `dryRun`, nothing is written at all, and the plan
  * applies the same adoption guards the real run does.
  */
@@ -810,8 +819,8 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
     kept.push(entry);
   }
 
-  // The required shared skill: an installation with skill records but no
-  // record for `seams-document` gains exactly that skill, at destinations its
+  // The required shared skills: an installation with skill records but no
+  // record for one of them gains exactly that skill, at destinations its
   // existing records already use — one per recorded agent the run considers,
   // all under one install mode, so the backfill never invents a destination,
   // never detects a new agent, and never installs another unrecorded skill.
@@ -819,15 +828,17 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
   // installation keeps its absence and a recorded selection keeps exactly its
   // groups. An installation with no recorded skills gains nothing, and so
   // does one the running package's bundle cannot supply the skill for.
-  const docFacts = bundled.get(REQUIRED_SHARED_SKILL);
   const recordedNames = Object.keys(recordedMeta?.skills ?? {});
-  let backfill: { mode: InstallMode; items: BackfillItem[] } | undefined;
-  if (
-    docFacts !== undefined && recordedNames.length > 0 &&
-    recordedMeta?.skills[REQUIRED_SHARED_SKILL] === undefined
-  ) {
-    const plan = await planRequiredBackfill(classification, recordedMeta?.skills ?? {}, docFacts, dryRun);
-    if (plan.items.length > 0) backfill = { mode: plan.mode, items: plan.items };
+  const backfills = new Map<
+    string,
+    { mode: InstallMode; items: BackfillItem[]; facts: { hash: string; version?: string } }
+  >();
+  for (const required of requiredSharedSkills()) {
+    const facts = bundled.get(required);
+    if (facts === undefined || recordedNames.length === 0) continue;
+    if (recordedMeta?.skills[required] !== undefined) continue;
+    const plan = await planRequiredBackfill(classification, recordedMeta?.skills ?? {}, required, facts, dryRun);
+    if (plan.items.length > 0) backfills.set(required, { mode: plan.mode, items: plan.items, facts });
     targets.push(...plan.items.map((item) => item.target));
     kept.push(...plan.kept);
   }
@@ -904,7 +915,7 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
         facts,
         // The backfill's one mode also governs the skill's adopted copies, so
         // every record the run writes agrees on it.
-        skill === REQUIRED_SHARED_SKILL && backfill !== undefined ? backfill.mode : record?.mode,
+        backfills.get(skill)?.mode ?? record?.mode,
         refreshedContent,
       );
       if (mode === undefined) {
@@ -1034,7 +1045,7 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
       facts,
       // The backfill's one mode also governs the skill's adopted copies, so
       // every record the run writes agrees on it.
-      skill === REQUIRED_SHARED_SKILL && backfill !== undefined ? backfill.mode : record?.mode,
+      backfills.get(skill)?.mode ?? record?.mode,
     );
     if (mode === undefined) {
       for (const target of group) {
@@ -1049,16 +1060,17 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
     }
   }
 
-  // The required shared skill: install it where the destination is absent,
+  // The required shared skills: install each where the destination is absent,
   // adopt it where a byte-identical copy already sits, and record it only
   // after the writes it depends on resolved, so metadata still follows
   // successful writes. Every destination shares the plan's one mode, so the
   // record describes every copy it names, and no skill other than
-  // `seams-document` is added.
-  if (backfill !== undefined && docFacts !== undefined) {
+  // the required shared skills is added.
+  for (const [required, backfill] of backfills) {
+    const docFacts = backfill.facts;
     for (const item of backfill.items) {
       if (item.adopt) {
-        if (upsertRecord(meta, REQUIRED_SHARED_SKILL, docFacts, item.agent, backfill.mode, now)) {
+        if (upsertRecord(meta, required, docFacts, item.agent, backfill.mode, now)) {
           metaDirty = true;
         }
         continue;
@@ -1070,7 +1082,7 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
           scope: classification.scope,
           mode: backfill.mode,
           agents: [item.agent],
-          skills: [REQUIRED_SHARED_SKILL],
+          skills: [required],
           telemetry: false,
           lockfile: true,
           duplicates: "error",
@@ -1088,17 +1100,17 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
         continue;
       }
       const installed = (result.installed ?? []).find((entry) =>
-        entry.agent === item.agent && entry.skill === REQUIRED_SHARED_SKILL
+        entry.agent === item.agent && entry.skill === required
       );
       const skipped = (result.skipped ?? []).find((entry) =>
-        entry.agent === item.agent && entry.skill === REQUIRED_SHARED_SKILL
+        entry.agent === item.agent && entry.skill === required
       );
       const failed = (result.failed ?? []).find((entry) =>
-        entry.agent === item.agent && entry.skill === REQUIRED_SHARED_SKILL
+        entry.agent === item.agent && entry.skill === required
       );
       if (installed !== undefined) {
         Object.assign(item.target, { action: "updated", path: installed.path });
-        if (upsertRecord(meta, REQUIRED_SHARED_SKILL, docFacts, item.agent, backfill.mode, now)) {
+        if (upsertRecord(meta, required, docFacts, item.agent, backfill.mode, now)) {
           metaDirty = true;
         }
       } else if (skipped !== undefined) {

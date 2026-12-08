@@ -154,7 +154,7 @@ describe("seams reconcile", () => {
     const result = run(["reconcile"], cwd);
     assert.equal(result.status, 2);
     assert.ok(result.stderr.includes("Missing --since"));
-    assert.ok(result.stderr.includes("Usage: seams reconcile --since"));
+    assert.ok(result.stderr.includes("Usage: seams reconcile [--since"));
   });
 
   it("exits 2 on a bad --limit and on stray arguments", () => {
@@ -448,7 +448,7 @@ describe("seams reconcile", () => {
     assert.equal(
       json.note,
       "No state was changed: reconcile.lastReconciledRevision was not advanced and no document was edited. " +
-        "This command reports evidence only. Interpret drift and propose corrections with the seams-reconcile skill.",
+        "This command reports evidence only. Interpret drift and propose corrections with the seams-review skill.",
     );
   });
 
@@ -557,7 +557,7 @@ describe("seams reconcile", () => {
     );
     assert.equal(
       lines.at(-1),
-      "This command reports evidence only. Interpret drift and propose corrections with the seams-reconcile skill.",
+      "This command reports evidence only. Interpret drift and propose corrections with the seams-review skill.",
     );
     const text = lines.join("\n");
     const order = [
@@ -622,5 +622,128 @@ describe("seams reconcile", () => {
       true,
       JSON.stringify(allPaths),
     );
+  });
+});
+
+function gitIn(cwd: string, args: string[]): string {
+  const result = spawnSync(
+    "git",
+    ["-c", "user.email=t@example.com", "-c", "user.name=t", ...args],
+    { cwd, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, `git ${args.join(" ")} failed: ${result.stderr}`);
+  return result.stdout.trim();
+}
+
+/** gitRepo() with its working-tree changes committed and origin/HEAD pointing at main's tip. */
+function recordRepo(): string {
+  const cwd = gitRepo();
+  commitMore(cwd, "tidy");
+  gitIn(cwd, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  gitIn(cwd, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
+  return cwd;
+}
+
+function recordedRevision(cwd: string): unknown {
+  const manifest = JSON.parse(readFileSync(path.join(cwd, ".agents", "seams.json"), "utf8"));
+  return manifest.reconcile.lastReconciledRevision;
+}
+
+describe("seams reconcile record", () => {
+  it("records a revision on the main branch and changes nothing else in the manifest", () => {
+    const cwd = recordRepo();
+    const file = path.join(cwd, ".agents", "seams.json");
+    const before = JSON.parse(readFileSync(file, "utf8"));
+    const revision = gitIn(cwd, ["rev-parse", "HEAD~1"]);
+
+    const result = run(["reconcile", "record", "HEAD~1"], cwd);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes(`Recorded ${revision}`));
+    const after = JSON.parse(readFileSync(file, "utf8"));
+    assert.deepEqual(after, { ...before, reconcile: { lastReconciledRevision: revision } });
+  });
+
+  it("reports the recorded revision as JSON", () => {
+    const cwd = recordRepo();
+    const result = run(["reconcile", "record", "HEAD", "--json"], cwd);
+    assert.equal(result.status, 0, result.stderr);
+    const json = JSON.parse(result.stdout);
+    assert.equal(json.command, "reconcile record");
+    assert.equal(json.revision, gitIn(cwd, ["rev-parse", "HEAD"]));
+    assert.equal(json.previous, null);
+    assert.equal(json.mainBranch, "origin/main");
+    assert.equal(json.changed, true);
+  });
+
+  it("refuses a revision that is not on the main branch", () => {
+    const cwd = recordRepo();
+    gitIn(cwd, ["switch", "-q", "-c", "side"]);
+    writeFileSync(path.join(cwd, "side.txt"), "side\n");
+    commitMore(cwd, "side work");
+
+    const result = run(["reconcile", "record", "side"], cwd);
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes("is not on the main branch origin/main"), result.stderr);
+    assert.equal(recordedRevision(cwd), null);
+  });
+
+  it("refuses a revision that comes before the recorded one", () => {
+    const cwd = recordRepo();
+    assert.equal(run(["reconcile", "record", "HEAD"], cwd).status, 0);
+    const head = gitIn(cwd, ["rev-parse", "HEAD"]);
+
+    const result = run(["reconcile", "record", "HEAD~1"], cwd);
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes("does not come after the recorded revision"), result.stderr);
+    assert.equal(recordedRevision(cwd), head);
+  });
+
+  it("leaves the manifest alone when the revision is already recorded", () => {
+    const cwd = recordRepo();
+    assert.equal(run(["reconcile", "record", "HEAD"], cwd).status, 0);
+    const file = path.join(cwd, ".agents", "seams.json");
+    const before = readFileSync(file, "utf8");
+
+    const result = run(["reconcile", "record", "HEAD"], cwd);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes("is already the recorded revision"));
+    assert.equal(readFileSync(file, "utf8"), before);
+  });
+
+  it("uses the manifest's mainBranch instead of the remote's default branch", () => {
+    const cwd = gitRepo();
+    commitMore(cwd, "tidy");
+    const file = path.join(cwd, ".agents", "seams.json");
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    manifest.reconcile.mainBranch = "trunk";
+    writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
+    gitIn(cwd, ["branch", "trunk", "HEAD~1"]);
+
+    assert.equal(run(["reconcile", "record", "HEAD"], cwd).status, 1);
+    const result = run(["reconcile", "record", "HEAD~1"], cwd);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(recordedRevision(cwd), gitIn(cwd, ["rev-parse", "HEAD~1"]));
+  });
+
+  it("exits 1 and records nothing when it cannot tell the main branch", () => {
+    const cwd = gitRepo();
+    commitMore(cwd, "tidy");
+    const result = run(["reconcile", "record", "HEAD"], cwd);
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes("Cannot tell the main branch"), result.stderr);
+    assert.equal(recordedRevision(cwd), null);
+  });
+
+  it("exits 2 without exactly one revision", () => {
+    const cwd = recordRepo();
+    assert.equal(run(["reconcile", "record"], cwd).status, 2);
+    assert.equal(run(["reconcile", "record", "HEAD", "HEAD~1"], cwd).status, 2);
+  });
+
+  it("starts the evidence from the recorded revision when --since is not given", () => {
+    const cwd = recordRepo();
+    assert.equal(run(["reconcile", "record", "HEAD~1"], cwd).status, 0);
+    const { json } = reconcileJson([], cwd);
+    assert.equal(json.since.resolved, gitIn(cwd, ["rev-parse", "HEAD~1"]));
   });
 });
