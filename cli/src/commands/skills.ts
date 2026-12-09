@@ -24,7 +24,7 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import os from "node:os";
 import path from "node:path";
-import { listBundledSkills, readBundledSkill } from "../skills/bundled.ts";
+import { canonicalSkillName, listBundledSkills, readBundledSkill, shortSkillName } from "../skills/bundled.ts";
 import { checkSkills, RETIRED_SKILLS, updateSkills } from "../skills/check.ts";
 import type { CheckEntry, RetiredCopy, UpdateTarget } from "../skills/check.ts";
 import { UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
@@ -165,12 +165,14 @@ function runGet(ctx: CommandContext, args: string[]): number {
     return usageError(`Unexpected argument: ${positionals[1]}`);
   }
 
-  const name = positionals[0];
-  const skill = readBundledSkill(name);
+  // The `seams-` prefix is optional on input; the lookup and every output
+  // use the full name.
+  const typed = positionals[0];
+  const valid = listBundledSkills().map((s) => s.name);
+  const skill = readBundledSkill(canonicalSkillName(typed, valid));
   if (skill === undefined) {
-    const valid = listBundledSkills().map((s) => s.name);
     process.stderr.write(
-      `Unknown skill: ${name}\nValid names: ${valid.join(", ")}\n`,
+      `Unknown skill: ${typed}\nValid names: ${valid.map(shortSkillName).join(", ")} (the seams- prefix is optional)\n`,
     );
     return 1;
   }
