@@ -139,17 +139,18 @@ jobs:
             exit 1
           fi
 
+      - name: Install dependencies
+        run: npm ci
+
       # A release must not ship before every earlier release's skill hashes
       # are recorded: the history is how seams recognizes copies installed by
-      # earlier releases. The job checks out with fetch-depth: 0, so the tags
-      # are present.
+      # earlier releases. It runs after the install because the script imports
+      # the `yaml` package. The job checks out with fetch-depth: 0, so the
+      # tags are present.
       - name: Check the skill hash history
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: node cli/scripts/skill-hashes.ts check --before "$TAG"
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Build and test
         run: |
@@ -239,6 +240,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+
+      # The script imports the `yaml` package, so it needs the install. No
+      # lifecycle script is needed.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
 
       - name: Record the release's skill hashes
         env:
