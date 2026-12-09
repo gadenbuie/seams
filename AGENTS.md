@@ -36,6 +36,9 @@ For example, [`docs/design/overviews/index.md`](docs/design/overviews/index.md) 
 
 - Keep the canon, the guide, and the skills consistent.
   A change to one usually needs a matching change in the others, in the same commit.
+- Write tests that pass on every platform CI checks, not only on your machine.
+  Import a module from a child-process script with `pathToFileURL`, never a bare absolute path, and compare a relative path only after normalizing it with `path.sep`.
+  Name the branch when a test runs `git init`, because the machine's default branch name is not always `main`.
 - Write human docs in the operator's plain style: everyday words, complete sentences, no dashes, no jargon, no analogies, no filler, and no overselling.
   Start with the subject, not a description of the document itself, e.g., avoid "This guide explains" or "This document covers".
 - Keep examples generic.
