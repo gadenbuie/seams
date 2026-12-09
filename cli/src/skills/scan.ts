@@ -176,6 +176,21 @@ export async function skillLocations(
     .sort((a, b) => a.dir.localeCompare(b.dir));
 }
 
+/**
+ * Where the `skills` library keeps its lock file for `scope`: project
+ * `<cwd>/skills-lock.json`; global `$XDG_STATE_HOME/skills/.skill-lock.json`
+ * when `XDG_STATE_HOME` is set, else `~/.agents/.skill-lock.json`. seams
+ * passes `lockfile: true` to the library only when this file already exists,
+ * so an installation that has no lock file never gains one.
+ */
+export function libraryLockPath(cwd: string, scope: Scope): string {
+  if (scope === "project") return path.join(cwd, "skills-lock.json");
+  const xdgState = process.env.XDG_STATE_HOME;
+  return xdgState !== undefined && xdgState !== ""
+    ? path.join(xdgState, "skills", ".skill-lock.json")
+    : path.join(homedir(), ".agents", ".skill-lock.json");
+}
+
 /** True when `at` is a directory, or a symlink resolving to one, holding `SKILL.md`. */
 function isSkillFolder(at: string): boolean {
   const stats = statSafe(at);

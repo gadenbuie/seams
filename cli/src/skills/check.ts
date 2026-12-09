@@ -1,9 +1,11 @@
 /**
- * `skills check` and `skills update`: compare the installed skill copies with
- * the skills bundled in the running package, and bring the safe ones up to
- * date.
+ * The recorded-destination classifier behind `checkSkills`, and `skills
+ * update`: compare the installed skill copies with the skills bundled in the
+ * running package, and bring the safe ones up to date. (`skills check` now
+ * judges from the disk in `scan.ts`; `classifySkills` stays until seams#q43a
+ * deletes it.)
  *
- * The sources of truth are seams' own metadata (`.agents/seams-skills.json`
+ * The classifier's sources of truth are seams' own metadata (`.agents/seams-skills.json`
  * project, `~/.agents/seams-skills.json` global — the library's lock files
  * record only paths, no stable package identity; seams#sn2t) and the bundled
  * skills directory of the running package. Every hash is seams' own
@@ -38,39 +40,23 @@
  * as a `different` copy and is kept for manual reconciliation, because a
  * repair would delete it.
  *
- * Update replaces only `outdated` and `missing` copies: those destinations
- * are exactly the ones that are absent or still byte-identical to what seams
- * last wrote, so no user edit can be lost.
- *
- * Update also backfills the required shared skills, every bundled foundation
- * skill except `seams-adopt`, when an installation with recorded skills lacks
- * one (seams#039g, proposals 0011 and 0015). The destinations come from the installation's
- * existing records, one per recorded agent, all under one install mode, so
- * the backfill never invents a destination, never detects a new agent, and
- * never installs an unselected group's skills. The
- * recorded selection (`groups`) is neither read nor rewritten: absence stays
- * absence, and a recorded selection stays exactly what it says. At each
- * destination the backfill reuses the same preflight: a byte-identical copy
- * is adopted without writing files, a modified or divergent copy is kept for
- * manual reconciliation, and only an absent destination is installed.
- *
- * Update also adopts `adoptable`
- * copies: the destination is recorded in the metadata, no file is written
- * and the library is never called for it, and only when the destination
- * already classifies `ok` under the mode being recorded (the record's own
- * mode, or the first mode that fits the on-disk layout when there is no
- * record), so an adoption never sets up a later rewrite of the copy.
- * `modified`, `unmanaged`, and
- * `divergent` copies are never passed to the library (it would silently
- * overwrite them; spike-verified); they are reported for manual
- * reconciliation with the paths of both versions. Deleting files is not
- * part of a normal update; it happens only to an unmodified copy of a
- * retired skill, and only when the user agreed. Seams metadata is rewritten only after the library resolves, so a
- * partial write surfaces as `modified` or `missing` on the next check.
+ * `updateSkills` no longer reads that record (seams#4exy). It works from the
+ * disk scan (`scan.ts`): it refreshes the `outdated` copies in any folder that
+ * holds seams skills, adds the missing foundation skills there (every bundled
+ * foundation skill except `seams-adopt`), names the skills a folder lacks
+ * whose group is installed there without installing them, handles retired
+ * copies by folder, and deletes the old `.agents/seams-skills.json`. It
+ * writes only copies seams can show are unchanged since it wrote them
+ * (principles.md, "Prefer safe to run over self-cleaning"): `modified` and
+ * `unmanaged` copies are never touched. A retired copy is removed only when
+ * the caller agreed: through the library's `removeSkills` when the library's
+ * lock file exists (naming every agent that reads the folder, since the
+ * library decides by agent), by deleting the folder otherwise. The library's
+ * lock file is only written when it already exists.
  */
 import { existsSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import path from "node:path";
-import { bundledSkillsDir, skillGroupsIn } from "./bundled.ts";
+import { bundledSkillsDir, shortSkillName, skillGroupsIn } from "./bundled.ts";
 import { skillFolderHash } from "./hash.ts";
 import {
   agentSkillsDir,
@@ -80,14 +66,15 @@ import {
   skillDestination,
   SUPPORTED_AGENTS,
   UnsupportedAgentError,
-  upsertRecord,
   versionOf,
 } from "./install.ts";
 import type { AgentId, InstallMode, Scope } from "./install.ts";
 import type { SkillDestination } from "./install.ts";
-import { PACKAGE_NAME, packageVersion, readSkillsMeta, seamsSkillsMetaPath, writeSkillsMeta } from "./meta.ts";
-import type { SkillsMeta, SkillRecord } from "./meta.ts";
-import { RETIRED_SKILLS } from "./scan.ts";
+import { readSkillsMeta, seamsSkillsMetaPath } from "./meta.ts";
+import type { SkillsMeta } from "./meta.ts";
+import { libraryLockPath, RETIRED_SKILLS, scanSkills } from "./scan.ts";
+import type { ScanEntry } from "./scan.ts";
+import type { SkillRelease } from "./history.ts";
 
 type SkillsLibrary = Awaited<ReturnType<typeof library>>;
 type SkillSource = Awaited<ReturnType<SkillsLibrary["resolveSource"]>>;
@@ -529,15 +516,15 @@ export async function checkSkills(options: CheckOptions): Promise<CheckReport> {
 }
 
 /**
- * Why update selected a copy: it is outdated, missing, or adoptable, or it is
- * a required shared skill an installation's records lack.
+ * Why update wrote a copy: it was outdated, or it is a required shared skill
+ * (a foundation skill) its folder lacked.
  */
-export type UpdateReason = "outdated" | "missing" | "adoptable" | "required";
+export type UpdateReason = "outdated" | "required";
 
 /**
- * The skills update backfills when an installation's records lack them: the
- * foundation skills of the bundle update reads from, except `seams-adopt`,
- * which runs once and a project-scope install leaves out on purpose.
+ * The skills update backfills where other seams skills live: the foundation
+ * skills of the bundle update reads from, except `seams-adopt`, which runs
+ * once and a project-scope install leaves out on purpose.
  */
 function requiredSharedSkills(sourceDir: string): string[] {
   return [...skillGroupsIn(sourceDir)]
@@ -545,88 +532,45 @@ function requiredSharedSkills(sourceDir: string): string[] {
     .map(([name]) => name);
 }
 
-/** Why adoption waits: the record holds an older hash for the skill. */
-const ADOPT_RECONCILE_DETAIL =
-  "the recorded copy of this skill is not at the bundled version; reconcile it first";
-/** Why adoption waits: no install mode fits the copy's on-disk layout. */
-const ADOPT_LAYOUT_DETAIL =
-  "the copy's layout does not match the install mode seams would record; run seams skills install to convert it";
-
-/**
- * The install mode an adoption of `skill` would record, or undefined when no
- * candidate mode fits. Adoption writes no files, so the destination must
- * already classify as `ok` under the mode being recorded: a record whose
- * mode does not match the on-disk layout would relabel the copy `missing` on
- * the next check and let a later update rewrite it, the opposite of
- * adoption's no-write promise. A record's own mode governs when one exists;
- * otherwise the first mode that fits every adoptable destination of the
- * skill in this run is chosen, so the one-mode-per-skill record stays
- * consistent across the agents adopted together. `assumeEqual` names real
- * paths a plan already refreshes: a dry run judges the post-refresh layout,
- * counting the refreshed content as the directory equal to the bundle it
- * will be, the same assumption its hash guard makes.
- */
-async function adoptionMode(
-  cwd: string,
-  scope: Scope,
-  skill: string,
-  adoptable: readonly UpdateTarget[],
-  facts: { hash: string },
-  recordMode: InstallMode | undefined,
-  assumeEqual?: ReadonlySet<string>,
-): Promise<InstallMode | undefined> {
-  const candidates: readonly InstallMode[] = recordMode === undefined ? ["copy", "symlink"] : [recordMode];
-  for (const mode of candidates) {
-    let fits = true;
-    for (const target of adoptable) {
-      const destination = await skillDestination(cwd, scope, mode, target.agent, skill);
-      let ok: boolean;
-      if (assumeEqual !== undefined && assumeEqual.has(realpathSafe(destination.content))) {
-        // The content path is one this plan refreshes, so after the refresh
-        // it is a directory equal to the bundle. Only the link side is left
-        // to judge, as it is now, the way the real run will see it.
-        const linkKind: LinkKind = destination.link === undefined ? "none" : pathKind(destination.link);
-        const link = destination.link !== undefined && linkKind === "directory"
-          ? folderFacts(destination.link, facts.hash)
-          : { relation: "n/a" as const, hash: undefined };
-        ok = DESTINATION_TABLE[`directory|${linkKind}|equal|${link.relation}`]?.basis === "equal";
-      } else {
-        ok = classifyRecorded(mode, destination, facts.hash, facts).state === "ok";
-      }
-      if (!ok) {
-        fits = false;
-        break;
-      }
-    }
-    if (fits) return mode;
-  }
-  return undefined;
-}
-
-/** One (skill, agent) copy update, planned (dry run) or executed. */
+/** One copy update writes (or, in a dry run, would write) in one folder. */
 export interface UpdateTarget {
   skill: string;
-  agent: AgentId;
+  /** The skill folder the copy goes into. */
+  dir: string;
+  /** The agents that read `dir`. */
+  agents: string[];
   reason: UpdateReason;
-  /** `planned` in a dry run, or `skipped` when the plan itself declines; the outcome otherwise. */
-  action: "planned" | "updated" | "adopted" | "skipped" | "failed";
-  /** The destination path the update refers to. */
-  path: string;
-  /** The bundled copy the update installs from. */
-  sourcePath: string;
-  /** The library's diagnostic code, for failures. */
-  code?: string;
-  /** A skip reason or failure message. */
+  action: "planned" | "updated" | "failed";
+  /** The failure message, for a failed write. */
   detail?: string;
 }
 
-export interface UpdateOptions extends CheckOptions {
+/** A retired copy the caller agreed to remove: the skill and the folder it sits in. */
+export interface RetiredRemoval {
+  skill: string;
+  dir: string;
+}
+
+export interface UpdateOptions {
+  /** Working directory; defaults to `process.cwd()`. */
+  cwd?: string;
+  scope: Scope;
+  /** Only folders at least one of these agents reads are updated. */
+  agents?: string[];
+  /**
+   * The directory whose skills are the bundled source of truth. Defaults to
+   * the skills bundled with the running package; tests point it at a fixture
+   * so a v1 → v2 update can be exercised without repacking the package.
+   */
+  sourceDir?: string;
+  /** Hash history of earlier releases; defaults to the package's own. */
+  history?: Map<string, SkillRelease[]>;
   dryRun?: boolean;
   /**
-   * Retired skills whose unmodified copies the caller agreed to remove. Any
-   * other retired copy is left in place and reported.
+   * Retired copies the caller agreed to remove. Any other retired copy is
+   * left in place and reported.
    */
-  removeRetired?: string[];
+  removeRetired?: RetiredRemoval[];
 }
 
 /**
@@ -635,539 +579,255 @@ export interface UpdateOptions extends CheckOptions {
  */
 export { RETIRED_SKILLS } from "./scan.ts";
 
-/** One installed copy of a retired skill that update removed or left in place. */
+/** One retired skill folder update removed, would remove, or left in place. */
 export interface RetiredCopy {
   skill: string;
-  agent: AgentId;
-  /** The agent's path to the copy. */
-  path: string;
+  /** The folder holding the copy. */
+  dir: string;
+  /**
+   * Every agent that reads the folder: the agents of its location, and of
+   * every location whose symlink points at it.
+   */
+  agents: string[];
   /** What took over the retired skill's guidance. */
   replacement: string;
   /**
-   * `removed`: the copy and its record are gone. `planned`: a dry run would
-   * remove it. `reported`: left in place, because nobody agreed to remove it.
+   * `removed`: the folder (and the links to it) are gone. `planned`: a dry
+   * run would remove it. `reported`: left in place, because nobody agreed to
+   * remove it. `kept`: left in place, because it no longer matches what seams
+   * wrote. `failed`: removal was attempted and the folder is still there.
    */
-  action: "removed" | "planned" | "reported";
+  action: "removed" | "planned" | "reported" | "kept" | "failed";
   /** The command that removes a copy left in place. */
   command?: string;
+  /** Why a copy was kept or a removal failed, or how to remove a reported one. */
+  note?: string;
+}
+
+/** A bundled skill missing from a folder whose group is installed there. */
+export interface AbsentSkill {
+  skill: string;
+  dir: string;
+  /** The command that installs it. */
+  command: string;
 }
 
 export interface UpdateReport {
   scope: Scope;
-  agents: AgentId[];
   dryRun: boolean;
   /** The bundled skills directory updated from. */
   source: string;
-  metaPath: string;
   /** The library's warnings during the update. */
   warnings: string[];
-  /** The planned or executed updates. */
+  /** The planned or executed copy writes. */
   targets: UpdateTarget[];
-  /**
-   * The copies update left alone, with the paths of both versions:
-   * modified, unmanaged, and divergent copies, and missing ones the running
-   * package cannot repair. Adoptable copies are never here: they became
-   * adoption targets.
-   */
-  kept: CheckEntry[];
-  /**
-   * Unmodified copies of retired skills: removed when the caller agreed,
-   * otherwise left in place and reported with the command that removes them.
-   * A modified copy of a retired skill is in `kept` instead.
-   */
+  /** The modified and unmanaged copies update left alone. */
+  kept: ScanEntry[];
+  /** Retired copies, by folder. */
   retired: RetiredCopy[];
+  /** Bundled skills absent from a folder whose group is installed there. */
+  absent: AbsentSkill[];
   /**
-   * The classification update started from, as `skills check` reports it.
-   * Copies that were not selected are unchanged.
+   * The old `.agents/seams-skills.json` update deleted (or, in a dry run,
+   * would delete); null when none exists.
    */
-  entries: CheckEntry[];
-  /** True when seams metadata was rewritten with the new hashes. */
-  metaUpdated: boolean;
+  removedTrackingFile: { path: string; planned: boolean } | null;
 }
 
-/** One planned backfill destination for a required shared skill. */
-interface BackfillItem {
-  agent: AgentId;
-  /** True when the destination already holds a byte-identical copy: the record is written, no file is. */
-  adopt: boolean;
-  target: UpdateTarget;
+/** The `seams skills install` command that adds `skill` where update found it absent. */
+function installCommand(skill: string, scope: Scope): string {
+  return `seams skills install --skill ${shortSkillName(skill)}${scope === "global" ? " --scope global" : ""}`;
 }
 
-/**
- * Plan one required shared skill's backfill: one destination per recorded
- * agent the run considers, minus the agents an untracked copy already covers,
- * all under one install mode. The single mode keeps the record honest — the
- * metadata records one mode per skill, so mixed-mode destinations would leave
- * every record but the last describing its copy wrongly.
- *
- * The mode is the one most recorded (agent, mode) pairs use, so the backfill
- * follows the installation's own convention; a tie prefers copy mode, the
- * library's default. When a mode would exclude agents whose destination holds
- * a differing copy, the mode that excludes fewer agents wins; an excluded
- * agent's copy is reported for manual reconciliation instead of recorded,
- * because recording it would mislabel the copy under the record's one mode.
- */
-async function planRequiredBackfill(
-  classification: Classification,
-  skills: Record<string, SkillRecord>,
-  skill: string,
-  facts: { hash: string; version?: string },
-  dryRun: boolean,
-): Promise<{ mode: InstallMode; items: BackfillItem[]; kept: CheckEntry[] }> {
-  const items: BackfillItem[] = [];
-  const kept: CheckEntry[] = [];
-  // Agents the classification already reports for the skill are covered:
-  // their copies were found untracked, and this run's adoption or
-  // reconciliation already decided what happens to them.
-  const covered = new Set(
-    classification.entries.filter((entry) => entry.skill === skill).map((entry) => entry.agent),
-  );
-  const candidates = new Set<AgentId>();
-  const modeCounts: Record<InstallMode, number> = { copy: 0, symlink: 0 };
-  for (const [name, record] of Object.entries(skills)) {
-    if (name === skill) continue;
-    for (const agent of record.agents) {
-      if (!isSupportedAgent(agent) || !classification.agents.includes(agent)) continue;
-      modeCounts[record.mode] += 1;
-      if (!covered.has(agent)) candidates.add(agent);
-    }
-  }
-  if (candidates.size === 0) return { mode: "copy", items, kept };
-
-  const order: InstallMode[] =
-    modeCounts.copy >= modeCounts.symlink ? ["copy", "symlink"] : ["symlink", "copy"];
-  let mode = order[0];
-  let fewestProtected = Number.POSITIVE_INFINITY;
-  for (const candidate of order) {
-    let protectedCount = 0;
-    for (const agent of candidates) {
-      const destination = await skillDestination(
-        classification.cwd,
-        classification.scope,
-        candidate,
-        agent,
-        skill,
-      );
-      const { state } = classifyRecorded(candidate, destination, facts.hash, facts);
-      if (state === "modified" || state === "divergent") protectedCount += 1;
-    }
-    if (protectedCount < fewestProtected) {
-      mode = candidate;
-      fewestProtected = protectedCount;
-      if (protectedCount === 0) break;
-    }
-  }
-
-  for (const agent of candidates) {
-    const destination = await skillDestination(
-      classification.cwd,
-      classification.scope,
-      mode,
-      agent,
-      skill,
-    );
-    const { state, installedHash } = classifyRecorded(mode, destination, facts.hash, facts);
-    if (state === "modified" || state === "divergent") {
-      // A differing copy at the destination is never touched and is reported
-      // for manual reconciliation, like any other protected copy.
-      const entry: CheckEntry = {
-        skill: skill,
-        agent,
-        state,
-        path: destination.target,
-        bundledHash: facts.hash,
-        bundledPath: path.join(classification.sourceDir, skill),
-        note: "the required shared skill was not added; reconcile this copy first",
-      };
-      if (installedHash !== undefined) entry.installedHash = installedHash;
-      kept.push(entry);
-      continue;
-    }
-    items.push({
-      agent,
-      adopt: state === "ok",
-      target: {
-        skill: skill,
-        agent,
-        reason: "required",
-        action: dryRun ? "planned" : state === "ok" ? "adopted" : "updated",
-        path: destination.target,
-        sourcePath: path.join(classification.sourceDir, skill),
-      },
-    });
-  }
-  return { mode, items, kept };
+/** One retired skill folder: its owner entry plus every entry that is the same folder. */
+interface RetiredGroup {
+  owner: ScanEntry;
+  entries: ScanEntry[];
 }
 
 /**
- * `skills update`: bring `outdated` and `missing` copies up to date with the
- * skills bundled in the running package, and adopt `adoptable` copies by
- * recording their destinations in the metadata without writing files. An
- * adoption happens only when the destination already classifies `ok` under
- * the mode being recorded, so the copy lands `ok` and nothing is rewritten;
- * otherwise the adoption is skipped with a reason. Modified, unmanaged, and
- * divergent copies are left alone and listed for manual reconciliation.
- * An installation with recorded skills but no record for a required shared
- * skill gains that skill at destinations its records already use; nothing
- * else is added and the recorded selection is never changed.
- * Deleting files is not part of a normal update: only an unmodified copy of
- * a retired skill named in `removeRetired`, which the user agreed to, is
- * removed. With `dryRun`, nothing is written at all, and the plan
- * applies the same adoption guards the real run does.
+ * Group the retired entries by the folder they resolve to, so one folder
+ * shared by several locations (a copy and the symlinks to it) is one item.
+ * A real folder owns its group; a group of links alone is owned by its first.
  */
-export async function updateSkills(options: UpdateOptions): Promise<UpdateReport> {
-  const classification = await classifySkills(options);
-  const { cwd, meta: recordedMeta, bundled, source, entries } = classification;
-  const dryRun = options.dryRun === true;
-  const warnings: string[] = [];
-
-  // Select the update candidates and mark everything else that is not ok for
-  // manual reconciliation. A `missing` skill the running package no longer
-  // bundles cannot be reinstalled; it is kept with a note, never guessed at.
-  const targets: UpdateTarget[] = [];
-  const kept: CheckEntry[] = [];
-  const retired: RetiredCopy[] = [];
-  const removeRetired = new Set(options.removeRetired ?? []);
+function retiredGroups(entries: ScanEntry[]): RetiredGroup[] {
+  const groups = new Map<string, ScanEntry[]>();
   for (const entry of entries) {
-    const bundledFacts = bundled.get(entry.skill);
-    // A retired skill: an unmodified recorded copy (or a record whose copy is
-    // already gone) is removed only when the caller agreed, and reported
-    // otherwise. Any other copy differs from what seams installed, or seams
-    // never recorded it, so it stays for the user to remove.
-    const replacement = bundledFacts === undefined ? RETIRED_SKILLS[entry.skill] : undefined;
-    if (replacement !== undefined) {
-      if (entry.state === "ok" || entry.state === "missing") {
-        const agreed = removeRetired.has(entry.skill);
-        retired.push({
-          skill: entry.skill,
-          agent: entry.agent,
-          path: entry.path,
-          replacement,
-          action: agreed ? (dryRun ? "planned" : "removed") : "reported",
-          ...(agreed ? {} : { command: `seams skills update --scope ${classification.scope}` }),
-        });
-      } else {
-        entry.note =
-          `retired and replaced by ${replacement}; this copy is not the one seams installed, ` +
-          "so it stays until you remove it";
-        kept.push(entry);
-      }
-      continue;
-    }
-    if (entry.state === "adoptable") {
-      targets.push({
-        skill: entry.skill,
-        agent: entry.agent,
-        reason: "adoptable",
-        action: dryRun ? "planned" : "adopted",
-        path: entry.path,
-        sourcePath: path.join(classification.sourceDir, entry.skill),
-      });
-      continue;
-    }
-    if (entry.state === "outdated" || (entry.state === "missing" && bundledFacts !== undefined)) {
-      targets.push({
-        skill: entry.skill,
-        agent: entry.agent,
-        reason: entry.state,
-        action: dryRun ? "planned" : "updated",
-        path: entry.path,
-        sourcePath: path.join(classification.sourceDir, entry.skill),
-      });
-      continue;
-    }
-    if (entry.state === "ok") continue;
-    if (entry.state === "missing") {
-      entry.note = "not bundled with the running package; cannot repair";
-    }
-    kept.push(entry);
-  }
-
-  // The required shared skills: an installation with skill records but no
-  // record for one of them gains exactly that skill, at destinations its
-  // existing records already use — one per recorded agent the run considers,
-  // all under one install mode, so the backfill never invents a destination,
-  // never detects a new agent, and never installs another unrecorded skill.
-  // The recorded selection is never read or rewritten, so a pre-group
-  // installation keeps its absence and a recorded selection keeps exactly its
-  // groups. An installation with no recorded skills gains nothing, and so
-  // does one the running package's bundle cannot supply the skill for.
-  const recordedNames = Object.keys(recordedMeta?.skills ?? {});
-  const backfills = new Map<
-    string,
-    { mode: InstallMode; items: BackfillItem[]; facts: { hash: string; version?: string } }
-  >();
-  for (const required of requiredSharedSkills(classification.sourceDir)) {
-    const facts = bundled.get(required);
-    if (facts === undefined || recordedNames.length === 0) continue;
-    if (recordedMeta?.skills[required] !== undefined) continue;
-    const plan = await planRequiredBackfill(classification, recordedMeta?.skills ?? {}, required, facts, dryRun);
-    if (plan.items.length > 0) backfills.set(required, { mode: plan.mode, items: plan.items, facts });
-    targets.push(...plan.items.map((item) => item.target));
-    kept.push(...plan.kept);
-  }
-
-  const report: UpdateReport = {
-    scope: classification.scope,
-    agents: classification.agents,
-    dryRun,
-    source: classification.sourceDir,
-    metaPath: classification.metaPath,
-    warnings,
-    targets,
-    kept,
-    retired,
-    entries,
-    metaUpdated: false,
-  };
-
-  // Adoption is decided per skill, because the record holds one mode per
-  // skill: every adoptable destination of the skill must fit the one mode
-  // chosen for it.
-  const adoptableBySkill = new Map<string, UpdateTarget[]>();
-  for (const target of targets) {
-    if (target.reason !== "adoptable") continue;
-    const group = adoptableBySkill.get(target.skill) ?? [];
-    group.push(target);
-    adoptableBySkill.set(target.skill, group);
-  }
-
-  // A dry run is the preflight alone: no library call, no metadata write.
-  // Its plan is what the real run would do, so the adoption guards run here
-  // too. Both guards count a refresh this plan makes as already done, because
-  // the real run refreshes before it adopts: the hash guard treats a skill
-  // with a planned refresh as recorded at the bundled hash, and the layout
-  // guard treats the paths the refresh rewrites as already matching the
-  // bundle. A refresh that fails in the real run makes the real run skip the
-  // adoption instead, which is an outcome a plan cannot promise anyway.
-  if (dryRun) {
-    const refreshed = new Set(
-      targets
-        .filter((target) => target.reason === "outdated" || target.reason === "missing")
-        .map((target) => target.skill),
-    );
-    // The real paths this plan refreshes: one entry per refresh target's
-    // content path, so the layout guard can judge the post-refresh world.
-    const refreshedContent = new Set<string>();
-    for (const target of targets) {
-      if (target.reason !== "outdated" && target.reason !== "missing") continue;
-      const record = recordedMeta?.skills[target.skill];
-      if (record === undefined) continue; // refresh targets are recorded skills
-      const destination = await skillDestination(
-        cwd,
-        classification.scope,
-        record.mode,
-        target.agent,
-        target.skill,
-      );
-      refreshedContent.add(realpathSafe(destination.content));
-    }
-    for (const [skill, group] of adoptableBySkill) {
-      const facts = bundled.get(skill);
-      if (facts === undefined) continue; // adoptable implies a bundled counterpart
-      const record = recordedMeta?.skills[skill];
-      if (record !== undefined && record.hash !== facts.hash && !refreshed.has(skill)) {
-        for (const target of group) {
-          Object.assign(target, { action: "skipped" as const, detail: ADOPT_RECONCILE_DETAIL });
-        }
-        continue;
-      }
-      const mode = await adoptionMode(
-        cwd,
-        classification.scope,
-        skill,
-        group,
-        facts,
-        // The backfill's one mode also governs the skill's adopted copies, so
-        // every record the run writes agrees on it.
-        backfills.get(skill)?.mode ?? record?.mode,
-        refreshedContent,
-      );
-      if (mode === undefined) {
-        for (const target of group) {
-          Object.assign(target, { action: "skipped" as const, detail: ADOPT_LAYOUT_DETAIL });
-        }
-      }
-    }
-    return report;
-  }
-
-  const lib = await library();
-  const now = new Date().toISOString();
-  let metaDirty = false;
-  // Adoption may be the only thing this update does (a scope whose metadata
-  // file was lost but whose copies are intact), so the record starts from an
-  // empty file in that case, the same way install does.
-  const meta: SkillsMeta = recordedMeta ?? {
-    schemaVersion: 1 as const,
-    package: PACKAGE_NAME,
-    packageVersion: packageVersion(),
-    scope: classification.scope,
-    skills: {},
-  };
-
-  // Retired skills the caller agreed to remove: delete each unmodified copy,
-  // then drop the agent from the record, and the record once no agent is left.
-  // A shared canonical folder (symlink mode) goes only with the last agent.
-  for (const copy of retired) {
-    if (copy.action !== "removed") continue;
-    const record = meta.skills[copy.skill];
-    if (record === undefined) continue;
-    const destination = await skillDestination(cwd, classification.scope, record.mode, copy.agent, copy.skill);
-    const remaining = record.agents.filter((agent) => agent !== copy.agent);
-    if (destination.link !== undefined) rmSync(destination.link, { recursive: true, force: true });
-    if (record.mode === "copy" || remaining.length === 0) {
-      rmSync(destination.content, { recursive: true, force: true });
-    }
-    if (remaining.length === 0) delete meta.skills[copy.skill];
-    else record.agents = remaining;
-    metaDirty = true;
-  }
-
-  // One library call per (agent, install mode); the metadata records one mode
-  // per skill, so the groups can never mix modes. Adoptable targets never
-  // reach the library: adoption records the destination and writes no files,
-  // while the library would rewrite the copy.
-  const groups = new Map<string, { agent: AgentId; mode: InstallMode; names: string[] }>();
-  for (const target of targets) {
-    if (target.reason === "adoptable") continue;
-    const record = meta.skills[target.skill];
-    if (record === undefined) continue; // candidates are recorded skills
-    const key = `${record.mode}\0${target.agent}`;
-    const group = groups.get(key) ?? { agent: target.agent, mode: record.mode, names: [] };
-    group.names.push(target.skill);
+    if (entry.state !== "retired") continue;
+    const key = `${entry.skill}\0${realpathSafe(entry.path)}`;
+    const group = groups.get(key) ?? [];
+    group.push(entry);
     groups.set(key, group);
   }
+  return [...groups.values()].map((group) => ({
+    owner: group.find((entry) => !entry.link) ?? group[0]!,
+    entries: group,
+  }));
+}
 
-  const byAgentSkill = new Map(targets.map((target) => [`${target.skill}\0${target.agent}`, target]));
-  for (const group of groups.values()) {
-    const mark = (name: string, patch: Partial<UpdateTarget>): void => {
-      const target = byAgentSkill.get(`${name}\0${group.agent}`);
-      if (target !== undefined) Object.assign(target, patch);
-    };
-    let result;
-    try {
-      result = await lib.installSkills(source, {
-        cwd,
-        scope: classification.scope,
-        mode: group.mode,
-        agents: [group.agent],
-        skills: group.names,
-        telemetry: false,
-        lockfile: true,
-        duplicates: "error",
-        symlinks: "reject",
-        onWarning: (warning: { message?: string }) => {
-          warnings.push(warning.message ?? JSON.stringify(warning));
-        },
+/**
+ * Refresh the outdated copies and add the missing foundation skills in every
+ * folder that holds seams skills, name the skills absent from a folder whose
+ * group is installed there, handle retired copies by folder, and delete the
+ * old tracking file. Everything is judged from the disk (`scanSkills`); no
+ * record is read. Update writes only copies it can show are unchanged since
+ * seams wrote them: modified and unmanaged copies are never touched, and a
+ * retired copy is removed only when the caller agreed to it.
+ */
+export async function updateSkills(options: UpdateOptions): Promise<UpdateReport> {
+  const cwd = path.resolve(options.cwd ?? process.cwd());
+  const scope = options.scope;
+  const dryRun = options.dryRun === true;
+  const sourceDir = options.sourceDir ?? bundledSkillsDir();
+  const entries = await scanSkills({
+    cwd,
+    scope,
+    sourceDir,
+    agents: options.agents,
+    history: options.history,
+  });
+  const groupOf = skillGroupsIn(sourceDir);
+  const required = requiredSharedSkills(sourceDir);
+  const lockfile = existsSync(libraryLockPath(cwd, scope));
+
+  const warnings: string[] = [];
+  const report: UpdateReport = {
+    scope,
+    dryRun,
+    source: sourceDir,
+    warnings,
+    targets: [],
+    kept: entries.filter((entry) => entry.state === "modified" || entry.state === "unmanaged"),
+    retired: [],
+    absent: [],
+    removedTrackingFile: null,
+  };
+
+  // Entries by folder, in location order.
+  const byLocation = new Map<string, ScanEntry[]>();
+  for (const entry of entries) {
+    const group = byLocation.get(entry.dir) ?? [];
+    group.push(entry);
+    byLocation.set(entry.dir, group);
+  }
+
+  // Copies that are the same folder as another entry (a symlink to a scanned
+  // copy) are refreshed through that copy's own location.
+  const realOwners = new Set(
+    entries.filter((entry) => !entry.link).map((entry) => `${entry.skill}\0${realpathSafe(entry.path)}`),
+  );
+  const refreshedThroughTarget = (entry: ScanEntry): boolean =>
+    entry.link && realOwners.has(`${entry.skill}\0${realpathSafe(entry.path)}`);
+
+  // Plan the writes.
+  interface Write {
+    target: UpdateTarget;
+    mode: InstallMode;
+  }
+  const writes: Write[] = [];
+  for (const [dir, located] of byLocation) {
+    const agents = located[0]!.agents;
+    // A folder holds seams skills when it holds a copy of a bundled skill or
+    // of one seams retired; a stranger like `seams-foo` does not count.
+    const seams = located.filter((entry) => entry.bundledHash !== undefined || entry.state === "retired");
+    if (seams.length === 0) continue;
+
+    for (const entry of located) {
+      if (entry.state !== "outdated" || refreshedThroughTarget(entry)) continue;
+      writes.push({
+        target: { skill: entry.skill, dir, agents, reason: "outdated", action: "planned" },
+        mode: entry.link ? "symlink" : "copy",
       });
-    } catch (error) {
-      // A whole-call error is thrown before any write: these destinations
-      // stayed as they were. Report them failed and let the other groups run.
-      const code = (error as { code?: string }).code;
-      const message = error instanceof Error ? error.message : String(error);
-      for (const name of group.names) mark(name, { action: "failed", code, detail: message });
-      continue;
     }
-    const reported = new Set<string>();
-    for (const entry of result.installed ?? []) {
-      if (entry.agent !== group.agent) continue;
-      reported.add(entry.skill);
-      const bundledFacts = bundled.get(entry.skill);
-      mark(entry.skill, { action: "updated", path: entry.path });
-      if (bundledFacts === undefined) continue;
-      if (upsertRecord(meta, entry.skill, bundledFacts, group.agent, group.mode, now)) {
-        metaDirty = true;
-      }
+
+    // The mode most of the folder's copies use; a tie prefers a copy.
+    const links = located.filter((entry) => entry.link).length;
+    const mode: InstallMode = links > located.length - links ? "symlink" : "copy";
+    const present = (name: string): boolean =>
+      located.some((entry) => entry.skill === name) || existsSync(path.join(dir, name));
+    for (const name of required) {
+      if (present(name)) continue;
+      writes.push({
+        target: { skill: name, dir, agents, reason: "required", action: "planned" },
+        mode,
+      });
     }
-    for (const entry of result.skipped ?? []) {
-      if (entry.agent !== group.agent) continue;
-      reported.add(entry.skill);
-      mark(entry.skill, { action: "skipped", detail: entry.reason });
+
+    // Skills of an installed group that the folder lacks are named, never added.
+    const groups = new Set<string>();
+    for (const entry of seams) {
+      const group = groupOf.get(entry.skill);
+      if (group !== undefined) groups.add(group);
     }
-    for (const entry of result.failed ?? []) {
-      if (entry.agent !== group.agent) continue;
-      reported.add(entry.skill);
-      mark(entry.skill, { action: "failed", code: entry.code, detail: entry.message });
-    }
-    for (const name of group.names) {
-      if (!reported.has(name)) {
-        mark(name, {
-          action: "failed",
-          code: "SKILLS_INSTALL_UNREPORTED",
-          detail: "The library reported no outcome for this target.",
-        });
-      }
+    for (const [name, group] of groupOf) {
+      if (group === undefined || !groups.has(group)) continue;
+      if (required.includes(name) || name === "seams-adopt" || present(name)) continue;
+      report.absent.push({ skill: name, dir, command: installCommand(name, scope) });
     }
   }
+  report.targets = writes.map((write) => write.target);
 
-  // Adoption: an adoptable copy is byte-identical to the bundled copy, so
-  // recording the destination in the metadata is the whole adoption; no
-  // skill file is written and the library is never called. Two guards keep
-  // the record honest. The hash guard: when another agent's recorded copy is
-  // still at an older hash, recording this agent at the bundled hash would
-  // relabel that copy as modified and take away its repair path (this run
-  // may just have refreshed it). The layout guard (`adoptionMode`): the
-  // destination must already classify `ok` under the mode being recorded,
-  // so adoption never sets up a later rewrite of the copy.
-  for (const [skill, group] of adoptableBySkill) {
-    const facts = bundled.get(skill);
-    if (facts === undefined) continue; // adoptable implies a bundled counterpart
-    const record = meta.skills[skill];
-    if (record !== undefined && record.hash !== facts.hash) {
-      for (const target of group) {
-        Object.assign(target, { action: "skipped" as const, detail: ADOPT_RECONCILE_DETAIL });
-      }
+  // Plan the retired copies.
+  const removals = (options.removeRetired ?? []).map((item) => ({
+    skill: item.skill,
+    dir: path.resolve(cwd, item.dir),
+  }));
+  const retired = retiredGroups(entries);
+  for (const group of retired) {
+    const { owner } = group;
+    const agents = [...new Set(group.entries.flatMap((entry) => entry.agents))].sort();
+    const item: RetiredCopy = {
+      skill: owner.skill,
+      dir: owner.dir,
+      agents,
+      replacement: owner.replacement ?? "",
+      action: "reported",
+    };
+    report.retired.push(item);
+    if (!owner.unchanged) {
+      item.action = "kept";
+      item.note = `modified; replaced by ${item.replacement}`;
       continue;
     }
-    const mode = await adoptionMode(
-      cwd,
-      classification.scope,
-      skill,
-      group,
-      facts,
-      // The backfill's one mode also governs the skill's adopted copies, so
-      // every record the run writes agrees on it.
-      backfills.get(skill)?.mode ?? record?.mode,
+    const requested = removals.some((removal) =>
+      removal.skill === owner.skill && group.entries.some((entry) => entry.dir === removal.dir)
     );
-    if (mode === undefined) {
-      for (const target of group) {
-        Object.assign(target, { action: "skipped" as const, detail: ADOPT_LAYOUT_DETAIL });
-      }
-      continue;
-    }
-    for (const target of group) {
-      if (upsertRecord(meta, skill, facts, target.agent, mode, now)) {
-        metaDirty = true;
-      }
+    if (!requested) {
+      item.command = "seams skills update";
+      item.note = "run `seams skills update` at a terminal to remove it";
+    } else if (dryRun) {
+      item.action = "planned";
     }
   }
 
-  // The required shared skills: install each where the destination is absent,
-  // adopt it where a byte-identical copy already sits, and record it only
-  // after the writes it depends on resolved, so metadata still follows
-  // successful writes. Every destination shares the plan's one mode, so the
-  // record describes every copy it names, and no skill other than
-  // the required shared skills is added.
-  for (const [required, backfill] of backfills) {
-    const docFacts = backfill.facts;
-    for (const item of backfill.items) {
-      if (item.adopt) {
-        if (upsertRecord(meta, required, docFacts, item.agent, backfill.mode, now)) {
-          metaDirty = true;
-        }
+  const trackingFile = seamsSkillsMetaPath(cwd, scope);
+  if (existsSync(trackingFile)) {
+    report.removedTrackingFile = { path: trackingFile, planned: dryRun };
+  }
+  if (dryRun) return report;
+
+  // Write: install through the library, one agent and one skill at a time, so
+  // each copy's outcome is its own.
+  if (writes.length > 0) {
+    const lib = await library();
+    const source = await lib.resolveSource(sourceDir);
+    for (const write of writes) {
+      const { target } = write;
+      const agent = target.agents[0];
+      if (agent === undefined) {
+        Object.assign(target, { action: "failed", detail: "no agent reads this folder" });
         continue;
       }
       let result;
       try {
         result = await lib.installSkills(source, {
           cwd,
-          scope: classification.scope,
-          mode: backfill.mode,
-          agents: [item.agent],
-          skills: [required],
+          scope,
+          mode: write.mode,
+          agents: [agent],
+          skills: [target.skill],
           telemetry: false,
-          lockfile: true,
+          lockfile,
           duplicates: "error",
           symlinks: "reject",
           onWarning: (warning: { message?: string }) => {
@@ -1175,45 +835,104 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
           },
         });
       } catch (error) {
-        // A whole-call error is thrown before any write: the destination
-        // stayed as it was. Report it failed like any other failed update.
-        const code = (error as { code?: string }).code;
+        // A whole-call error is thrown before any write: the copy stayed as it was.
         const message = error instanceof Error ? error.message : String(error);
-        Object.assign(item.target, { action: "failed", code, detail: message });
+        Object.assign(target, { action: "failed", detail: message });
         continue;
       }
-      const installed = (result.installed ?? []).find((entry) =>
-        entry.agent === item.agent && entry.skill === required
-      );
-      const skipped = (result.skipped ?? []).find((entry) =>
-        entry.agent === item.agent && entry.skill === required
-      );
-      const failed = (result.failed ?? []).find((entry) =>
-        entry.agent === item.agent && entry.skill === required
-      );
-      if (installed !== undefined) {
-        Object.assign(item.target, { action: "updated", path: installed.path });
-        if (upsertRecord(meta, required, docFacts, item.agent, backfill.mode, now)) {
-          metaDirty = true;
-        }
-      } else if (skipped !== undefined) {
-        Object.assign(item.target, { action: "skipped", detail: skipped.reason });
+      const same = (entry: { agent: string; skill: string }): boolean =>
+        entry.agent === agent && entry.skill === target.skill;
+      const failed = (result.failed ?? []).find(same);
+      const skipped = (result.skipped ?? []).find(same);
+      if ((result.installed ?? []).some(same)) {
+        target.action = "updated";
       } else if (failed !== undefined) {
-        Object.assign(item.target, { action: "failed", code: failed.code, detail: failed.message });
+        Object.assign(target, { action: "failed", detail: failed.message });
+      } else if (skipped !== undefined) {
+        Object.assign(target, { action: "failed", detail: skipped.reason });
       } else {
-        Object.assign(item.target, {
-          action: "failed",
-          code: "SKILLS_INSTALL_UNREPORTED",
-          detail: "The library reported no outcome for this target.",
-        });
+        Object.assign(target, { action: "failed", detail: "The library reported no outcome for this copy." });
       }
     }
   }
 
-  if (metaDirty) {
-    meta.packageVersion = packageVersion();
-    writeSkillsMeta(cwd, classification.scope, meta);
-    report.metaUpdated = true;
+  // Remove the retired copies the caller agreed to, a skill at a time: the
+  // library decides by agent, so one call names every agent that reads any of
+  // the skill's folders being removed.
+  const agreed = new Map<string, { group: RetiredGroup; item: RetiredCopy }[]>();
+  for (const group of retired) {
+    const item = report.retired.find((candidate) =>
+      candidate.skill === group.owner.skill && candidate.dir === group.owner.dir
+    )!;
+    if (item.action !== "reported" || item.command !== undefined) continue;
+    const forSkill = agreed.get(item.skill) ?? [];
+    forSkill.push({ group, item });
+    agreed.set(item.skill, forSkill);
   }
+  for (const [skill, removing] of agreed) {
+    const failures = await removeRetiredFolders(skill, removing.map((entry) => entry.group), {
+      cwd,
+      scope,
+      lockfile,
+      warnings,
+    });
+    removing.forEach((entry, index) => {
+      const failure = failures[index];
+      entry.item.action = failure === undefined ? "removed" : "failed";
+      if (failure !== undefined) entry.item.note = failure;
+    });
+  }
+
+  if (report.removedTrackingFile !== null) rmSync(trackingFile, { force: true });
   return report;
+}
+
+/**
+ * Remove retired folders of one skill, and the symlinks that point at them.
+ * When the library's lock file exists the library removes them, so the lock
+ * stays current: the library decides by agent, not by folder, so one call
+ * names every agent that reads any of the folders (removed one location at a
+ * time, a folder that another location's agent still reads would stay).
+ * Otherwise the folders are deleted directly. Returns, per folder, a failure
+ * message when the folder is still there afterwards.
+ */
+async function removeRetiredFolders(
+  skill: string,
+  groups: RetiredGroup[],
+  context: { cwd: string; scope: Scope; lockfile: boolean; warnings: string[] },
+): Promise<(string | undefined)[]> {
+  if (!context.lockfile) {
+    for (const group of groups) {
+      for (const entry of group.entries) {
+        if (entry !== group.owner) rmSync(entry.path, { recursive: true, force: true });
+      }
+      rmSync(group.owner.path, { recursive: true, force: true });
+    }
+    return groups.map(() => undefined);
+  }
+  const agents = [...new Set(groups.flatMap((group) => group.entries.flatMap((entry) => entry.agents)))].sort();
+  let message: string | undefined;
+  try {
+    const lib = await library();
+    const result = await lib.removeSkills([skill], {
+      cwd: context.cwd,
+      scope: context.scope,
+      agents,
+      lockfile: true,
+      telemetry: false,
+      onWarning: (warning: { message?: string }) => {
+        context.warnings.push(warning.message ?? JSON.stringify(warning));
+      },
+    });
+    const problem = result.failed.find((failure) => failure.skill === skill);
+    if (problem !== undefined) message = problem.message;
+    else if (result.notFound.includes(skill)) message = "the library found no installed copy to remove";
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+  return groups.map((group) => {
+    const left = group.entries.find((entry) => lstatSafe(entry.path) !== undefined);
+    if (left !== undefined) return message ?? `the library left ${left.path} in place`;
+    return undefined;
+  });
 }
