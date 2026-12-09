@@ -265,18 +265,14 @@ jobs:
 
       - name: Open a pull request with the recorded hashes
         if: steps.history.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.publish.outputs.tag }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          branch="chore/skill-hashes-${TAG}"
-          git checkout -b "$branch"
-          git add cli/skill-hashes.json
-          git commit -m "chore: record skill hashes for ${TAG}"
-          git push -u origin "$branch"
-          gh pr create \
-            --base main \
-            --title "chore: record skill hashes for ${TAG}" \
-            --body "Records the skill hashes of ${TAG}, which was staged on npm. Merge before the next release; the publish workflow refuses a release whose earlier releases are missing."
+        uses: peter-evans/create-pull-request@v8
+        with:
+          base: main
+          branch: chore/skill-hashes-${{ needs.publish.outputs.tag }}
+          commit-message: "chore: record skill hashes for ${{ needs.publish.outputs.tag }}"
+          title: "chore: record skill hashes for ${{ needs.publish.outputs.tag }}"
+          body: >-
+            Records the skill hashes of ${{ needs.publish.outputs.tag }}, which
+            was staged on npm. Merge before the next release; the publish
+            workflow refuses a release whose earlier releases are missing.
+          add-paths: cli/skill-hashes.json
