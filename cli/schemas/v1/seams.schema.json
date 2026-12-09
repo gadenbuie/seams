@@ -43,7 +43,12 @@
         "mainBranch": {
           "type": "string",
           "minLength": 1,
-          "description": "The branch a recorded revision must be on. Without it, `seams reconcile record` uses the remote's default branch."
+          "description": "The local branch a recorded revision must be on. Without it, `seams reconcile record` uses the local branch named by the remote's default branch."
+        },
+        "remote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The remote whose default branch names the main branch when `mainBranch` is not set. Defaults to `origin`."
         }
       }
     }

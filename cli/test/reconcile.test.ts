@@ -671,7 +671,7 @@ describe("seams reconcile record", () => {
     assert.equal(json.command, "reconcile record");
     assert.equal(json.revision, gitIn(cwd, ["rev-parse", "HEAD"]));
     assert.equal(json.previous, null);
-    assert.equal(json.mainBranch, "origin/main");
+    assert.equal(json.mainBranch, "main");
     assert.equal(json.changed, true);
   });
 
@@ -683,7 +683,7 @@ describe("seams reconcile record", () => {
 
     const result = run(["reconcile", "record", "side"], cwd);
     assert.equal(result.status, 1);
-    assert.ok(result.stderr.includes("is not on the main branch origin/main"), result.stderr);
+    assert.ok(result.stderr.includes("is not on the main branch main"), result.stderr);
     assert.equal(recordedRevision(cwd), null);
   });
 

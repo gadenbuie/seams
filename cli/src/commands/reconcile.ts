@@ -20,8 +20,9 @@
  *
  * `seams reconcile record <revision>` is the one write: it records how far a
  * review of the records reached, as `reconcile.lastReconciledRevision`. It
- * refuses a revision that is not on the main branch (the manifest's
- * `reconcile.mainBranch`, or the remote's default branch) and one that does
+ * refuses a revision that is not on the local main branch (the manifest's
+ * `reconcile.mainBranch`, or the local branch named by the default branch of
+ * the remote in `reconcile.remote`, `origin` when unset) and one that does
  * not come after the revision already recorded.
  *
  * Text output is Markdown: a `##` heading per section, bullets for the
@@ -437,19 +438,23 @@ function isAncestor(
 }
 
 /**
- * The branch a recorded revision must be on: the manifest's
- * `reconcile.mainBranch`, or the remote's default branch.
+ * The local branch a recorded revision must be on: the manifest's
+ * `reconcile.mainBranch`, or the local branch named by the default branch of
+ * the remote in `reconcile.remote` (`origin` when unset).
  */
 function mainBranch(project: Project): { branch?: string; error?: string } {
   const configured = project.manifest?.reconcile?.mainBranch;
   if (typeof configured === "string") return { branch: configured };
-  const result = git(project, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
-  const branch = (result.stdout ?? "").trim();
-  if (!result.error && result.status === 0 && branch.length > 0) return { branch };
+  const remote = project.manifest?.reconcile?.remote ?? "origin";
+  const result = git(project, ["symbolic-ref", "--quiet", "--short", `refs/remotes/${remote}/HEAD`]);
+  const remoteBranch = (result.stdout ?? "").trim();
+  if (!result.error && result.status === 0 && remoteBranch.startsWith(`${remote}/`)) {
+    return { branch: remoteBranch.slice(remote.length + 1) };
+  }
   return {
     error:
-      "Cannot tell the main branch: the remote 'origin' has no default branch. " +
-      `Set reconcile.mainBranch in ${MANIFEST_REPO_PATH}, or run 'git remote set-head origin --auto'.`,
+      `Cannot tell the main branch: the remote '${remote}' has no default branch. ` +
+      `Set reconcile.mainBranch or reconcile.remote in ${MANIFEST_REPO_PATH}, or run 'git remote set-head ${remote} --auto'.`,
   };
 }
 
@@ -490,9 +495,11 @@ function runRecord(ctx: CommandContext, args: string[]): number {
     process.stderr.write(`${main.error}\n`);
     return 1;
   }
-  const mainCommit = commitOf(project, main.branch!);
+  const mainCommit = commitOf(project, `refs/heads/${main.branch!}`);
   if (mainCommit === undefined) {
-    process.stderr.write(`Unknown main branch: ${main.branch}\n`);
+    process.stderr.write(
+      `There is no local branch ${main.branch}; check it out, or set reconcile.mainBranch in ${MANIFEST_REPO_PATH}.\n`,
+    );
     return 1;
   }
   const onMain = isAncestor(project, revision, mainCommit);
@@ -513,6 +520,18 @@ function runRecord(ctx: CommandContext, args: string[]): number {
     const previousCommit = commitOf(project, previous);
     if (previousCommit === undefined) {
       process.stderr.write(`${missingRecordedRevision(project, previous)}\n`);
+      return 1;
+    }
+    const kept = isAncestor(project, previousCommit, mainCommit);
+    if (kept.error !== undefined) {
+      process.stderr.write(`${kept.error}\n`);
+      return 1;
+    }
+    if (!kept.yes) {
+      process.stderr.write(
+        `The recorded revision ${previous} is no longer in the history of ${main.branch}, so the branch may have been rewritten. ` +
+          `Correct reconcile.lastReconciledRevision in ${MANIFEST_REPO_PATH} by hand; nothing was recorded.\n`,
+      );
       return 1;
     }
     const after = isAncestor(project, previousCommit, revision);
