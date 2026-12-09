@@ -30,7 +30,9 @@ A tag with a pre-release suffix, such as `v0.3.0-beta.1`, creates a GitHub pre-r
 
 After the publish workflow stages a release, its `record-skill-hashes` job opens a pull request that adds the release's skill hashes to `cli/skill-hashes.json`.
 `seams skills check` and `seams skills update` use that history to recognize skill copies installed by an earlier release.
-Merge the pull request before the next release, because the publish workflow refuses a release whose earlier releases are missing from the history.
+The pull request can appear while the version is still staged, so an open pull request does not mean the release shipped.
+Merge the pull request only after the release is confirmed on npm, for example with `npm view @grrrck/seams versions`, and before the next release, because the publish workflow refuses a release whose earlier releases are missing from the history.
+Anyone can run that check, and an agent can offer to do it, in the release run or a later one.
 The job opens the pull request only when the run staged the release, so a dry run, or a re-run for a version that is already on npm, opens none.
 GitHub does not start the check workflow on a pull request that a workflow opened with the default token, so push to the branch or re-run the checks if you want them to run.
 
