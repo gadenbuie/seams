@@ -208,6 +208,96 @@ describe("upgradeInstructions", () => {
     assert.ok(text.endsWith("### 0.3.1\n\nA patch.\n\n### 0.4.0\n\n### Migration notes\n\nRetired skills are reported."));
   });
 
+  /** A state that calls for every step at once. */
+  const EVERY_STATE = (): UpgradeState =>
+    stateWith({
+      changelog: [
+        { version: "0.3.1", body: "A patch." },
+        { version: "0.4.0", body: "### Migration notes\n\nRetired skills are reported." },
+      ],
+      skills: {
+        project: [
+          { ...entry("outdated", "seams-plan"), agents: ["pi", "codex"] },
+          { ...entry("modified", "seams-review"), path: "/tmp/seams-review" },
+          { ...entry("retired", "seams-shape"), replacement: "seams-plan and seams-route", agents: ["pi", "codex"], unchanged: true },
+          { ...entry("retired", "seams-outline"), replacement: "seams-plan", unchanged: false },
+          entry("unmanaged", "seams-custom"),
+        ],
+        global: [
+          { ...entry("outdated", "seams-work"), agents: ["pi"] },
+          { ...entry("retired", "seams-route"), replacement: "seams-plan and seams-route", agents: ["pi"], unchanged: true },
+        ],
+      },
+      trackingFiles: ["/tmp/project/.agents/seams-skills.json"],
+    });
+
+  it("renders the whole hand-off for a state that trips every step", () => {
+    // Pinned line by line, as reviewable Markdown: a wording change shows in
+    // the diff as the sentence that changed.
+    assert.equal(upgradeInstructions(EVERY_STATE()), [
+      "## Upgrade from seams 0.3.0 to 0.4.0",
+      "",
+      "Move this project from seams 0.3.0 to 0.4.0 with the operator.",
+      "`seams upgrade` has changed no file, and nothing here changes one until you act.",
+      "The operator can read only so much at once and cannot cheaply check a long list of changes, so work in short turns: say what you found, say what you propose, and ask before you delete or replace anything.",
+      "Do the steps in order.",
+      "",
+      "1. Read the changelog sections below (0.3.1, 0.4.0), starting with each \"Migration notes\" heading.",
+      "   Explain the conceptual changes to the operator first, in the operator's terms and in a few short paragraphs, not as a list of commands.",
+      "   Say what each change means for how they and their agents work in this project, and follow `seams-orient` if it is installed.",
+      "   Answer their questions before you go on.",
+      "2. Run `seams skills update`, and again with `--scope global` for the global copies.",
+      "   Outdated now: `seams-plan`, `seams-work`.",
+      "   Update changes only copies seams wrote and can show are unchanged, so it needs no approval.",
+      "   It refreshes outdated copies, adds the foundation skills a location lacks (never `seams-adopt`), and deletes the old `seams-skills.json` tracking file where one exists, naming each deletion in its report.",
+      "   It never touches modified or unmanaged copies.",
+      "   Add `--dry-run` to show the operator what it would do first.",
+      "   It asks about retired copies only at a terminal. In your session it only reports them, so read the report and handle them in the retired step below.",
+      "   It also names each skill that is missing from a folder where the rest of that skill's group is installed, with the command that installs it.",
+      "   Tell the operator which skills are missing, and run an install command only if they ask for it.",
+      "   Tracking files found: `/tmp/project/.agents/seams-skills.json`.",
+      "3. Modified copies (1): `seams-review`.",
+      "   They carry local edits, and update leaves them alone.",
+      "   For each one, show the operator the local copy next to the current text from `seams skills get <skill>`, say in plain words what differs, and ask whether to keep it, replace it, or merge the two.",
+      "   Never replace a copy before the operator answers.",
+      "   - `seams-review` at `/tmp/seams-review` (read by 1 agent: pi)",
+      "   To replace a copy after a yes, delete its folder and run `seams skills install --skill <skill>`.",
+      "   To merge, edit the local copy by hand. A merged copy still shows as modified, because it no longer matches what seams ships.",
+      "4. Retired copies (3): `seams-shape`, `seams-outline`, `seams-route`.",
+      "   seams no longer ships these skills, and a stale copy can mislead an agent.",
+      "   For each one, tell the operator where it is, which agents read it, and which skill replaced it, then ask whether to remove it.",
+      "   Removing a folder removes it for every agent that reads it, so name all of them in your question.",
+      "   Remove only the folders the operator agrees to, and leave the rest.",
+      "   - `seams-shape` at `/tmp/seams-shape` (read by 2 agents: pi, codex). Replaced by seams-plan and seams-route.",
+      "   - `seams-outline` at `/tmp/seams-outline` (read by 1 agent: pi). Replaced by seams-plan. It holds local edits, so show its text before you ask.",
+      "   - `seams-route` at `/tmp/seams-route` (read by 1 agent: pi). Replaced by seams-plan and seams-route.",
+      "   To remove one, delete only the folders the operator agreed to, and the links to them.",
+      "   Do not run `npx skills remove`: it clears the skill for every agent, including folders the operator wants to keep.",
+      "   Then run `seams skills check`, and `seams skills check --scope global` for the global copies to confirm the removed folders are gone and every folder the operator kept is still there.",
+      "5. Unmanaged copies (1): `seams-custom`.",
+      "   seams cannot account for them: they have no seams hash line and match no release, for example a copy installed from GitHub between releases, or a folder seams does not ship.",
+      "   Tell the operator what you found, and leave them alone: do not update, replace, or remove them.",
+      "   - `seams-custom` at `/tmp/seams-custom` (read by 1 agent: pi)",
+      "6. The new skill text may say things the project's documents do not yet, for example the wider meaning of drift.",
+      "   Suggest that the operator run `/seams-review` with no argument to look for those gaps, and run it only when they agree.",
+      "7. Run `seams doctor` and `seams check`.",
+      "   Then tell the operator what changed: which skills were refreshed, which copies were kept, replaced, or removed, and anything either command still reports.",
+      "8. When the operator confirms the upgrade is complete, run `seams upgrade record`.",
+      "   It changes only `seamsVersion` in `.agents/seams.json`.",
+      "   Do not run it earlier: if the upgrade stops partway, running `seams upgrade` again starts from the release still recorded.",
+      "",
+      "### 0.3.1",
+      "",
+      "A patch.",
+      "",
+      "### 0.4.0",
+      "",
+      "### Migration notes",
+      "",
+      "Retired skills are reported.",
+    ].join("\n"));
+  });
+
   it("never advises the library's removal command for a retired copy", () => {
     const text = upgradeInstructions(
       stateWith({ skills: { project: [entry("retired", "seams-shape")], global: [] } }),
