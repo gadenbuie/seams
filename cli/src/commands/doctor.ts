@@ -267,7 +267,10 @@ function runtimeArea(): DoctorArea {
 }
 
 /** One scope's summary line: counts per state, with a repair hint. */
-export function scopeLine(scope: Scope, entries: readonly { state: ScanState }[]): DoctorLine {
+export function scopeLine(
+  scope: Scope,
+  entries: readonly { state: ScanState; skill?: string; replacement?: string }[],
+): DoctorLine {
   if (entries.length === 0) {
     return {
       status: "ok",
@@ -288,8 +291,17 @@ export function scopeLine(scope: Scope, entries: readonly { state: ScanState }[]
   // update refreshes outdated copies and handles retired ones (seams#4exy);
   // modified and unmanaged copies need a person's or an agent's judgment.
   if (notOk.some((entry) => entry.state === "outdated" || entry.state === "retired")) {
+    // Name each retired skill once, with what replaced it (proposal 0016).
+    const retired = [
+      ...new Set(
+        notOk
+          .filter((entry) => entry.state === "retired" && entry.skill !== undefined)
+          .map((entry) => `${entry.skill} (replaced by ${entry.replacement ?? "another skill"})`),
+      ),
+    ];
+    const retiredNames = retired.length > 0 ? `: ${retired.join(", ")}` : "";
     parts.push(
-      `run \`seams skills update --scope ${scope}\` to refresh the outdated copies and handle the retired ones`,
+      `run \`seams skills update --scope ${scope}\` to refresh the outdated copies and handle the retired ones${retiredNames}`,
     );
   }
   if (notOk.some((entry) => entry.state === "modified" || entry.state === "unmanaged")) {

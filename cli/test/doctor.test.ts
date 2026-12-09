@@ -596,6 +596,21 @@ describe("seams doctor scope lines", () => {
     );
   });
 
+  it("names each retired skill once with the skill that replaced it", () => {
+    const retired = (skill: string, replacement: string) => ({ state: "retired" as const, skill, replacement });
+    const line = scopeLine("project", [
+      retired("seams-shape", "seams-plan and seams-route"),
+      retired("seams-shape", "seams-plan and seams-route"),
+      retired("seams-document", "seams-quickstart"),
+    ]);
+    assert.deepEqual(line.counts, { retired: 3 });
+    assert.equal(
+      line.hint,
+      "run `seams skills update --scope project` to refresh the outdated copies and handle the retired ones: " +
+        "seams-shape (replaced by seams-plan and seams-route), seams-document (replaced by seams-quickstart)",
+    );
+  });
+
   it("keeps the manual-reconciliation hint for modified and unmanaged copies", () => {
     const line = scopeLine("global", [entry("modified"), entry("unmanaged")]);
     assert.equal(line.status, "warning");

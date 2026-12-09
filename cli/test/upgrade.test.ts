@@ -187,6 +187,8 @@ describe("upgradeInstructions", () => {
         "then ask whether to remove it",
         "read by 2 agents: pi, codex",
         "Replaced by seams-plan and seams-route",
+        "delete only the folders the operator agreed to, and the links to them",
+        "`seams skills check` to confirm",
       ],
       // 5. Unmanaged copies are only reported.
       ["Unmanaged copies (1): `seams-custom`", "leave them alone"],
@@ -204,6 +206,15 @@ describe("upgradeInstructions", () => {
     });
     // The changelog sections follow the steps, in file order.
     assert.ok(text.endsWith("### 0.3.1\n\nA patch.\n\n### 0.4.0\n\n### Migration notes\n\nRetired skills are reported."));
+  });
+
+  it("never advises the library's removal command for a retired copy", () => {
+    const text = upgradeInstructions(
+      stateWith({ skills: { project: [entry("retired", "seams-shape")], global: [] } }),
+    );
+    assert.ok(text.includes("Do not run `npx skills remove`"));
+    assert.ok(!text.includes("skills-lock.json"));
+    assert.ok(!text.includes("leave out `--agent`"));
   });
 
   it("shows the local edits of a retired copy before the question", () => {

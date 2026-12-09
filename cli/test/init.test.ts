@@ -760,6 +760,18 @@ describe("seams init (human mode)", () => {
     assert.match(dialog.output(), /default: all\)/);
   });
 
+  it("lists the detected agents instead of saying all when they are not every harness", async () => {
+    const dialog = scriptedDialog(["project", ""], { detected: ["cursor", "gemini-cli", "opencode"] });
+    await dialog.promise;
+    assert.match(dialog.output(), /default: cursor, gemini-cli, opencode\)/);
+  });
+
+  it("says all when the detected agents are the three default harnesses", async () => {
+    const dialog = scriptedDialog(["project", ""], { detected: ["pi", "claude-code", "codex"] });
+    await dialog.promise;
+    assert.match(dialog.output(), /default: all\)/);
+  });
+
   it("re-asks after an invalid scope answer", async () => {
     const dialog = scriptedDialog(["nowhere", "global", "pi"]);
     const choices = await dialog.promise;
