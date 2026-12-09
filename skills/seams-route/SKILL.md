@@ -96,7 +96,7 @@ Two opposite errors cost the same: serializing independent work, and parallelizi
 Before you decide what runs in parallel, in what order, at what width, or whether any leaf needs splitting, and before step 2, read these files in full with your own file reads in this session:
 
 - `references/shaping-dispatch.md` and `references/shaping-flow.md`, always: dispatch an exemplar alone and check it against its **Verify:** before its dependents fan out, release no more workers than landing and review can absorb (`shaping-flow.md` §1 to §2), and isolate and resume failures instead of restarting (`shaping-flow.md` §5 to §6);
-- `references/shaping-sequence.md` when ordering or the critical path is in question;
+- `references/shaping-sequence.md` when ordering, the critical path, or the constraint that limits width (§4) is in question;
 - `references/shaping-decompose.md` when any leaf may be oversized or the plan looks wrongly split (§4).
 
 The first dispatch is the schedule, so read them before it.

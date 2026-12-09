@@ -129,6 +129,17 @@ Before creating anything, show the operator:
 Create nothing until the operator confirms.
 Record the confirmed read-back on the root item, where implementers and the router can see it.
 
+Record a short shape note for the router with it, in the plan or as a comment on the root item, not in a separate document:
+
+- **Units** and what each proves.
+- **First usable interface:** the unit the operator can try first, and how.
+- **Edges** with the reason for each.
+  Everything else is parallel.
+- **Critical path** and the constraint.
+- **Exemplar**, its acceptance criteria, and the units that fan out after it.
+- **Serial points:** shared writes, irreversible actions, schema atoms.
+- **Width:** how many units run at once, and why that number.
+
 ## 3. Write
 
 Create the units with the commands in the tracker's reference.
