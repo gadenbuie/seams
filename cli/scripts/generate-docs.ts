@@ -128,7 +128,10 @@ function changelogPage(): string {
     "::: changelog",
   ];
   for (const entry of entries) {
-    lines.push("", `== ${entry.label}`, "");
+    // An empty section, like a fresh Unreleased, ends with a blank line; do
+    // not stack a second one before the next entry's label.
+    if (lines[lines.length - 1] !== "") lines.push("");
+    lines.push(`== ${entry.label}`, "");
     const body = entry.body.join("\n").replace(/^\n+|\n+$/g, "");
     if (body !== "") lines.push(body);
   }
