@@ -224,6 +224,21 @@ describe("upgradeInstructions", () => {
     assert.ok(text.includes("It holds local edits, so show its text before you ask."));
   });
 
+  it("sends the check for a retired global copy to the global scope too", () => {
+    const text = upgradeInstructions(
+      stateWith({ skills: { project: [entry("retired", "seams-shape")], global: [entry("retired", "seams-work")] } }),
+    );
+    assert.ok(text.includes("`seams skills check`, and `seams skills check --scope global` for the global copies"));
+  });
+
+  it("does not send the check to the global scope when no retired copy is global", () => {
+    const text = upgradeInstructions(
+      stateWith({ skills: { project: [entry("retired", "seams-shape")], global: [] } }),
+    );
+    assert.ok(text.includes("Then run `seams skills check` to confirm"));
+    assert.ok(!text.includes("skills check --scope global"));
+  });
+
   it("drops the steps no state calls for and renumbers the rest", () => {
     const steps = stepsOf(upgradeInstructions(stateWith({})));
     assert.equal(steps.length, 2);
