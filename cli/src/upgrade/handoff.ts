@@ -131,9 +131,9 @@ export function upgradeInstructions(state: UpgradeState): string {
             `Replaced by ${entry.replacement ?? "another skill"}${entry.unchanged ? "" : ". It holds local edits, so show its text before you ask"}.`,
           ),
         ),
-        "To remove one, delete the folder and any links to it.",
-        "If the project has a `skills-lock.json`, run `npx skills remove <skill>` instead so the lock stays current, and leave out `--agent` so it clears the link for every agent.",
-        "Then run `seams skills check` to confirm it is gone.",
+        "To remove one, delete only the folders the operator agreed to, and the links to them.",
+        "Do not run `npx skills remove`: it clears the skill for every agent, including folders the operator wants to keep.",
+        "Then run `seams skills check` to confirm the removed folders are gone and every folder the operator kept is still there.",
       ],
     });
   }
