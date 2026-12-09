@@ -15,9 +15,9 @@
  *
  * The fixture copies come from `stampedFixture`, which stamps every skill
  * folder of a fresh copy of a fixture, so copies installed from it carry
- * the stamp the bundled skills carry. The command-level history tests use
- * the package's own `skill-hashes.json` with a copy of a real release's
- * skill (from its tag), so the "from release" note names a real version.
+ * the stamp the bundled skills carry. The scan tests that name a release
+ * build their history from synthetic entries; the command tests do not
+ * touch the repository's release tags.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -372,20 +372,6 @@ function runJson(env: TestEnv, args: string[]) {
   return JSON.parse(result.stdout);
 }
 
-/** `git archive` a tag's skill folder into a plain directory. */
-function tagSkillCopy(tag: string, name: string, target: string): void {
-  const archive = spawnSync("git", ["archive", "--format=tar", tag, `skills/${name}`], {
-    cwd: path.resolve(import.meta.dirname, "..", ".."),
-    encoding: "buffer",
-    maxBuffer: 16 * 1024 * 1024,
-  });
-  assert.equal(archive.status, 0, `git archive ${tag} failed: ${archive.stderr}`);
-  const scratch = mkdtempSync(path.join(tmpdir(), "seams-tag-"));
-  dirs.push(scratch);
-  spawnSync("tar", ["-x", "-C", scratch], { input: archive.stdout });
-  cpSync(path.join(scratch, "skills", name), target, { recursive: true });
-}
-
 describe("seams skills check (commands)", () => {
   it("prints the new JSON payload and labels an edited copy modified", () => {
     const env = makeEnv();
@@ -424,12 +410,12 @@ describe("seams skills check (commands)", () => {
     assert.match(result.stdout, /No seams skills are present in the project scope\./);
   });
 
-  it("shows an outdated copy with its release, and retired copies with their notes", () => {
+  it("shows a retired copy with its notes", () => {
     const env = makeEnv();
-    // A copy of a real release's skill: its content hash is in the package's
-    // history, so the check names the release it came from.
-    tagSkillCopy("v0.3.1", "seams-orient", path.join(env.project, ".agents", "skills", "seams-orient"));
     // A retired copy that matches nothing seams wrote: retired, and modified.
+    // The release a copy came from is the scan's own outcome, covered with a
+    // synthetic history in "scanSkills classification" above; the command
+    // test stays free of the repository's release tags.
     mkdirSync(path.join(env.project, ".agents", "skills", "seams-shape"), { recursive: true });
     writeFileSync(
       path.join(env.project, ".agents", "skills", "seams-shape", "SKILL.md"),
@@ -440,13 +426,9 @@ describe("seams skills check (commands)", () => {
     assert.equal(result.status, 1);
     assert.match(
       result.stdout,
-      /^seams-orient\n  \[outdated\] \.agents\/skills\/ \(.*codex.*pi.*\)\n    note: from release 0\.3\.1$/m,
-    );
-    assert.match(
-      result.stdout,
       /^seams-shape\n  \[retired\] \.agents\/skills\/ \(.*\)\n    note: replaced by seams-plan and seams-route\n    note: modified$/m,
     );
-    assert.match(result.stdout, /Checked 2 copies: 1 outdated, 1 retired\./);
+    assert.match(result.stdout, /Checked 1 copies: 1 retired\./);
   });
 
   it("finds copies in the global scope under the temporary home", () => {

@@ -234,15 +234,10 @@ describe("skill-hashes.ts check", () => {
     assert.match(result.stderr, /git archive/);
   });
 
-  it("passes in this repository once every release is recorded", () => {
-    const result = spawnSync(process.execPath, [SCRIPT, "check"], {
-      cwd: path.join(REPO_ROOT, "cli"),
-      env: { ...process.env, SEAMS_REPO_ROOT: REPO_ROOT },
-      encoding: "utf8",
-    });
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /covers [1-9]\d* releases?\./);
-  });
+  // The repository's own check runs in the publish workflow, which checks
+  // out the full history, so the release is refused when an earlier
+  // release's hashes are missing. The unit suite stays free of the
+  // repository's release tags.
 });
 
 /**
