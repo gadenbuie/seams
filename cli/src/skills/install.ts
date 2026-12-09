@@ -32,7 +32,7 @@ import { skillContentHash, skillFolderHash } from "./hash.ts";
 import { libraryLockPath, scanSkills } from "./scan.ts";
 import type { ScanEntry } from "./scan.ts";
 import { expandSkillGroups } from "./skillGroups.ts";
-import type { InstallMode, Scope } from "./meta.ts";
+import type { InstallMode, Scope } from "./package.ts";
 
 export type { InstallMode, Scope };
 
@@ -190,7 +190,7 @@ export interface InstallTarget {
   path: string;
   /** The content hash of the existing copy, when one exists. */
   hash?: string;
-  /** Why the target was skipped, or why an unchanged copy was not recorded. */
+  /** Why the target was skipped or left unchanged. */
   reason?: string;
   /** The library's diagnostic code, for failures. */
   code?: string;

@@ -20,7 +20,7 @@ import { compareVersions } from "../src/upgrade/version.ts";
 import { readChangelogSections } from "../src/upgrade/changelog.ts";
 import { upgradeInstructions, type UpgradeState } from "../src/upgrade/handoff.ts";
 import type { ScanEntry } from "../src/skills/scan.ts";
-import { packageVersion } from "../src/skills/meta.ts";
+import { packageVersion } from "../src/skills/package.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
 

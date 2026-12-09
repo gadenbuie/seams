@@ -6,7 +6,7 @@
 import { parseArgs } from "node:util";
 import { commands } from "./commands/index.ts";
 import { printText } from "./output.ts";
-import { packageVersion } from "./skills/meta.ts";
+import { packageVersion } from "./skills/package.ts";
 
 export const VERSION = packageVersion();
 
