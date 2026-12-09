@@ -112,6 +112,16 @@ Prefer small commands with explicit inputs and bounded output.
 An agent chooses what to look up and which documents to read.
 Tools handle deterministic checks and leave judgments about intent, meaning, and current behavior to the operator and agents.
 
+## Prefer safe to run over self-cleaning
+
+Show what a change will do and ask for confirmation, rather than make it and ask for forgiveness.
+A person should be able to run any seams command without first checking what it might change.
+A command or option whose name says what it changes, e.g., `seams skills install` or `--update-index`, makes that change without asking, because calling it is the request, and it changes nothing beyond it.
+A command that gathers several changes under one name, e.g., `seams skills update` or `seams init`, makes changes on its own only to files seams wrote and can show are unchanged.
+For anything else, it shows what it would do and asks first, or only reports when no one is there to answer.
+An agent may make such a change once the operator agrees.
+A project can end up with leftovers it has to clear by hand; that is the cost.
+
 ## Format plain-text output as Markdown
 
 Plain text that a tool prints for people and agents to read should use Markdown wherever reasonable.
