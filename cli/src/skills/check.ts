@@ -11,11 +11,15 @@
  * (principles.md, "Prefer safe to run over self-cleaning"): `modified` and
  * `unmanaged` copies are never touched. A retired copy is removed only when
  * the caller agreed: through the library's `removeSkills` when the library's
- * lock file exists (naming every agent that reads the folder, since the
- * library decides by agent), by deleting the folder otherwise. The library's
- * lock file is only written when it already exists.
+ * lock file exists and the library can clear exactly the agreed folders
+ * (naming every agent that reads them, since the library decides by agent),
+ * by deleting the folders directly otherwise. A missing foundation skill is
+ * not written when that would replace a copy in the shared `.agents/skills`
+ * folder that is not unchanged. The library's lock file is only written when
+ * it already exists.
  */
 import { existsSync, realpathSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { bundledSkillsDir, shortSkillName, skillGroupsIn } from "./bundled.ts";
 import { library, lstatSafe } from "./install.ts";
@@ -24,6 +28,12 @@ import { seamsSkillsMetaPath } from "./package.ts";
 import { libraryLockPath, RETIRED_SKILLS, scanSkills } from "./scan.ts";
 import type { ScanEntry } from "./scan.ts";
 import type { SkillRelease } from "./history.ts";
+
+/** The shared folder a symlink-mode install writes `skill`'s content into. */
+function canonicalSkillPath(cwd: string, scope: Scope, skill: string): string {
+  const base = scope === "project" ? path.resolve(cwd, ".agents", "skills") : path.join(homedir(), ".agents", "skills");
+  return path.join(base, skill);
+}
 
 /** realpath that falls back to the input when the path cannot be resolved. */
 function realpathSafe(target: string): string {
@@ -265,8 +275,25 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
     const mode: InstallMode = links > located.length - links ? "symlink" : "copy";
     const present = (name: string): boolean =>
       located.some((entry) => entry.skill === name) || existsSync(path.join(dir, name));
+    // A symlink-mode write puts the content in the shared `.agents/skills`
+    // folder, replacing whatever is there. When that folder holds a copy
+    // seams cannot show is unchanged since it wrote it (modified, unmanaged,
+    // retired, or one the scan did not see), the skill is named, not written.
+    const sharedIsSafe = (name: string): boolean => {
+      const shared = canonicalSkillPath(cwd, scope, name);
+      if (lstatSafe(shared) === undefined) return true;
+      const real = realpathSafe(shared);
+      return entries.some((entry) =>
+        entry.skill === name && !entry.link && realpathSafe(entry.path) === real &&
+        (entry.state === "ok" || entry.state === "outdated")
+      );
+    };
     for (const name of required) {
       if (present(name)) continue;
+      if (mode === "symlink" && !sharedIsSafe(name)) {
+        report.absent.push({ skill: name, dir, command: installCommand(name, scope) });
+        continue;
+      }
       writes.push({
         target: { skill: name, dir, agents, reason: "required", action: "planned" },
         mode,
@@ -390,11 +417,14 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
     agreed.set(item.skill, forSkill);
   }
   for (const [skill, removing] of agreed) {
-    const failures = await removeRetiredFolders(skill, removing.map((entry) => entry.group), {
+    const agreedGroups = removing.map((entry) => entry.group);
+    const agreedEntries = new Set(agreedGroups.flatMap((group) => group.entries));
+    const failures = await removeRetiredFolders(skill, agreedGroups, {
       cwd,
       scope,
       lockfile,
       warnings,
+      others: entries.filter((entry) => entry.skill === skill && !agreedEntries.has(entry)),
     });
     removing.forEach((entry, index) => {
       const failure = failures[index];
@@ -409,46 +439,63 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
 
 /**
  * Remove retired folders of one skill, and the symlinks that point at them.
- * When the library's lock file exists the library removes them, so the lock
- * stays current: the library decides by agent, not by folder, so one call
- * names every agent that reads any of the folders (removed one location at a
- * time, a folder that another location's agent still reads would stay).
- * Otherwise the folders are deleted directly. Returns, per folder, a failure
- * message when the folder is still there afterwards.
+ * When the library's lock file exists and the library can clear exactly these
+ * folders, it removes them, so the lock stays current. The library decides by
+ * agent, not by folder, and also deletes the shared `.agents/skills` folder
+ * once no detected agent has an install path for the skill, so that path is
+ * taken only when the shared folder is absent or one of the folders agreed to,
+ * and no other copy of the skill (kept or declined) is read by an agent the
+ * call names. Otherwise the agreed folders are deleted directly and the lock
+ * entry stays. Afterwards every other copy must still be there. Returns, per
+ * folder, a failure message when the folder is still there afterwards or a
+ * copy that was not agreed to is gone.
  */
 async function removeRetiredFolders(
   skill: string,
   groups: RetiredGroup[],
-  context: { cwd: string; scope: Scope; lockfile: boolean; warnings: string[] },
+  context: { cwd: string; scope: Scope; lockfile: boolean; warnings: string[]; others: ScanEntry[] },
 ): Promise<(string | undefined)[]> {
-  if (!context.lockfile) {
+  const agents = [...new Set(groups.flatMap((group) => group.entries.flatMap((entry) => entry.agents)))].sort();
+  const shared = canonicalSkillPath(context.cwd, context.scope, skill);
+  const agreedPaths = new Set(groups.flatMap((group) => group.entries.map((entry) => realpathSafe(entry.path))));
+  const sharedIsAgreed = lstatSafe(shared) === undefined || agreedPaths.has(realpathSafe(shared));
+  const othersUnreached = context.others.every((entry) =>
+    realpathSafe(entry.path) !== realpathSafe(shared) && !entry.agents.some((agent) => agents.includes(agent))
+  );
+  const viaLibrary = context.lockfile && sharedIsAgreed && othersUnreached;
+  const kept = context.others.filter((entry) => lstatSafe(entry.path) !== undefined);
+
+  let message: string | undefined;
+  if (!viaLibrary) {
     for (const group of groups) {
       for (const entry of group.entries) {
         if (entry !== group.owner) rmSync(entry.path, { recursive: true, force: true });
       }
       rmSync(group.owner.path, { recursive: true, force: true });
     }
-    return groups.map(() => undefined);
+  } else {
+    try {
+      const lib = await library();
+      const result = await lib.removeSkills([skill], {
+        cwd: context.cwd,
+        scope: context.scope,
+        agents,
+        lockfile: context.lockfile,
+        telemetry: false,
+        onWarning: (warning: { message?: string }) => {
+          context.warnings.push(warning.message ?? JSON.stringify(warning));
+        },
+      });
+      const problem = result.failed.find((failure) => failure.skill === skill);
+      if (problem !== undefined) message = problem.message;
+      else if (result.notFound.includes(skill)) message = "the library found no installed copy to remove";
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
   }
-  const agents = [...new Set(groups.flatMap((group) => group.entries.flatMap((entry) => entry.agents)))].sort();
-  let message: string | undefined;
-  try {
-    const lib = await library();
-    const result = await lib.removeSkills([skill], {
-      cwd: context.cwd,
-      scope: context.scope,
-      agents,
-      lockfile: context.lockfile,
-      telemetry: false,
-      onWarning: (warning: { message?: string }) => {
-        context.warnings.push(warning.message ?? JSON.stringify(warning));
-      },
-    });
-    const problem = result.failed.find((failure) => failure.skill === skill);
-    if (problem !== undefined) message = problem.message;
-    else if (result.notFound.includes(skill)) message = "the library found no installed copy to remove";
-  } catch (error) {
-    message = error instanceof Error ? error.message : String(error);
+  const lost = kept.find((entry) => lstatSafe(entry.path) === undefined);
+  if (lost !== undefined) {
+    return groups.map(() => `removing it also deleted ${lost.path}, which was not agreed to`);
   }
   return groups.map((group) => {
     const left = group.entries.find((entry) => lstatSafe(entry.path) !== undefined);

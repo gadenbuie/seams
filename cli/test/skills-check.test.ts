@@ -497,6 +497,27 @@ describe("skills update on the disk scan", () => {
     ]);
   });
 
+  it("does not write a missing foundation skill over a modified shared copy, and names it instead", async () => {
+    const project = scratch();
+    const v2 = stampedBundle("skills-v2");
+    putCopy(project, v2, "seams-work");
+    const edited = putCopy(project, v2, "seams-review");
+    appendFileSync(path.join(edited, "SKILL.md"), "\nA local edit.\n");
+    const before = readFileSync(path.join(edited, "SKILL.md"), "utf8");
+    // claude-code holds a link for seams-work only: its seams-review link is missing.
+    putLink(project, "seams-work");
+
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: v2 });
+    assert.deepEqual(report.targets, []);
+    assert.deepEqual(
+      report.absent.map((item) => [item.skill, path.relative(project, item.dir)]),
+      [["seams-review", ".claude/skills"]],
+    );
+    assert.deepEqual(report.kept.map((entry) => [entry.skill, entry.state]), [["seams-review", "modified"]]);
+    assert.equal(readFileSync(path.join(edited, "SKILL.md"), "utf8"), before, "the edit is still there");
+    assert.equal(lstatSafe(path.join(project, ".claude", "skills", "seams-review")), undefined);
+  });
+
   it("names the skills a folder lacks from an installed group, and installs none of them", async () => {
     const project = scratch();
     const bundle = groupedBundle({
@@ -728,6 +749,68 @@ describe("update and retired skills", () => {
     );
     assert.match(retired[0]!.note ?? "", /seams-shape/);
     assert.ok(existsSync(path.join(project, ".agents", "skills", "seams-shape", "SKILL.md")));
+  });
+
+  /**
+   * `updateSkills` in a child process with a temporary home that holds no agent
+   * configuration, so the library detects no agent that would keep the shared
+   * folder alive (the library captures the home directory at import time).
+   */
+  function updateInEmptyHome(project: string, bundle: string, dir: string): { dir: string; action: string }[] {
+    const home = scratch();
+    const script = `
+      import { updateSkills } from ${JSON.stringify(path.resolve(import.meta.dirname, "..", "src", "skills", "check.ts"))};
+      const [cwd, sourceDir, dir] = process.argv.slice(1);
+      const report = await updateSkills({ cwd, scope: "project", sourceDir, removeRetired: [{ skill: "seams-shape", dir }] });
+      console.log(JSON.stringify(report.retired));
+    `;
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script, project, bundle, dir], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        HOME: home,
+        USERPROFILE: home,
+        CLAUDE_CONFIG_DIR: path.join(home, ".claude-none"),
+        CODEX_HOME: path.join(home, ".codex-none"),
+        XDG_STATE_HOME: path.join(home, ".state"),
+        DISABLE_TELEMETRY: "1",
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+
+  it("never deletes a modified retired copy in the shared folder when it removes the agent's own copy", async () => {
+    // With the library's lock file; no agent is detected, so the library alone
+    // would delete the shared folder too.
+    const project = scratch();
+    const bundle = await libraryInstall(project, "copy", ["pi", "claude-code"], true);
+    const shared = path.join(project, ".agents", "skills", "seams-shape");
+    appendFileSync(path.join(shared, "SKILL.md"), "\nA local edit.\n");
+    const own = path.join(project, ".claude", "skills", "seams-shape");
+
+    const retired = updateInEmptyHome(project, bundle, path.join(project, ".claude", "skills"));
+    assert.deepEqual(
+      retired.map((copy) => [path.relative(project, copy.dir), copy.action]),
+      [[".agents/skills", "kept"], [".claude/skills", "removed"]],
+    );
+    assert.ok(!existsSync(own), "the agreed copy is gone");
+    assert.match(readFileSync(path.join(shared, "SKILL.md"), "utf8"), /A local edit/);
+  });
+
+  it("never deletes an unchanged retired copy the caller declined to remove", async () => {
+    const project = scratch();
+    const bundle = await libraryInstall(project, "copy", ["pi", "claude-code"], true);
+    const shared = path.join(project, ".agents", "skills", "seams-shape");
+    const own = path.join(project, ".claude", "skills", "seams-shape");
+
+    const retired = updateInEmptyHome(project, bundle, path.join(project, ".claude", "skills"));
+    assert.deepEqual(
+      retired.map((copy) => [path.relative(project, copy.dir), copy.action]),
+      [[".agents/skills", "reported"], [".claude/skills", "removed"]],
+    );
+    assert.ok(!existsSync(own));
+    assert.ok(existsSync(path.join(shared, "SKILL.md")), "the declined copy is still there");
   });
 
   it("deletes the folder itself, and writes no lock file, when the library has none", async () => {
