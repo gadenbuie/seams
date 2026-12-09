@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "releases": {
+    "0.1.0": {
+      "seams-adopt": "76050719b989c4efe196c84a3b8e4f5c0fd529eb84faaad7936f0d70df6e23ee",
+      "seams-orient": "d9909ea11d0e6d5f55cf56ca3279d7ffb8978a2144b79b0fd056a97827d5efbe",
+      "seams-overview": "c8f072c2d51f2e3c0a1f842b9e449ab91500f19b52066f607d1b5c5d24f84198",
+      "seams-plan": "b97c1c0066020a7ddc9395b08763bc5efa866434193168fcb2998235c21157d4",
+      "seams-propose": "c0fb49ee75818fec04ff435f4db4fa18d2fcb431bb739c38a46e4701ddf60952",
+      "seams-reconcile": "335c9399d6a9bb0afdf33d59e0e63c480a801331c8cca3121fd720b9f14c32e2",
+      "seams-route": "f0f7ce61df36af78e2d5c66a8192a9df9208e53e3f7784ed1641dfb199d18b83",
+      "seams-shape": "8bb2e88277f9176e0e9ff89bcd5175161ad2e94593c8c0a1ae030abf4197abe0",
+      "seams-track": "42ad09135c4cdc71af23bb63366134cea4e56c90934fe7e9442e41ac5a397f26",
+      "seams-work": "4c106e53f7e3ca0d7dcbfcb7f538cd603acac85591ee5e2ab50f6fd573e43ce0"
+    },
+    "0.2.0": {
+      "seams-adopt": "12aeb45c4651f5cf667d135c2defaaa0b5e2b3fe4e4d22891f08467934e77b1c",
+      "seams-document": "b595e0ab3df49220f9c10b31a9d837f56b0a2a7425672a405f8e26975edc221b",
+      "seams-orient": "df974012eca67a6e5d8eab447f7c5b01d53dc6c4877031ed84bcf29197c9eb49",
+      "seams-overview": "661248d0cd5de80c10b1f4bad3d5d92714567b9d1ff6d88751ffd01ad8a4e28c",
+      "seams-plan": "85bf573a8d883c6c79feb9d16af402f4dbe738a4d1b6546332318d03101e5b1f",
+      "seams-propose": "1a7b3af6e67863d3eef70dbed8503e6ad53a2946983326be23ce9208c1c3e387",
+      "seams-quickstart": "f359ebfe922d80cc15fb444b1a889b991c7e1f4bd72d6ed1bf37abdcfbdee331",
+      "seams-reconcile": "81f27fedfb066c06e236c4586dc2370c6d79c506b70b7b1da733981d9aa45914",
+      "seams-route": "6a7920e5cc996461c223546c62e593b76eff2e4e1e49afee1bdcbfd207d18373",
+      "seams-shape": "f4c1674b8a9b79416d668ca063b67a2c613b92e7b11ffd6f8e6761f20bf77337",
+      "seams-track": "26c7019b45ce543579116e46e7bbe43e29adccca0813810812afca2f469d39b2",
+      "seams-work": "f9bf70fe4133429e66cedb3db57018486e5aaf3c66cca18ba6ce338bf1447121"
+    },
+    "0.3.0": {
+      "seams-adopt": "f4aa63df353766d1988b566aa646a455242afc42f4b02e4fe2a8f252aff15e82",
+      "seams-document": "b595e0ab3df49220f9c10b31a9d837f56b0a2a7425672a405f8e26975edc221b",
+      "seams-orient": "4c42d0271019e918f78ba062cbf4f2b1dabf56883630a3b69b102b067e37aa4e",
+      "seams-overview": "661248d0cd5de80c10b1f4bad3d5d92714567b9d1ff6d88751ffd01ad8a4e28c",
+      "seams-plan": "85bf573a8d883c6c79feb9d16af402f4dbe738a4d1b6546332318d03101e5b1f",
+      "seams-propose": "f63987fcc39b1ab6a4a51d2e4fcc0fc762ae6151712047c5a324bce7a4dbcf5e",
+      "seams-quickstart": "43d8197a9065773caa35583640ed34ff73cbd32c7f5c95942a697b29377cc662",
+      "seams-reconcile": "a49d074e092c7822ad4e133239bda9aec5063a194f3e5711d79ec43801500eb2",
+      "seams-route": "6a7920e5cc996461c223546c62e593b76eff2e4e1e49afee1bdcbfd207d18373",
+      "seams-shape": "f4c1674b8a9b79416d668ca063b67a2c613b92e7b11ffd6f8e6761f20bf77337",
+      "seams-track": "26c7019b45ce543579116e46e7bbe43e29adccca0813810812afca2f469d39b2",
+      "seams-work": "f9bf70fe4133429e66cedb3db57018486e5aaf3c66cca18ba6ce338bf1447121"
+    },
+    "0.3.1": {
+      "seams-adopt": "6f36f8b60679dff60e65acf2de25850dadb8a2e30644b0c3100707a8c508a82b",
+      "seams-document": "8046027e7a0f3e940143e558e23b620fd7fafb638e8247a2135cdb878198226b",
+      "seams-orient": "4c42d0271019e918f78ba062cbf4f2b1dabf56883630a3b69b102b067e37aa4e",
+      "seams-overview": "661248d0cd5de80c10b1f4bad3d5d92714567b9d1ff6d88751ffd01ad8a4e28c",
+      "seams-plan": "85bf573a8d883c6c79feb9d16af402f4dbe738a4d1b6546332318d03101e5b1f",
+      "seams-propose": "f63987fcc39b1ab6a4a51d2e4fcc0fc762ae6151712047c5a324bce7a4dbcf5e",
+      "seams-quickstart": "43d8197a9065773caa35583640ed34ff73cbd32c7f5c95942a697b29377cc662",
+      "seams-reconcile": "12f6689017905d35282e15cc037eed79034b23d9aac94b6c4a6d696d72dd63fa",
+      "seams-route": "6a7920e5cc996461c223546c62e593b76eff2e4e1e49afee1bdcbfd207d18373",
+      "seams-shape": "f4c1674b8a9b79416d668ca063b67a2c613b92e7b11ffd6f8e6761f20bf77337",
+      "seams-track": "26c7019b45ce543579116e46e7bbe43e29adccca0813810812afca2f469d39b2",
+      "seams-work": "f9bf70fe4133429e66cedb3db57018486e5aaf3c66cca18ba6ce338bf1447121"
+    }
+  }
+}
