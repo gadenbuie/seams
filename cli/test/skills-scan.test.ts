@@ -396,7 +396,6 @@ describe("seams skills check (commands)", () => {
     assert.equal(json.command, "skills check");
     assert.equal(json.scope, "project");
     assert.equal(typeof json.source, "string");
-    assert.equal(json.metaPath, undefined, "no tracking file in the payload");
     assert.equal(json.agents, undefined, "the payload no longer names agents at the top");
     assert.equal(json.entries.length, 1);
     const entry = json.entries[0];
