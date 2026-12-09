@@ -1,9 +1,18 @@
 # Changelog
 
+<!--
 This changelog covers all of seams: the conventions, the skills, and the CLI.
-A release's section starts with its migration notes, when it has any.
-They say what a project using seams has to check or change, and the list of changes follows them.
-The command `seams upgrade` prints the sections a project needs, from the release its manifest records to the release you run.
+Each release opens with migration notes, if there are any.
+
+Include a migration note only when a person or their agent has to update the
+project—or explain a change—to keep following seams. That usually happens when
+a release touches something the project owns: references to renamed or retired
+skills, installed copies whose meaning changed, manifest fields, or the
+project's own docs. Skip changes users will notice on their own, even large
+internal ones, unless they affect day-to-day work.
+
+The Changes list that follows has no such filter: it just records what shipped.
+-->
 
 ## Unreleased
 
@@ -13,11 +22,6 @@ If you are an agent upgrading a project, explain every note but the last to the 
 They change what words and skills mean.
 The last note lists what to check in the project's own files.
 
-- **Drift now means any gap nobody accepted**.
-  Before, drift was a change of direction the operator never accepted, which covered only memory that started to act like canon.
-  Now drift is a gap between two things that should agree: canon, memory, reality, and what the operator wants now.
-  A gap someone accepted carries a marker, such as a **Planned** invariant or a draft proposal, so drift is a gap with no marker.
-  The most serious kind is still memory that guides work as if it were canon.
 - **`seams-review` replaces `seams-reconcile`**.
   The new skill looks for drift from two sides.
   The intent side asks whether what got built is what was wanted.
@@ -29,36 +33,11 @@ The last note lists what to check in the project's own files.
     Quickstart tells an agent to follow it when its work changes behavior that documentation describes.
   - `seams-shape` is now a set of `shaping-*.md` references copied into both `seams-plan` and `seams-route`, so each skill works without the other.
     A check keeps the two copies identical.
-- **Skill descriptions say only when to load the skill**.
-  What a skill does is in its body, which the agent reads once it loads the skill.
-  Quickstart uses strong wording so an agent always loads it in a project that uses seams.
 - **`seams-track` is a workflow skill**.
   The hand-off group no longer exists, and a documentation-only installation no longer includes `seams-track`.
   The `seams-plan` skill reads the tracker's reference only when `seams-track` is installed, and otherwise follows the project's `AGENTS.md` for its tracker.
-- **A content hash in each skill replaces `.agents/seams-skills.json`**.
-  Each bundled skill carries a `metadata.seams-hash` line in its frontmatter.
-  A copy is judged by comparing its own content, its hash line, the bundled skill, and a history of earlier releases kept in the package as `skill-hashes.json`.
-  The result is ok, outdated, modified, retired, or unmanaged.
-  The tracking file is gone, so `.agents/seams.json` is the only JSON file seams writes.
-  The command `seams skills update` deletes the old `.agents/seams-skills.json` and says so, because seams wrote it and it holds none of the person's work.
-  Nothing needs migrating by hand, because the history recognizes copies installed by earlier releases.
-- **seams works with every agent the `skills` library supports**.
-  Its own list of agents is gone.
-  It looks for skills in every folder the library knows, in the project and in the user's home, and it reports the agents that read each folder.
-  A folder several agents share is one location, and removing it removes it for all of them.
-- **Skill names work without the `seams-` prefix**.
-  Every `seams skills` command that takes a skill name accepts `adopt` as well as `seams-adopt`.
-  Output always shows the full name.
-- **There are new principles**.
-  - *Prefer safe to run over self-cleaning*: a command that gathers several changes under one name, such as `seams skills update`, changes on its own only files seams wrote and can show are unchanged.
-    For anything else it shows what it would do and asks first, or only reports when no one is there to answer.
-    This is why `seams upgrade` writes nothing and an agent asks before it deletes or replaces a skill copy.
-  - *Keep the core in the documentation skills*: workflow skills never hold the only copy of a core rule.
-  - *Add a skill only for a moment no skill covers*.
-  - *Give each reader only what its task needs* now allows a copy of a reference that a check keeps identical.
 - **Check the project's own files**.
   - Replace any mention of `seams-reconcile`, `seams-document`, or `seams-shape` in `AGENTS.md`, the guide, or other documents with the skill that replaced it.
-  - Look for text that uses the old, narrower meaning of drift.
   - Leave `.agents/seams-skills.json` to `seams skills update`, which deletes it.
 
 ### Changes
@@ -81,11 +60,25 @@ The last note lists what to check in the project's own files.
 - Changed: `seams skills update` refreshes outdated copies, including copies from earlier releases, in every folder that holds seams skills.
   It adds the foundation skills a folder lacks, except `seams-adopt`, and it restores no other skill.
   It names each skill missing from a folder where the rest of that skill's group is installed, with the command that installs it, for example "seams-overview is not installed in .agents/skills/; add it with `seams skills install --skill overview`".
+  It also deletes an old `.agents/seams-skills.json` when it finds one and says so, because seams wrote that file and it holds none of the person's work.
 - Changed: `seams skills update` handles a retired copy per folder.
   At a terminal it asks, naming the folder and the agents that read it.
   From an agent or a script it only reports the copy.
   It keeps a modified retired copy, with a note.
 - Changed: `seams skills update` leaves modified and unmanaged copies alone.
+- Changed: drift now means any gap nobody accepted, and `seams-review` looks for it from both the intent side and the record side.
+- Changed: a skill's description now says only when to load the skill.
+  What the skill does is in its body.
+  Quickstart keeps strong wording so an agent always loads it in a project that uses seams.
+- Changed: seams works with every agent the `skills` library supports.
+  Its own list of agents is gone.
+  It looks for skills in every folder the library knows, in the project and in the user's home, and it reports the agents that read each folder.
+  A folder several agents share is one location, and removing it removes it for all of them.
+- Changed: every `seams skills` command that takes a skill name accepts `adopt` as well as `seams-adopt`.
+  Output always shows the full name.
+- New: the principles *Prefer safe to run over self-cleaning*, *Keep the core in the documentation skills*, and *Add a skill only for a moment no skill covers*.
+  The principle *Give each reader only what its task needs* now allows a copy of a reference that a check keeps identical.
+  The principle *Prefer safe to run over self-cleaning* is why `seams upgrade` writes nothing and an agent asks before it deletes or replaces a skill copy.
 
 ## 0.3.1
 
