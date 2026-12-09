@@ -536,7 +536,7 @@ npx @grrrck/seams skills install --skill seams-review --skill seams-track
 ```
 
 Use `seams skills list` to see every bundled skill's group and invocation.
-Every `seams skills` command that takes a skill name accepts it with or without the `seams-` prefix, so `seams skills get adopt` and `seams skills get seams-adopt` print the same skill.
+Every `seams skills` command that takes a skill name accepts it with or without the `seams-` prefix.
 An install adds the selected skills, but never removes an unselected or previously installed skill.
 
 The skills install for any agent the [`skills` library](https://github.com/vercel-labs/skills) supports.
@@ -559,15 +559,15 @@ The command `seams doctor` reports the same states.
 
 `seams skills update` refreshes outdated copies, and it changes only copies seams can show are unchanged since it wrote them.
 It leaves modified and unmanaged copies for you to reconcile and lists them.
-When a folder that holds seams skills lacks a shared foundation skill other than `seams-adopt`, update installs it there, unless that would replace a copy of it seams can't show is unchanged in the shared `.agents/skills` folder, and then it names the skill like any other it didn't install.
-When a folder lacks another skill of a group that is installed there, update names the skill and the command that installs it, and it never brings back a skill you deleted.
-Earlier releases kept a file named `seams-skills.json`.
-Update deletes it if it finds one and says so, because seams wrote it and it holds none of your work.
+When a folder that holds seams skills lacks a shared foundation skill other than `seams-adopt`, `skills update` installs it there, unless that would replace a copy of it seams can't show is unchanged in the shared `.agents/skills` folder, and then it names the skill like any other it didn't install.
+When a folder lacks another skill of a group that is installed there, `skills update` names the skill and the command that installs it, and it never brings back a skill you deleted.
+Earlier releases kept a file named `seams-skills.json`. `skills update` deletes it if it finds one and says so, because seams wrote it and it holds none of your work.
 
-When a copy belongs to a skill seams retired, update says what replaced it.
+When a copy belongs to a skill seams retired, `skills update` says what replaced it.
 Agents that share a folder share the copy, so removing it removes it for all of them, and every question names the folder and the agents that read it.
-At a terminal, update asks about each retired copy, and it removes only a copy you haven't changed.
-When an agent or a script runs update, it removes nothing and prints the command that removes the copy.
+At a terminal, `skills update` asks whether to remove each retired copy.
+It removes a copy only when you agree, and never one you have changed.
+When an agent or a script runs `skills update`, it removes nothing and prints the command that removes the copy.
 An agent can remove a retired copy after you agree.
 
 Without the CLI, copy or link the folders for your selected mode from [the skill table](#the-skills) into your agent harness's skill directory.
@@ -646,9 +646,7 @@ The changelog is `cli/CHANGELOG.md` in the repository and ships in the package.
 Each release's section starts with migration notes: what a project that uses seams has to check or change, with conceptual changes first.
 The command `seams upgrade` prints the sections after the release the manifest records, up to the release you run.
 
-When you confirm that the upgrade is complete, the agent runs `seams upgrade record`.
-It sets `seamsVersion` in `.agents/seams.json` to the release you run, and it changes nothing else.
-The command `seams skills update` doesn't move that value, so an upgrade that stops partway starts again from the right release the next time you run `seams upgrade`.
+When you confirm that the upgrade is complete, the agent records the release in the manifest, so the next `seams upgrade` starts after it.
 
 ## Where the ideas come from
 
