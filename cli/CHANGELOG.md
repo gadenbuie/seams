@@ -16,6 +16,8 @@ The Changes list that follows has no such filter: it just records what shipped.
 
 ## Unreleased
 
+## 0.4.0
+
 ### Migration notes
 
 If you are an agent upgrading a project, explain every note but the last to the operator in plain terms before you change anything.

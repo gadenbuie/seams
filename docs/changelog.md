@@ -13,6 +13,8 @@ A release opens with migration notes when a person or their agent has to update 
 
 == Unreleased
 
+== v0.4.0
+
 ### Migration notes
 
 If you are an agent upgrading a project, explain every note but the last to the operator in plain terms before you change anything.
