@@ -166,6 +166,7 @@ For each location that holds a copy of a bundled skill or of a retired one, it d
 - It refreshes each `outdated` copy, one agent and one skill at a time through the library, in the mode the copy already has.
   A symlink that points at a scanned copy is refreshed through that copy, once.
 - It adds the foundation skills the folder lacks, except `seams-adopt`, which runs once, in the mode most of the folder's copies use (`requiredSharedSkills`).
+  A symlink-mode write replaces the shared `.agents/skills` copy, so when that copy exists and is not `ok` or `outdated`, update names the skill as not installed instead of writing it.
   It never detects a new agent or location.
 - It names, without installing, each bundled skill the folder lacks when another skill of the same group is there, with the command that installs it (`AbsentSkill`); update never brings back a deleted skill.
 - It leaves `modified` and `unmanaged` copies untouched and lists them as kept.
@@ -178,7 +179,9 @@ The `skills update` command asks about each retired copy, once per folder, only 
 The questions come from a dry run, so the question and the write share one account of what is retired, and the answer defaults to no. The agreed removals reach `updateSkills` as `removeRetired`, and anything else is reported with the command that removes it.
 A retired copy that no longer matches what seams wrote is kept, with a note naming its replacement.
 When the library's lock file exists, a removal goes through the library's `removeSkills`, so the lock stays current, in one call per skill that names every agent that reads the folders being removed, because the library decides by agent.
-Otherwise update deletes the folder and the links to it.
+The library also deletes the shared `.agents/skills` folder once no detected agent has an install path for the skill, even when that folder holds a modified retired copy that update just kept, or one the person declined to remove. Update takes the library path only when the shared folder is absent or one of the folders agreed to, and no other copy of the skill is read by an agent the call names.
+Otherwise update deletes the agreed folders and the links to them directly, and the lock entry stays.
+After either kind of removal update checks that every copy it kept or the person declined is still there, and reports `failed` if one is gone.
 If the person agrees to only one of a skill's two folders, the library may refuse, and update reports `failed` and leaves the folder (`cli/test/skills-check.test.ts`, "update and retired skills").
 
 ## Upgrading a project to a new release
