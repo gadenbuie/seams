@@ -15,9 +15,6 @@
  * equal version changes nothing, a manifest recording a newer release is
  * refused, and otherwise the running release is recorded with the manifest
  * rewritten around that one field.
- *
- * seams#c5ph owns the final hand-off prose; the wording here is this unit's
- * short, working version.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
