@@ -138,6 +138,8 @@ export class UnknownAgentError extends Error {
  *
  * An explicit `agents` list selects the locations at least one of those
  * agents reads, and names agents the library does not know as a usage error.
+ * It selects locations only: each location's agent list still names every
+ * agent the library says reads it, because that is what the disk says.
  */
 export async function skillLocations(
   cwd: string,
@@ -153,7 +155,6 @@ export async function skillLocations(
   }
   const byDir = new Map<string, string[]>();
   for (const [id, info] of infos) {
-    if (agents !== undefined && !agents.includes(id)) continue;
     const dir = scope === "project"
       ? path.resolve(cwd, info.projectSkillsDir)
       : info.globalSkillsDir;
@@ -168,8 +169,10 @@ export async function skillLocations(
     ? path.resolve(cwd, ".agents", "skills")
     : path.join(homedir(), ".agents", "skills");
   if (!byDir.has(canonical)) byDir.set(canonical, []);
+  const selected = agents === undefined ? undefined : new Set(agents);
   return [...byDir.entries()]
     .map(([dir, ids]) => ({ dir, agents: ids.sort() }))
+    .filter((location) => selected === undefined || location.agents.some((id) => selected.has(id)))
     .sort((a, b) => a.dir.localeCompare(b.dir));
 }
 

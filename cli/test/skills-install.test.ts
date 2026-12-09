@@ -702,7 +702,7 @@ describe("group selection", () => {
 });
 
 describe("seams skills list installation state", () => {
-  it("reports installed, missing, modified, unmanaged, and not installed by scope", () => {
+  it("reports installed, outdated, modified, unmanaged, and not installed by scope", () => {
     const env = makeEnv();
     const list = (args: string[]) =>
       runJson(env, ["--json", "skills", "list", ...args]).skills as {
@@ -725,28 +725,34 @@ describe("seams skills list installation state", () => {
     const installedRow = rows.find((row) => row.name === "seams-orient");
     assert.match(installedRow!.installation.path!, /\.agents[/\\]skills[/\\]seams-orient$/);
 
-    // A copy the metadata does not know about is unmanaged.
+    // A copy the disk holds but the bundle differs from is unmanaged: the
+    // disk alone judges, so an identical copy of a bundled skill is simply
+    // installed, wherever it sits.
     mkdirSync(path.join(env.project, ".claude", "skills"), { recursive: true });
     cpSync(path.join(bundledSkillsDir(), "seams-work"), path.join(env.project, ".claude", "skills", "seams-work"), { recursive: true });
     rows = list([]);
+    assert.equal(stateOf(rows, "seams-work"), "installed");
+    writeFileSync(
+      path.join(env.project, ".claude", "skills", "seams-work", "SKILL.md"),
+      "an edited stray copy\n",
+    );
+    rows = list([]);
     assert.equal(stateOf(rows, "seams-work"), "unmanaged");
 
-    // A modified copy is reported.
-    writeFileSync(
-      path.join(env.project, ".agents", "skills", "seams-orient", "SKILL.md"),
-      "hand edit\n",
-    );
+    // A modified copy is reported: the stamp no longer matches the content.
+    const installedFile = path.join(env.project, ".agents", "skills", "seams-orient", "SKILL.md");
+    writeFileSync(installedFile, readFileSync(installedFile, "utf8") + "\nhand edit\n");
     assert.equal(stateOf(list([]), "seams-orient"), "modified");
 
-    // A recorded copy that is gone is missing.
+    // A copy that is gone is not installed: the disk is the only record.
     rmSync(path.join(env.project, ".agents", "skills", "seams-orient"), { recursive: true });
-    assert.equal(stateOf(list([]), "seams-orient"), "missing");
+    assert.equal(stateOf(list([]), "seams-orient"), "not-installed");
 
     // Text output leaves the tracking state out of the list entirely; the
     // JSON envelope and `skills check` report it.
     const text = run(env, ["skills", "list"]).stdout;
     assert.match(text, /^- `seams-orient`$/m);
-    assert.doesNotMatch(text, /missing/);
+    assert.doesNotMatch(text, /not-installed/);
   });
 });
 

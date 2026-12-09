@@ -309,10 +309,12 @@ function checkTextLines(entries: ScanEntry[], source: string, color: boolean): s
   let first = true;
   let previous: string | undefined;
   for (const entry of entries) {
-    if (!first && entry.skill !== previous) lines.push("");
-    first = false;
-    previous = entry.skill;
-    lines.push(entry.skill);
+    if (entry.skill !== previous) {
+      if (!first) lines.push("");
+      first = false;
+      previous = entry.skill;
+      lines.push(entry.skill);
+    }
     lines.push(
       `  ${statusTag(color, entry.state)} ${dirLabel(entry.dir)} (${entry.agents.join(", ")})`,
     );

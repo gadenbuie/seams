@@ -33,6 +33,7 @@ import {
   SHARED_PATH_KEYS,
   type Project,
 } from "../config.ts";
+import { bundledSkillsDir } from "../skills/bundled.ts";
 import { scanSkills } from "../skills/scan.ts";
 import type { ScanState } from "../skills/scan.ts";
 import type { Scope } from "../skills/install.ts";
@@ -315,7 +316,7 @@ export async function skillsArea(cwd: string, sourceDir?: string): Promise<Docto
   const lines: DoctorLine[] = [];
   for (const scope of ["project", "global"] as const) {
     try {
-      const entries = await scanSkills({ cwd, scope, sourceDir });
+      const entries = await scanSkills({ cwd, scope, sourceDir: sourceDir ?? bundledSkillsDir() });
       lines.push(scopeLine(scope, entries));
     } catch (error) {
       // A scope that cannot be scanned is broken state, not an incomplete
