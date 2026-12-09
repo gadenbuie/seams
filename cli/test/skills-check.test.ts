@@ -31,6 +31,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { after, describe, it } from "node:test";
 import { updateSkills } from "../src/skills/check.ts";
 import { bundledSkillsDir } from "../src/skills/bundled.ts";
@@ -38,6 +39,11 @@ import { skillContentHash, skillFolderHash, stampSkill } from "../src/skills/has
 import type { SkillRelease } from "../src/skills/history.ts";
 import { scanSkills } from "../src/skills/scan.ts";
 import { stampedFixture } from "./helpers.ts";
+
+/** `path.relative` with forward slashes, so assertions hold on Windows too. */
+function relPath(from: string, to: string): string {
+  return path.relative(from, to).split(path.sep).join("/");
+}
 import { library, lstatSafe } from "../src/skills/install.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
@@ -409,7 +415,7 @@ describe("skills update on the disk scan", () => {
     const report = await updateSkills({ cwd: project, scope: "project", sourceDir: v2, history });
     const outdated = report.targets.filter((target) => target.reason === "outdated");
     assert.deepEqual(
-      outdated.map((target) => [target.skill, path.relative(project, target.dir), target.action]),
+      outdated.map((target) => [target.skill, relPath(project, target.dir), target.action]),
       [
         ["seams-orient", ".agents/skills", "updated"],
         ["seams-orient", ".claude/skills", "updated"],
@@ -461,7 +467,7 @@ describe("skills update on the disk scan", () => {
       history: new Map(),
     });
     assert.deepEqual(
-      report.kept.map((entry) => [entry.skill, path.relative(project, entry.dir), entry.state]),
+      report.kept.map((entry) => [entry.skill, relPath(project, entry.dir), entry.state]),
       [
         ["seams-orient", ".agents/skills", "modified"],
         ["seams-orient", ".claude/skills", "unmanaged"],
@@ -482,7 +488,7 @@ describe("skills update on the disk scan", () => {
 
     const report = await updateSkills({ cwd: project, scope: "project", sourceDir: v2 });
     assert.deepEqual(
-      report.targets.map((target) => [target.skill, path.relative(project, target.dir), target.reason, target.action]),
+      report.targets.map((target) => [target.skill, relPath(project, target.dir), target.reason, target.action]),
       [
         ["seams-review", ".agents/skills", "required", "updated"],
         ["seams-review", ".claude/skills", "required", "updated"],
@@ -510,7 +516,7 @@ describe("skills update on the disk scan", () => {
     const report = await updateSkills({ cwd: project, scope: "project", sourceDir: v2 });
     assert.deepEqual(report.targets, []);
     assert.deepEqual(
-      report.absent.map((item) => [item.skill, path.relative(project, item.dir)]),
+      report.absent.map((item) => [item.skill, relPath(project, item.dir)]),
       [["seams-review", ".claude/skills"]],
     );
     assert.deepEqual(report.kept.map((entry) => [entry.skill, entry.state]), [["seams-review", "modified"]]);
@@ -717,8 +723,9 @@ describe("update and retired skills", () => {
     const bundle = await libraryInstall(project, "copy", ["pi", "claude-code"], true);
     const home = scratch();
     mkdirSync(path.join(home, ".claude"));
+    const moduleUrl = pathToFileURL(path.resolve(import.meta.dirname, "..", "src", "skills", "check.ts")).href;
     const script = `
-      import { updateSkills } from ${JSON.stringify(path.resolve(import.meta.dirname, "..", "src", "skills", "check.ts"))};
+      import { updateSkills } from ${JSON.stringify(moduleUrl)};
       const [cwd, sourceDir, dir] = process.argv.slice(1);
       const report = await updateSkills({ cwd, scope: "project", sourceDir, removeRetired: [{ skill: "seams-shape", dir }] });
       console.log(JSON.stringify(report.retired));
@@ -741,7 +748,7 @@ describe("update and retired skills", () => {
     assert.equal(result.status, 0, result.stderr);
     const retired = JSON.parse(result.stdout) as { dir: string; action: string; note?: string }[];
     assert.deepEqual(
-      retired.map((copy) => [path.relative(project, copy.dir), copy.action]),
+      retired.map((copy) => [relPath(project, copy.dir), copy.action]),
       [
         [".agents/skills", "failed"],
         [".claude/skills", "reported"],
@@ -758,8 +765,9 @@ describe("update and retired skills", () => {
    */
   function updateInEmptyHome(project: string, bundle: string, dir: string): { dir: string; action: string }[] {
     const home = scratch();
+    const moduleUrl = pathToFileURL(path.resolve(import.meta.dirname, "..", "src", "skills", "check.ts")).href;
     const script = `
-      import { updateSkills } from ${JSON.stringify(path.resolve(import.meta.dirname, "..", "src", "skills", "check.ts"))};
+      import { updateSkills } from ${JSON.stringify(moduleUrl)};
       const [cwd, sourceDir, dir] = process.argv.slice(1);
       const report = await updateSkills({ cwd, scope: "project", sourceDir, removeRetired: [{ skill: "seams-shape", dir }] });
       console.log(JSON.stringify(report.retired));
@@ -791,7 +799,7 @@ describe("update and retired skills", () => {
 
     const retired = updateInEmptyHome(project, bundle, path.join(project, ".claude", "skills"));
     assert.deepEqual(
-      retired.map((copy) => [path.relative(project, copy.dir), copy.action]),
+      retired.map((copy) => [relPath(project, copy.dir), copy.action]),
       [[".agents/skills", "kept"], [".claude/skills", "removed"]],
     );
     assert.ok(!existsSync(own), "the agreed copy is gone");
@@ -806,7 +814,7 @@ describe("update and retired skills", () => {
 
     const retired = updateInEmptyHome(project, bundle, path.join(project, ".claude", "skills"));
     assert.deepEqual(
-      retired.map((copy) => [path.relative(project, copy.dir), copy.action]),
+      retired.map((copy) => [relPath(project, copy.dir), copy.action]),
       [[".agents/skills", "reported"], [".claude/skills", "removed"]],
     );
     assert.ok(!existsSync(own));

@@ -98,9 +98,11 @@ function gitRepo(): string {
     );
     assert.equal(result.status, 0, `git ${args.join(" ")} failed: ${result.stderr}`);
   };
-  git(["init"]);
-  // The fixture repo must not inherit the machine's commit signing: tests
-  // would hang on the operator's keychain instead of failing fast.
+  git(["init", "-b", "main"]);
+  // The fixture names its branch so the tests do not depend on the machine
+  // or runner's default branch for `git init`. The fixture repo must not
+  // inherit the machine's commit signing either: tests would hang on the
+  // operator's keychain instead of failing fast.
   git(["config", "commit.gpgsign", "false"]);
   git(["add", "-A"]);
   git(["commit", "-m", "base"]);
