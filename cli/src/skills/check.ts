@@ -87,6 +87,7 @@ import type { AgentId, InstallMode, Scope } from "./install.ts";
 import type { SkillDestination } from "./install.ts";
 import { PACKAGE_NAME, packageVersion, readSkillsMeta, seamsSkillsMetaPath, writeSkillsMeta } from "./meta.ts";
 import type { SkillsMeta, SkillRecord } from "./meta.ts";
+import { RETIRED_SKILLS } from "./scan.ts";
 
 type SkillsLibrary = Awaited<ReturnType<typeof library>>;
 type SkillSource = Awaited<ReturnType<SkillsLibrary["resolveSource"]>>;
@@ -629,16 +630,10 @@ export interface UpdateOptions extends CheckOptions {
 }
 
 /**
- * The skills seams retired, each with what took over its guidance
- * (proposals 0014 and 0015). The running package no longer bundles them, so
- * update never refreshes a copy of one; it removes an unmodified copy only
- * when the caller agreed.
+ * The retired skills, re-exported for the callers that import them from the
+ * check module today; the list itself lives in scan.ts, the disk-only judge.
  */
-export const RETIRED_SKILLS: Readonly<Record<string, string>> = {
-  "seams-document": "seams-quickstart",
-  "seams-reconcile": "seams-review",
-  "seams-shape": "seams-plan and seams-route",
-};
+export { RETIRED_SKILLS } from "./scan.ts";
 
 /** One installed copy of a retired skill that update removed or left in place. */
 export interface RetiredCopy {

@@ -9,10 +9,10 @@
  *
  * Doctor reports; it does not reimplement. It reuses project discovery for
  * the root and the homes, the manifest check for manifest problems and
- * missing homes, and the skills check for installation state in both scopes,
- * and adds the runtime report (Node >= 22.20, git available) and AGENTS.md
- * discovery (the agent entry point exists and points at the manifest or the
- * documentation homes).
+ * missing homes, and the disk-only skill scan for installation state in both
+ * scopes, and adds the runtime report (Node >= 22.20, git available) and
+ * AGENTS.md discovery (the agent entry point exists and points at the
+ * manifest or the documentation homes).
  *
  * It never writes, and it never claims that a harness loaded a skill or that
  * documentation agrees with code. Exit 1 when any report line is an error,
@@ -33,8 +33,9 @@ import {
   SHARED_PATH_KEYS,
   type Project,
 } from "../config.ts";
-import { checkSkills } from "../skills/check.ts";
-import type { CheckState } from "../skills/check.ts";
+import { bundledSkillsDir } from "../skills/bundled.ts";
+import { scanSkills } from "../skills/scan.ts";
+import type { ScanState } from "../skills/scan.ts";
 import type { Scope } from "../skills/install.ts";
 import {
   colorEnabled,
@@ -66,7 +67,7 @@ export interface DoctorLine {
   message: string;
   /** Present when the status is not ok, or when a next step still helps. */
   hint?: string;
-  /** Present on the skills area's lines: per-classification counts for the scope. */
+  /** Present on the skills area's lines: per-state counts for the scope. */
   counts?: Record<string, number>;
 }
 
@@ -265,12 +266,12 @@ function runtimeArea(): DoctorArea {
   return makeArea("runtime", [nodeLine(process.version), gitLine()]);
 }
 
-/** One scope's summary line: counts per classification, with a repair hint. */
-export function scopeLine(scope: Scope, entries: readonly { state: CheckState }[]): DoctorLine {
+/** One scope's summary line: counts per state, with a repair hint. */
+export function scopeLine(scope: Scope, entries: readonly { state: ScanState }[]): DoctorLine {
   if (entries.length === 0) {
     return {
       status: "ok",
-      message: `no seams skills are recorded or present in the ${scope} scope`,
+      message: `no seams skills are present in the ${scope} scope`,
     };
   }
   const counts = new Map<string, number>();
@@ -284,23 +285,17 @@ export function scopeLine(scope: Scope, entries: readonly { state: CheckState }[
     return { status: "ok", message: `${scope}: ${summary}`, counts: countsObject };
   }
   const parts: string[] = [];
-  // Update repairs the missing and outdated copies and adopts the identical
-  // unmanaged ones, so one hint covers both; an adoptable copy is never part
-  // of the manual-reconciliation hint.
-  const refresh: string[] = [];
-  if (notOk.some((entry) => entry.state === "missing" || entry.state === "outdated")) {
-    refresh.push("refresh the outdated and missing copies");
-  }
-  if (notOk.some((entry) => entry.state === "adoptable")) {
-    refresh.push("adopt the identical ones");
-  }
-  if (refresh.length > 0) {
-    parts.push(`run \`seams skills update --scope ${scope}\` to ${refresh.join(" and ")}`);
-  }
-  if (notOk.some((entry) => entry.state === "modified" || entry.state === "unmanaged" || entry.state === "divergent")) {
+  // update refreshes outdated copies and handles retired ones (seams#4exy);
+  // modified and unmanaged copies need a person's or an agent's judgment.
+  if (notOk.some((entry) => entry.state === "outdated" || entry.state === "retired")) {
     parts.push(
-      "the modified, unmanaged, or divergent copies need manual reconciliation" +
-        ` (\`seams skills check --scope ${scope}\` shows both versions)`,
+      `run \`seams skills update --scope ${scope}\` to refresh the outdated copies and handle the retired ones`,
+    );
+  }
+  if (notOk.some((entry) => entry.state === "modified" || entry.state === "unmanaged")) {
+    parts.push(
+      "the modified or unmanaged copies need manual reconciliation" +
+        ` (\`seams skills check --scope ${scope}\` shows where)`,
     );
   }
   return {
@@ -312,8 +307,8 @@ export function scopeLine(scope: Scope, entries: readonly { state: CheckState }[
 }
 
 /**
- * The skills area: the skills check's classification for the project and the
- * global scope, summarized as one count line per scope. `cwd` is the
+ * The skills area: the disk-only scan (`skills/scan.ts`) of the project and
+ * the global scope, summarized as one count line per scope. `cwd` is the
  * discovered project root, so every area reports on the same root;
  * `sourceDir` lets tests point the bundled source at a fixture.
  */
@@ -321,17 +316,14 @@ export async function skillsArea(cwd: string, sourceDir?: string): Promise<Docto
   const lines: DoctorLine[] = [];
   for (const scope of ["project", "global"] as const) {
     try {
-      const report = await checkSkills({ cwd, scope, sourceDir });
-      lines.push(scopeLine(scope, report.entries));
+      const entries = await scanSkills({ cwd, scope, sourceDir: sourceDir ?? bundledSkillsDir() });
+      lines.push(scopeLine(scope, entries));
     } catch (error) {
-      // A scope that cannot be checked is broken state, not an incomplete
-      // installation: whatever stopped it also stops `skills check` and
-      // `update`. The message carries the underlying error; a metadata file
-      // that cannot be parsed is the usual cause.
+      // A scope that cannot be scanned is broken state, not an incomplete
+      // installation: whatever stopped it also stops `skills check`.
       lines.push({
         status: "error",
         message: `the ${scope} scope could not be checked: ${error instanceof Error ? error.message : String(error)}`,
-        hint: `fix the path the message names, then run \`seams skills install --scope ${scope}\` to reinstall the skills`,
       });
     }
   }

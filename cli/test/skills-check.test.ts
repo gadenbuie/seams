@@ -1619,19 +1619,20 @@ describe("update preserves the recorded selection and backfills the required ski
 });
 
 describe("seams skills check and update (commands)", () => {
-  it("collapses copies that share a state and destination onto one line", () => {
+  it("shows one [state] line per location, naming the agents that read it", () => {
     const env = makeEnv();
     markers(env, { codex: true, pi: true });
     runJson(env, ["--json", "skills", "install", "--agent", "pi", "--agent", "codex", "--skill", "seams-orient"]);
 
     const result = run(env, ["skills", "check"]);
     assert.equal(result.status, 0);
-    // Both agents recorded the same destination, so one line names them both.
-    assert.match(result.stdout, /^seams-orient\n  \[ok\] codex,pi$/m);
+    // Both agents share the canonical directory, so the copy appears once,
+    // and the line names every agent the library says reads it.
+    assert.match(result.stdout, /^seams-orient\n  \[ok\] \.agents\/skills\/ \(.*codex.*pi.*\)$/m);
     // The bundled source is stated once, at the bottom, as a sentence. From
     // source the package bundles a stamped temporary copy of the repository
     // skills, so the path is not pinned here.
-    assert.match(result.stdout, /\n\nThe running package bundles its skills from .+\.\n\nChecked 2 copies: 2 ok\./);
+    assert.match(result.stdout, /\n\nThe running package bundles its skills from .+\.\n\nChecked 1 copies: 1 ok\./);
   });
 
   it("exits 0 when every copy is ok, 1 on any finding, and repairs with update", () => {
@@ -1639,24 +1640,25 @@ describe("seams skills check and update (commands)", () => {
     markers(env, { pi: true });
     const check = () => run(env, ["skills", "check"]);
 
-    // Nothing recorded or present yet.
+    // Nothing present yet: the disk is the only record.
     let result = check();
     assert.equal(result.status, 0);
-    assert.match(result.stdout, /No seams skills are recorded or present in the project scope\./);
+    assert.match(result.stdout, /No seams skills are present in the project scope\./);
 
     runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
     result = check();
     assert.equal(result.status, 0);
-    assert.match(result.stdout, /^seams-orient\n  \[ok\] pi$/m);
+    assert.match(result.stdout, /^seams-orient\n  \[ok\] \.agents\/skills\/ \(.*pi.*\)$/m);
 
-    // The JSON envelope mirrors the classification.
+    // The JSON envelope mirrors the disk-only scan.
     const json = runJson(env, ["--json", "skills", "check"]);
     assert.equal(json.schemaVersion, 1);
     assert.equal(json.command, "skills check");
     assert.equal(json.scope, "project");
+    assert.equal(json.metaPath, undefined);
     assert.deepEqual(
-      json.entries.map((e: { skill: string; agent: string; state: string }) => [e.skill, e.agent, e.state]),
-      [["seams-orient", "pi", "ok"]],
+      json.entries.map((e: { skill: string; state: string }) => [e.skill, e.state]),
+      [["seams-orient", "ok"]],
     );
 
     // A hand edit is a finding.
@@ -1664,7 +1666,7 @@ describe("seams skills check and update (commands)", () => {
     writeFileSync(installed, readFileSync(installed, "utf8") + "\n<!-- hand edit -->\n");
     result = check();
     assert.equal(result.status, 1);
-    assert.match(result.stdout, /^seams-orient\n  \[modified\] pi: /m);
+    assert.match(result.stdout, /^seams-orient\n  \[modified\] \.agents\/skills\/ \(/m);
     // Update never touches the modified copy, and the same update adds the
     // required shared skill the explicit-skill installation lacks.
     result = run(env, ["skills", "update"]);
@@ -1673,11 +1675,12 @@ describe("seams skills check and update (commands)", () => {
     assert.match(result.stdout, /Left for manual reconciliation:/);
     assert.match(result.stdout, /\| seams-review \| pi \| added \(required shared skill\) \|/);
 
-    // A missing copy is repaired by update and reported by check.
+    // A deleted copy is invisible to the disk-only check, but update still
+    // sees the record and repairs it. The backfilled shared skills remain.
     rmSync(path.join(env.project, ".agents", "skills", "seams-orient"), { recursive: true });
     result = check();
-    assert.equal(result.status, 1);
-    assert.match(result.stdout, /^seams-orient\n  \[missing\] pi: /m);
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /Checked 2 copies: 2 ok\./);
     result = run(env, ["skills", "update"]);
     assert.equal(result.status, 0, `update failed:\n${result.stderr}`);
     assert.match(result.stdout, /\| seams-orient \| pi \| updated \(missing\) \|/);
@@ -1698,10 +1701,11 @@ describe("seams skills check and update (commands)", () => {
     runJson(env, ["--json", "skills", "install", ...args, "--agent", "pi", "--skill", "seams-orient"]);
     assert.equal(run(env, ["skills", "check", ...args]).status, 0);
 
-    // A missing copy is repaired without touching the operator's real home.
+    // A deleted copy is invisible to the disk-only check, but update still
+    // sees the record and repairs it, without touching the real home.
     const installed = path.join(env.home, ".agents", "skills", "seams-orient");
     rmSync(installed, { recursive: true });
-    assert.equal(run(env, ["skills", "check", ...args]).status, 1);
+    assert.equal(run(env, ["skills", "check", ...args]).status, 0);
     const dry = runJson(env, ["--json", "skills", "update", ...args, "--dry-run"]);
     assert.equal(dry.dryRun, true);
     assert.deepEqual(
@@ -1737,13 +1741,15 @@ describe("seams skills check and update (commands)", () => {
     assert.equal(result.status, 1);
     const report = JSON.parse(result.stdout);
     assert.deepEqual(
-      report.entries.map((e: { skill: string; agent: string; state: string }) => [e.skill, e.agent, e.state]),
+      report.entries.map((e: { skill: string; state: string }) => [e.skill, e.state]),
       [
-        ["seams-legacy", "claude-code", "unmanaged"],
-        ["seams-orient", "pi", "ok"],
+        ["seams-legacy", "unmanaged"],
+        ["seams-orient", "ok"],
       ],
     );
-    assert.ok(report.entries[0].bundledPath === undefined, "seams-legacy is not bundled");
+    assert.ok(report.entries[0].bundledHash === undefined, "seams-legacy is not bundled");
+    assert.equal(report.entries[0].dir, path.join(env.project, ".claude", "skills"));
+    assert.deepEqual(report.entries[0].agents, ["claude-code"]);
 
     const update = run(env, ["skills", "update"]);
     assert.equal(update.status, 1);
@@ -1759,19 +1765,15 @@ describe("seams skills check and update (commands)", () => {
     cpSync(path.join(bundledSkillsDir(), "seams-orient"), stray, { recursive: true });
     const strayBefore = readFileSync(path.join(stray, "SKILL.md"), "utf8");
 
-    // Check reports the identical copy as its own state, never as a manual
-    // reconciliation case, and exits 1 because the copy is not ok.
+    // The disk-only check sees an identical copy as ok wherever it sits;
+    // adoption is update's judgment from the record, so check exits 0.
     const result = run(env, ["skills", "check", "--agent", "claude-code", "--agent", "pi"]);
-    assert.equal(result.status, 1);
+    assert.equal(result.status, 0);
     assert.match(
       result.stdout,
-      /^seams-orient\n  \[adoptable\] claude-code: \.claude\/skills\/seams-orient$/m,
+      /^seams-orient\n  \[ok\] \.agents\/skills\/ \(.*pi.*\)\n  \[ok\] \.claude\/skills\/ \(claude-code\)$/m,
     );
-    assert.match(
-      result.stdout,
-      /^    note: identical to the bundled copy; install or update adopts it$/m,
-    );
-    assert.match(result.stdout, /Checked 2 copies: 1 adoptable, 1 ok\./);
+    assert.match(result.stdout, /Checked 2 copies: 2 ok\./);
 
     // A dry run plans the adoption and writes nothing.
     const metaFile = path.join(env.project, ".agents", "seams-skills.json");
@@ -1840,18 +1842,18 @@ describe("seams skills check and update (commands)", () => {
       "seams-review",
     ]);
 
-    // The folder was not recorded, so it stays adoptable.
+    // The folder was not recorded, so update still plans its adoption.
     const check = run(env, ["--json", "skills", "check", "--agent", "claude-code", "--agent", "pi"]);
-    assert.equal(check.status, 1);
+    assert.equal(check.status, 0, "the disk sees only identical copies");
     assert.deepEqual(
       JSON.parse(check.stdout).entries.map(
-        (e: { skill: string; agent: string; state: string }) => [e.skill, e.agent, e.state],
+        (e: { skill: string; state: string; dir: string }) => [e.skill, e.state, e.dir],
       ),
       [
-        ["seams-orient", "claude-code", "adoptable"],
-        ["seams-orient", "pi", "ok"],
-        ["seams-quickstart", "pi", "ok"],
-        ["seams-review", "pi", "ok"],
+        ["seams-orient", "ok", path.join(env.project, ".agents", "skills")],
+        ["seams-orient", "ok", path.join(env.project, ".claude", "skills")],
+        ["seams-quickstart", "ok", path.join(env.project, ".agents", "skills")],
+        ["seams-review", "ok", path.join(env.project, ".agents", "skills")],
       ],
     );
   });
@@ -1866,15 +1868,22 @@ describe("seams skills check and update (commands)", () => {
 
     const result = runJson(env, ["--json", "skills", "check", "--agent", "pi"]);
     assert.deepEqual(
-      result.entries.map((e: { skill: string; agent: string; state: string }) => [e.skill, e.agent, e.state]),
-      [["seams-orient", "pi", "ok"]],
+      result.entries.map((e: { skill: string; state: string }) => [e.skill, e.state]),
+      [["seams-orient", "ok"]],
     );
+    // The filter selects locations, it does not rewrite what the disk says
+    // reads each folder: the entry still names every agent that reads it.
+    assert.ok(result.entries[0].agents.includes("codex"));
+    assert.ok(result.entries[0].agents.includes("pi"));
   });
 
   it("exits 2 for usage errors", () => {
     const env = makeEnv();
     assert.equal(run(env, ["skills", "check", "--scope", "bogus"]).status, 2);
-    assert.equal(run(env, ["skills", "check", "--agent", "cursor"]).status, 2);
+    // The check knows every agent the library supports, so cursor is valid
+    // where the update command's allowlist still rejects it (seams#4exy).
+    assert.equal(run(env, ["skills", "check", "--agent", "cursor"]).status, 0);
+    assert.equal(run(env, ["skills", "check", "--agent", "nosuchagent"]).status, 2);
     assert.equal(run(env, ["skills", "check", "--wat"]).status, 2);
     assert.equal(run(env, ["skills", "check", "extra"]).status, 2);
     assert.equal(run(env, ["skills", "update", "--scope", "bogus"]).status, 2);
