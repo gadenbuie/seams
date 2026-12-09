@@ -95,9 +95,9 @@ Two opposite errors cost the same: serializing independent work, and parallelizi
 
 Before you decide what runs in parallel, in what order, at what width, or whether any leaf needs splitting, and before step 2, read these files in full with your own file reads in this session:
 
-- `references/dispatch.md` and `references/flow.md`, always: dispatch an exemplar alone and check it against its **Verify:** before its dependents fan out, release no more workers than landing and review can absorb (`flow.md` §1 to §2), and isolate and resume failures instead of restarting (`flow.md` §5 to §6);
-- `references/sequence.md` when ordering or the critical path is in question;
-- `references/decompose.md` when any leaf may be oversized or the plan looks wrongly split (§4).
+- `references/shaping-dispatch.md` and `references/shaping-flow.md`, always: dispatch an exemplar alone and check it against its **Verify:** before its dependents fan out, release no more workers than landing and review can absorb (`shaping-flow.md` §1 to §2), and isolate and resume failures instead of restarting (`shaping-flow.md` §5 to §6);
+- `references/shaping-sequence.md` when ordering or the critical path is in question;
+- `references/shaping-decompose.md` when any leaf may be oversized or the plan looks wrongly split (§4).
 
 The first dispatch is the schedule, so read them before it.
 State in one line which files you read, then continue.
@@ -143,7 +143,7 @@ Skip this when the integration head is a commit that an earlier lander or router
 ## 3. Dispatch
 
 - Dispatch nothing until you have read the shaping references above.
-- Dispatch ready units (dependencies landed) up to the width you chose from `flow.md`: no more than landing and review can absorb, and no more than the harness runs well in parallel.
+- Dispatch ready units (dependencies landed) up to the width you chose from `shaping-flow.md`: no more than landing and review can absorb, and no more than the harness runs well in parallel.
   Run units that touch the same code one after another, or give them disjoint files.
 - For each unit, choose its worktree path and branch, e.g., `task/<ref>-<slug>`, and record the current integration head as its Base: the start of its review unit.
 - Write the prompt from `assets/prompt-subagent.md`: the role, file pointers, the unit reference, the canon and documents to read, and the values.

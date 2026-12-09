@@ -72,12 +72,12 @@ Two opposite errors cost the same: serializing independent work, and parallelizi
 
 Before you outline, sketch, or propose any tree, read these files in full with your own file reads in this session:
 
-- `references/decompose.md` and `references/sequence.md`, always: the shape per sub-problem, the 100% rule, edges with reasons, undersized leaves (`decompose.md` §4), smallest usable interface first, risk first, and the critical path (`sequence.md` §1 to §2);
-- `references/dispatch.md` when any units are similar or could run in parallel: plan the first of several similar units as an exemplar leaf that the others are blocked by (§1), and use the independence test for blockers (§2).
+- `references/shaping-decompose.md` and `references/shaping-sequence.md`, always: the shape per sub-problem, the 100% rule, edges with reasons, undersized leaves (`shaping-decompose.md` §4), smallest usable interface first, risk first, and the critical path (`shaping-sequence.md` §1 to §2);
+- `references/shaping-dispatch.md` when any units are similar or could run in parallel: plan the first of several similar units as an exemplar leaf that the others are blocked by (§1), and use the independence test for blockers (§2).
 
 The outline you show the operator is already the plan, so read them before it.
 State in one line which files you read and the one change they made to your plan, then continue.
-When you check the tree in step 4, look for needless blockers on the longest chain (`sequence.md` §3) and edges with no reason (`decompose.md` §3).
+When you check the tree in step 4, look for needless blockers on the longest chain (`shaping-sequence.md` §3) and edges with no reason (`shaping-decompose.md` §3).
 
 ## 2. Shape
 

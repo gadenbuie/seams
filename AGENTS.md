@@ -50,7 +50,7 @@ For example, [`docs/design/overviews/index.md`](docs/design/overviews/index.md) 
   Leave what the skill does to its body, which the model reads once it loads the skill.
 - The skills refer to each other as siblings, e.g., `<skills>/seams-track/references/kata.md`.
   Keep those paths valid when you rename or move a file.
-- The shaping references in `skills/seams-plan/references/` and `skills/seams-route/references/` are copies.
+- The `shaping-*.md` references in `skills/seams-plan/references/` and `skills/seams-route/references/` are copies.
   Change both together; `make check` fails when they differ.
 
 ## Verification

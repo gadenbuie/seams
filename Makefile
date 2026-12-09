@@ -34,8 +34,12 @@ check-skills: ## Validate every skill in skills/
 	done
 
 check-copies: ## Check that copied skill references are identical
-	@diff -r skills/seams-plan/references skills/seams-route/references || { \
-		echo "The shaping references in seams-plan and seams-route differ; change both together."; exit 1; \
+	@cd skills && \
+	plan=$$(cd seams-plan/references && ls shaping-*.md) && \
+	route=$$(cd seams-route/references && ls shaping-*.md) && \
+	[ "$$plan" = "$$route" ] && \
+	ok=true && for f in $$plan; do diff seams-plan/references/$$f seams-route/references/$$f || ok=false; done && $$ok || { \
+		echo "The shaping-*.md references in seams-plan and seams-route differ; change both together."; exit 1; \
 	}
 
 check-cli: ## Build the CLI package and run its tests
