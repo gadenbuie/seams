@@ -113,6 +113,21 @@ export interface SkillDestination {
   target: string;
 }
 
+/** The agent's own skills folder in `scope`. Some agents (eve, promptscript)
+ * have no global folder, so only a global install for them is an error. */
+function ownSkillsDir(
+  cwd: string,
+  scope: Scope,
+  agent: AgentId,
+  info: AgentInfo,
+): string {
+  if (scope === "project") return path.resolve(cwd, info.projectSkillsDir);
+  if (info.globalSkillsDir === null) {
+    throw new Error(`The skills library reports no global skills directory for ${agent}.`);
+  }
+  return info.globalSkillsDir;
+}
+
 /** The directory an agent's skills live in for `scope` (its own directory;
  * universal agents share the canonical `.agents`/`~/.agents` skills dir). */
 export async function agentSkillsDir(
@@ -122,12 +137,7 @@ export async function agentSkillsDir(
 ): Promise<string> {
   const info = (await supportedAgentInfo()).get(agent);
   if (info === undefined) throw new UnsupportedAgentError([agent]);
-  if (info.globalSkillsDir === null) {
-    throw new Error(`The skills library reports no global skills directory for ${agent}.`);
-  }
-  return scope === "project"
-    ? path.resolve(cwd, info.projectSkillsDir)
-    : info.globalSkillsDir;
+  return ownSkillsDir(cwd, scope, agent, info);
 }
 
 /**
@@ -145,12 +155,7 @@ export async function skillDestination(
 ): Promise<SkillDestination> {
   const info = (await supportedAgentInfo()).get(agent);
   if (info === undefined) throw new UnsupportedAgentError([agent]);
-  if (info.globalSkillsDir === null) {
-    throw new Error(`The skills library reports no global skills directory for ${agent}.`);
-  }
-  const ownDir = scope === "project"
-    ? path.resolve(cwd, info.projectSkillsDir)
-    : info.globalSkillsDir;
+  const ownDir = ownSkillsDir(cwd, scope, agent, info);
   if (mode === "copy") {
     return { content: path.join(ownDir, skillName), target: path.join(ownDir, skillName) };
   }
