@@ -156,7 +156,7 @@ function resolveRevision(
   project: Project,
   spec: string,
 ): { resolved?: string; error?: string } {
-  const result = git(project, ["rev-parse", "--verify", spec]);
+  const result = git(project, ["rev-parse", "--verify", `${spec}^{commit}`]);
   const stderr = (result.stderr ?? "").trim();
   if (result.error || result.status !== 0) {
     if (/not a git repository|no such (file or )?directory|cannot change to/i.test(stderr)) {
@@ -408,6 +408,21 @@ function commitOf(project: Project, spec: string): string | undefined {
   return id.length > 0 ? id : undefined;
 }
 
+/** Why the recorded revision cannot be found, and what to do about it. */
+function missingRecordedRevision(project: Project, recorded: string): string {
+  const shallow = git(project, ["rev-parse", "--is-shallow-repository"]);
+  if (!shallow.error && shallow.status === 0 && (shallow.stdout ?? "").trim() === "true") {
+    return (
+      `The recorded revision ${recorded} is not in this clone, which is shallow. ` +
+      "Fetch more history, e.g., with 'git fetch --unshallow', and run the command again."
+    );
+  }
+  return (
+    `The recorded revision ${recorded} is not in this repository, so its history may have been rewritten. ` +
+    `Correct reconcile.lastReconciledRevision in ${MANIFEST_REPO_PATH} by hand.`
+  );
+}
+
 /** Whether `ancestor` is `descendant` or comes before it, or an error message when git cannot tell. */
 function isAncestor(
   project: Project,
@@ -497,9 +512,7 @@ function runRecord(ctx: CommandContext, args: string[]): number {
   if (previous !== null) {
     const previousCommit = commitOf(project, previous);
     if (previousCommit === undefined) {
-      process.stderr.write(
-        `The recorded revision ${previous} is not in this repository; correct reconcile.lastReconciledRevision in ${MANIFEST_REPO_PATH} by hand.\n`,
-      );
+      process.stderr.write(`${missingRecordedRevision(project, previous)}\n`);
       return 1;
     }
     const after = isAncestor(project, previousCommit, revision);
@@ -594,7 +607,10 @@ function run(ctx: CommandContext): number {
   }
   const since = resolveRevision(project, sinceSpec);
   if (since.error !== undefined) {
-    process.stderr.write(`${since.error}\n`);
+    const fromManifest = values.since === undefined;
+    process.stderr.write(
+      `${fromManifest ? missingRecordedRevision(project, sinceSpec) : since.error}\n`,
+    );
     return 1;
   }
 
