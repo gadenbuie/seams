@@ -22,6 +22,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
+import { parse as parseYaml } from "yaml";
 import { compareSkillVersions, readSkillHistory } from "../src/skills/history.ts";
 import { skillContentHash } from "../src/skills/hash.ts";
 
@@ -241,6 +242,40 @@ describe("skill-hashes.ts check", () => {
     });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /covers [1-9]\d* releases?\./);
+  });
+});
+
+/**
+ * The script imports `src/skills/hash.ts`, which imports the `yaml` package,
+ * so it fails at load time in a checkout with no `node_modules`. A job that
+ * runs it must install dependencies in an earlier step.
+ */
+describe("the publish workflow's use of skill-hashes.ts", () => {
+  interface Step {
+    name?: string;
+    run?: string;
+  }
+  const workflow = parseYaml(
+    readFileSync(path.join(REPO_ROOT, ".github", "workflows", "publish.yml"), "utf8"),
+  ) as { jobs: Record<string, { steps: Step[] }> };
+
+  for (const [jobName, job] of Object.entries(workflow.jobs)) {
+    const uses = job.steps.flatMap((step, index) =>
+      step.run?.includes("scripts/skill-hashes.ts") ? [index] : []);
+    for (const index of uses) {
+      it(`${jobName}: "${job.steps[index].name}" runs after the dependency install`, () => {
+        const install = job.steps.findIndex((step) => /\bnpm ci\b/.test(step.run ?? ""));
+        assert.ok(install >= 0, `${jobName} has no npm ci step`);
+        assert.ok(install < index, `${jobName} runs the script before npm ci`);
+      });
+    }
+  }
+
+  it("runs the script in both the publish job and the record job", () => {
+    const jobsUsingScript = Object.entries(workflow.jobs)
+      .filter(([, job]) => job.steps.some((step) => step.run?.includes("scripts/skill-hashes.ts")))
+      .map(([name]) => name);
+    assert.deepEqual(jobsUsingScript, ["publish", "record-skill-hashes"]);
   });
 });
 

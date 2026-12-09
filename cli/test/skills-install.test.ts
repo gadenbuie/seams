@@ -287,6 +287,32 @@ describe("seams skills install", () => {
     assert.ok(!existsSync(path.join(env.project, ".agents", "seams-skills.json")), "no seams-skills.json");
   });
 
+  // The library's eve and promptscript agents have no global skills folder;
+  // that must only stop a global install.
+  it("installs into a project for an agent with no global skills folder", () => {
+    const env = makeEnv();
+    const eve = runJson(env, [
+      "--json", "skills", "install", "--agent", "eve", "--skill", "seams-orient",
+    ]);
+    assert.deepEqual(eve.agents, ["eve"]);
+    assert.ok(existsSync(path.join(env.project, "agent", "skills", "seams-orient", "SKILL.md")));
+
+    const promptscript = runJson(env, [
+      "--json", "skills", "install", "--agent", "promptscript", "--skill", "seams-orient",
+    ]);
+    assert.deepEqual(promptscript.agents, ["promptscript"]);
+    assert.ok(existsSync(path.join(env.project, ".agents", "skills", "seams-orient", "SKILL.md")));
+  });
+
+  it("a global install for an agent with no global skills folder fails", () => {
+    const env = makeEnv();
+    const result = run(env, [
+      "--json", "skills", "install", "--scope", "global", "--agent", "eve", "--skill", "seams-orient",
+    ]);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout + result.stderr, /no global skills directory for eve/);
+  });
+
   // Windows does not enforce read-only directory modes.
   it("a failed target does not stop the run and is never recorded as installed", { skip: process.platform === "win32" }, () => {
     const env = makeEnv();
