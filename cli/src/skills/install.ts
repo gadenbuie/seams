@@ -37,6 +37,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { bundledSkillsDir, canonicalSkillName, shortSkillName } from "./bundled.ts";
 import { skillFolderHash } from "./hash.ts";
+import { scanSkills } from "./scan.ts";
 import {
   expandSkillGroups,
   normalizeSkillGroups,
@@ -668,10 +669,11 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
 
 export type InstallationState =
   | "installed"
-  | "missing"
+  | "outdated"
   | "modified"
-  | "not-installed"
-  | "unmanaged";
+  | "retired"
+  | "unmanaged"
+  | "not-installed";
 
 /** A bundled skill's installation state in one scope, for `skills list`. */
 export interface InstallationStatus {
@@ -683,61 +685,36 @@ export interface InstallationStatus {
 }
 
 /**
- * The installation state of each named skill in one scope, from the seams
- * metadata and the hash of each installed copy: `installed`, `missing`
- * (recorded but the copy is gone), `modified` (recorded hash differs),
- * `unmanaged` (a copy exists that seams never recorded), or `not-installed`.
+ * The installation state of each named skill in one scope, judged from the
+ * disk alone by `scanSkills` (proposal 0016): `installed` (the copy matches
+ * the bundle), `outdated` (it matches its stamp or an earlier release),
+ * `modified` (a stamped copy that no longer matches its stamp), `retired`,
+ * `unmanaged` (no stamp and no matching release), or `not-installed` (no
+ * copy of the skill in any skill folder the library knows).
  */
 export async function installationStatuses(
   cwd: string,
   scope: Scope,
   names: string[],
 ): Promise<Map<string, InstallationStatus>> {
-  const meta = readSkillsMeta(path.resolve(cwd), scope);
+  const entries = await scanSkills({
+    cwd: path.resolve(cwd),
+    scope,
+    sourceDir: bundledSkillsDir(),
+  });
   const statuses = new Map<string, InstallationStatus>();
   for (const name of names) {
-    const record = meta?.skills[name];
-    if (record !== undefined) {
-      let status: InstallationStatus | undefined;
-      let path: string | undefined;
-      for (const agent of record.agents) {
-        if (!isSupportedAgent(agent)) continue;
-        const destination = await skillDestination(cwd, scope, record.mode, agent, name);
-        path ??= destination.target;
-        const existing = lstatSafe(destination.content);
-        if (existing === undefined || (record.mode === "copy" && existing.isSymbolicLink())) {
-          status = { state: "missing", path: destination.target };
-          break;
-        }
-        if (destination.link !== undefined && !lstatSafe(destination.link)?.isSymbolicLink()) {
-          status = { state: "missing", path: destination.link };
-          break;
-        }
-        const hash = skillFolderHash(destination.content);
-        if (hash !== record.hash) {
-          status = { state: "modified", path: destination.target, hash };
-          break;
-        }
-      }
-      if (status !== undefined) statuses.set(name, status);
-      else if (path !== undefined) statuses.set(name, { state: "installed", path });
-      else statuses.set(name, { state: "missing" });
-      continue;
-    }
-    // Not recorded: look for a copy seams does not know about.
-    let status: InstallationStatus | undefined;
-    for (const agent of SUPPORTED_AGENTS) {
-      const destination = await skillDestination(cwd, scope, "copy", agent, name);
-      if (lstatSafe(destination.content) !== undefined) {
-        status = {
-          state: "unmanaged",
-          path: destination.target,
-          hash: skillFolderHash(destination.content),
-        };
-        break;
-      }
-    }
-    statuses.set(name, status ?? { state: "not-installed" });
+    const entry = entries.find((candidate) => candidate.skill === name);
+    statuses.set(
+      name,
+      entry === undefined
+        ? { state: "not-installed" }
+        : {
+            state: entry.state === "ok" ? "installed" : entry.state,
+            path: entry.path,
+            hash: entry.contentHash,
+          },
+    );
   }
   return statuses;
 }

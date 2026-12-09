@@ -9,10 +9,9 @@
  * or returns their contents and paths in JSON, without installing anything.
  * `skills install` installs the bundled skills through the `skills` library,
  * preserving modified copies and never writing without an explicit agent
- * selection. `skills check` classifies every installed copy (ok, modified,
- * missing, unmanaged, adoptable, outdated, or divergent) and exits 1 when
- * anything is not ok; an unmanaged copy byte-identical to the bundle is
- * adoptable, and a differing one keeps manual reconciliation. `skills update`
+ * selection. `skills check` judges every installed copy from the disk alone
+ * (ok, outdated, modified, retired, or unmanaged — `skills/scan.ts`), in
+ * every skill folder the library knows, and exits 1 when anything is not ok. `skills update`
  * refreshes the outdated and missing copies and adopts the adoptable ones by
  * recording their destinations without writing files, leaving modified,
  * unmanaged, and divergent copies for manual reconciliation.
@@ -24,9 +23,11 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import os from "node:os";
 import path from "node:path";
-import { canonicalSkillName, listBundledSkills, readBundledSkill, shortSkillName } from "../skills/bundled.ts";
-import { checkSkills, RETIRED_SKILLS, updateSkills } from "../skills/check.ts";
+import { bundledSkillsDir, canonicalSkillName, listBundledSkills, readBundledSkill, shortSkillName } from "../skills/bundled.ts";
+import { RETIRED_SKILLS, updateSkills } from "../skills/check.ts";
 import type { CheckEntry, RetiredCopy, UpdateTarget } from "../skills/check.ts";
+import { UnknownAgentError, scanSkills } from "../skills/scan.ts";
+import type { ScanEntry } from "../skills/scan.ts";
 import { UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
 import type { AgentId, InstallMode, Scope } from "../skills/install.ts";
 import { skillGroupFlags } from "../skills/skillGroups.ts";
@@ -295,46 +296,34 @@ function dirLabel(value: string): string {
 
 /**
  * The check report as plain status lines in doctor's grammar, one item per
- * skill: the skill's name and one indented `[state]` line per destination,
- * with the installed path when the state needs attention and a `note:` line
- * when the classifier left one. Copies that share a state and destination
- * collapse onto one line listing their agents. The closing lines state
- * where the running package's bundled skills live and the copy counts. The
- * color follows the same rules as doctor's.
+ * skill and one `[state]` line per location the skill's copy appears at,
+ * naming the directory and every agent that reads it. The notes say where an
+ * outdated copy came from, what replaced a retired skill, and when a retired
+ * copy no longer matches what seams wrote. Entries arrive sorted by skill,
+ * then directory, so same-skill locations stay adjacent. The closing lines
+ * state where the running package's bundled skills live and the copy counts.
+ * The color follows the same rules as doctor's.
  */
-function checkTextLines(entries: CheckEntry[], source: string, color: boolean): string[] {
+function checkTextLines(entries: ScanEntry[], source: string, color: boolean): string[] {
   const lines: string[] = [];
-  const bySkill = new Map<string, CheckEntry[]>();
-  for (const entry of entries) {
-    const copies = bySkill.get(entry.skill);
-    if (copies === undefined) bySkill.set(entry.skill, [entry]);
-    else copies.push(entry);
-  }
   let first = true;
-  for (const [skill, copies] of bySkill) {
-    if (!first) lines.push("");
+  let previous: string | undefined;
+  for (const entry of entries) {
+    if (!first && entry.skill !== previous) lines.push("");
     first = false;
-    lines.push(skill);
-    let at = 0;
-    while (at < copies.length) {
-      const entry = copies[at];
-      let end = at + 1;
-      while (
-        end < copies.length &&
-        copies[end].state === entry.state &&
-        copies[end].path === entry.path &&
-        copies[end].note === entry.note
-      ) {
-        end++;
+    previous = entry.skill;
+    lines.push(entry.skill);
+    lines.push(
+      `  ${statusTag(color, entry.state)} ${dirLabel(entry.dir)} (${entry.agents.join(", ")})`,
+    );
+    if (entry.state === "outdated" && entry.fromVersion !== undefined) {
+      lines.push(`    ${colorText(color, 36, "note:")} from release ${entry.fromVersion}`);
+    }
+    if (entry.state === "retired") {
+      lines.push(`    ${colorText(color, 36, "note:")} replaced by ${entry.replacement}`);
+      if (!entry.unchanged) {
+        lines.push(`    ${colorText(color, 36, "note:")} modified`);
       }
-      const agents = copies.slice(at, end).map((copy) => copy.agent).join(",");
-      // A copy that is ok needs no path: the record and the bundle agree.
-      const where = entry.state === "ok" ? "" : `: ${displayPath(entry.path)}`;
-      lines.push(`  ${statusTag(color, entry.state)} ${agents}${where}`);
-      if (entry.note !== undefined) {
-        lines.push(`    ${colorText(color, 36, "note:")} ${squashWhitespace(entry.note)}`);
-      }
-      at = end;
     }
   }
   lines.push("");
@@ -358,49 +347,47 @@ async function runCheck(ctx: CommandContext, args: string[]): Promise<number> {
   if (typeof scopeResult === "number") return scopeResult;
   const scope = scopeResult;
 
-  let report;
+  // The disk is the authority: the scan finds every seams-named copy in
+  // every skill folder the library knows and judges it from its content,
+  // stamp, the bundled skill, and the hash history. No metadata is read.
+  const source = bundledSkillsDir();
+  let entries;
   try {
-    report = await checkSkills({
+    entries = await scanSkills({
+      cwd: process.cwd(),
       scope,
-      agents: values.agent === undefined ? undefined : (values.agent as AgentId[]),
+      sourceDir: source,
+      agents: values.agent as string[] | undefined,
     });
   } catch (error) {
-    if (error instanceof UnsupportedAgentError) return usageError(error.message);
+    if (error instanceof UnknownAgentError) return usageError(error.message);
     process.stderr.write(`seams: ${error instanceof Error ? error.message : String(error)}\n`);
     return 1;
   }
 
   if (ctx.json) {
-    printJson(
-      jsonEnvelope("skills check", {
-        scope: report.scope,
-        agents: report.agents,
-        source: report.source,
-        metaPath: report.metaPath,
-        entries: report.entries,
-      }),
-    );
-    return report.entries.every((entry) => entry.state === "ok") ? 0 : 1;
+    printJson(jsonEnvelope("skills check", { scope, source, entries }));
+    return entries.every((entry) => entry.state === "ok") ? 0 : 1;
   }
 
-  if (report.entries.length === 0) {
-    printText(`No seams skills are recorded or present in the ${report.scope} scope.`);
+  if (entries.length === 0) {
+    printText(`No seams skills are present in the ${scope} scope.`);
     return 0;
   }
-  for (const line of checkTextLines(report.entries, report.source, colorEnabled(ctx.agent))) {
+  for (const line of checkTextLines(entries, source, colorEnabled(ctx.agent))) {
     printText(line);
   }
   // The summary follows the list, so a blank line keeps it its own paragraph
   // instead of a lazy continuation of the last bullet.
   printText("");
   const counts = new Map<string, number>();
-  for (const entry of report.entries) counts.set(entry.state, (counts.get(entry.state) ?? 0) + 1);
+  for (const entry of entries) counts.set(entry.state, (counts.get(entry.state) ?? 0) + 1);
   const summary = [...counts.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([state, count]) => `${count} ${state}`)
     .join(", ");
-  printText(`Checked ${report.entries.length} copies: ${summary}.`);
-  return counts.get("ok") === report.entries.length ? 0 : 1;
+  printText(`Checked ${entries.length} copies: ${summary}.`);
+  return counts.get("ok") === entries.length ? 0 : 1;
 }
 
 const UPDATE_OPTIONS = {
