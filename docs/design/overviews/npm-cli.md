@@ -8,7 +8,7 @@ description: Read when maintaining the seams commands, or when deciding what a c
 ## Scope
 
 The audience is the maintainer of `cli/` and any agent deciding what a `seams` command may do.
-This overview covers the design that is hard to recover from code: the information boundary, the authority labels, where each command gets its data, the project manifest, skill installation, and the refusals that keep the tool out of the work.
+This overview covers the design that is hard to recover from code: the information boundary, the authority labels, where each command gets its data, the project manifest, skill installation, upgrading a project, and the refusals that keep the tool out of the work.
 It leaves everyday usage to `README.md` and `docs/guide.md`, command syntax and implementation to `cli/src/`, the accepted direction to the canon in `docs/design/`, and the history of these choices to `.agents/proposals/0003-npm-cli.md`, `.agents/proposals/0007-markdown-cli-output.md`, and `.agents/proposals/0011-separable-documentation-and-workflow.md`.
 The claims here are memory, not canon: each one names the code or test that supports it, and a reader verifies against them.
 
@@ -44,17 +44,17 @@ The JSON form keeps the machine values and adds installation state; the text for
 
 The grouped reference reports keep their hoisted authority suffixes, because a reference group's label does not always carry the authority the way a `list` heading does.
 They separate their groups and sections with blank lines, and `reconcile` drops a section that has nothing to show instead of printing a heading and a `none` row (`cli/src/output.ts`, `cli/src/commands/impact.ts`, `cli/src/commands/reconcile.ts`, covered by `cli/test/impact.test.ts` and `cli/test/reconcile.test.ts`).
-What stays plain: the status reports `check`, `doctor`, `skills check`, and `skills update` print, single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim. `check` and `doctor` print plain `[status] message` lines, one per report line, with a `fix:` hint indented under its line; a blank line sets `doctor`'s areas apart. `skills check` prints one plain item per skill with an indented `[state]` line per destination, collapsing the copies that share a state and destination onto one line naming their agents, carrying the installed path when the state needs attention, and closing with a sentence naming where the running package's bundled skills live; `skills update` prints the copies it left for manual reconciliation in the same grammar.
+What stays plain: the status reports `check`, `doctor`, `skills check`, and `skills update` print, single-line results such as the path `new` prints, warnings on stderr, and text meant to be copied verbatim. `check` and `doctor` print plain `[status] message` lines, one per report line, with a `fix:` hint indented under its line; a blank line sets `doctor`'s areas apart. `skills check` prints one plain item per skill with an indented `[state]` line per location, naming the directory and every agent that reads it, a `note:` line for the release an outdated copy came from and for what replaced a retired skill, and a closing sentence naming where the running package's bundled skills live; `skills update` prints a labeled list for each part it has something to say about (Updated, Failed, Retired skills, Not installed here, Left alone, and the deleted tracking file), with the copies it left alone in the same state grammar (`cli/src/commands/skills.ts`).
 The status tags and the `fix:` and `note:` prefixes carry ANSI color when the output goes to a terminal, `NO_COLOR` is unset or empty, and the caller has not passed the global `--agent` flag (`cli/src/output.ts`, `cli/src/commands/check.ts`, `cli/src/commands/doctor.ts`, `cli/src/commands/skills.ts`, covered by `cli/test/output.test.ts`, `cli/test/check.test.ts`, `cli/test/doctor.test.ts`, and `cli/test/skills-check.test.ts`).
 
 ## The information boundary
 
-Read commands never write files and never use the network. `list`, `find`, `read`, `quickstart`, `impact`, `schema`, `doctor`, `skills list`, `skills get`, and `skills check` are reads. `doctor` reports and never repairs.
+Read commands never write files and never use the network. `list`, `find`, `read`, `quickstart`, `impact`, `schema`, `doctor`, `skills list`, `skills get`, `skills check`, and `upgrade` without `record` are reads. `doctor` reports and never repairs.
 
 `quickstart` prints the bundled `seams-quickstart` skill's text with the project's homes: `readBundledSkill` in `cli/src/skills/bundled.ts` supplies the skill, and each `<!-- seams:locations -->` ... `<!-- /seams:locations -->` block is replaced wholesale with a block whose homes come from `loadProject` in `cli/src/config.ts`, per key with the conventional fallback.
 Without a manifest the homes come from the same resolution, so a project whose conventional design home falls back to `.agents/design` prints `.agents/design/`, and for the usual layout the printed block matches the skill's own block.
 The marker lines are removed and the marker pair never reaches the output. `cli/test/quickstart.test.ts` covers the interpolation, the per-key fallback, and the no-manifest `.agents/design` case.
-The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` writes selected skill copies, and `skills update` replaces outdated or missing recorded copies and may add the required shared skills at destinations the installation already uses. `init` prints adoption instructions for the selected mode and installs the selected skill closure only when asked (`--install-skills` or an interactive scope answer); at project scope it leaves `seams-adopt` out, and at global scope it keeps the skill. `reconcile` writes only the file `--manifest-out` names, and `reconcile record` rewrites only `reconcile.lastReconciledRevision` in the manifest.
+The write surface is deliberate and small. `new` creates one new file, and with `--update-index` it also appends one line to the overviews index, the only existing file it may touch. `skills install` writes selected skill copies, and `skills update` replaces outdated copies, adds the foundation skills to folders that already hold seams skills, deletes the old `.agents/seams-skills.json` that earlier releases wrote, and removes a retired copy only when the person agreed. `init` prints adoption instructions for the selected mode and installs the selected skill closure only when asked (`--install-skills` or an interactive scope answer); at project scope it leaves `seams-adopt` out, and at global scope it keeps the skill. `reconcile` writes only the file `--manifest-out` names, and `reconcile record` rewrites only `reconcile.lastReconciledRevision` in the manifest. `upgrade` prints the hand-off and changes no file, and `upgrade record` rewrites only `seamsVersion` in the manifest.
 No command accepts a proposal, edits canon, or edits the body of an existing document.
 Noninteractive calls never open a prompt: `init` runs its interactive setup only at a terminal without a running-inside agent signal, and agent mode never prompts.
 Agent mode installs nothing unless `--install-skills` is given, and `--scope` without it is a usage error.
@@ -95,54 +95,102 @@ A disabled home keeps its conventional default in `Project.paths`, so every read
 Nothing treats `paths.design` or `paths.overviews` as disablable, and `manifestIssues` leaves a `null` value to the schema, which reports the type problem once per key.
 The manifest also holds `reconcile.lastReconciledRevision`, which only `seams reconcile record` advances, and two optional settings for it: `reconcile.defaultBranch`, the local branch a recorded revision must be on, and `reconcile.remote`, the remote whose default branch names that local branch when `defaultBranch` is unset (`origin` by default). `cli/test/config.test.ts` covers the validation, the fallback, and the disabled homes.
 
-## Skill installation: a stable identity and preserved edits
+## Skill installation: judged from the disk, with edits preserved
 
 The npm `skills` library does the writes.
-Everything it cannot do safely is seams' own preflight in `cli/src/skills/install.ts`.
+Everything it cannot do safely is seams' own preflight in `cli/src/skills/install.ts`, and every judgment of an installed copy comes from the disk scan in `cli/src/skills/scan.ts`. seams writes no tracking file: `.agents/seams.json` is the only JSON file seams writes.
+The rules rest on [proposal 0016](../../../.agents/proposals/0016-seams-upgrade.md) and on the principle [Prefer safe to run over self-cleaning](../principles.md#prefer-safe-to-run-over-self-cleaning): a command that gathers several changes under one name changes on its own only files seams wrote and can show are unchanged.
 
 Group membership lives in each skill's `metadata.group` frontmatter, not in a second list of names in the CLI. `listBundledSkills` in `cli/src/skills/bundled.ts` reads that group and validates `metadata.invocation`; `expandSkillGroups` and `GROUP_CLOSURES` in `cli/src/skills/skillGroups.ts` turn the selectable `docs` and `workflow` groups into skill names.
 The `docs` closure contains `foundation` and `docs`; the `workflow` closure contains `foundation` and `workflow`.
-Proposal 0015 retired the `handoff` group.
 Both flags or neither select the complete collection. `installSkills` combines group selections with explicit skill names by union and deduplicates them, while an explicit-skill-only selection remains custom (`cli/test/skills-install.test.ts`). `seams init` and `seams install` expose the two group flags, and `seams skills install` also accepts repeated `--skill` options.
+Every `seams skills` command that takes a skill name accepts it with or without the `seams-` prefix: `canonicalSkillName` in `cli/src/skills/bundled.ts` resolves the name against the known names, and output always shows the full name (`cli/test/skills-install.test.ts`).
+
+### The stamp and the history
 
 - The bundled skills come from the repository's `skills/` directory, copied at build and pack time by `cli/scripts/bundle-skills.mjs` (see `cli/src/skills/bundled.ts`).
-  A CLI running from a source checkout reads the repository copy, so hand edits show up without a rebuild.
+  A CLI running from a source checkout reads a stamped temporary copy of the repository's skills (`stampedSourceSkills` in `cli/src/skills/bundled.ts`), so hand edits show up without a rebuild.
 
-- Seams keeps its own record in `.agents/seams-skills.json` for a project or `~/.agents/seams-skills.json` for the global scope (`cli/src/skills/meta.ts`): for each skill the content hash from `skillFolderHash` in `cli/src/skills/hash.ts`, the skill's own version, the target agents, and the install mode.
-  The library's lock files record only paths, so this record is what gives a copy a stable package identity.
+- Each packaged copy carries its own content hash as `metadata.seams-hash` in its frontmatter. `stampSkill` in `cli/src/skills/hash.ts` writes it, and the bundler calls it on the copies that go into the package; the source skills in `skills/` never carry the line, so a skill edit does not change a line in every branch.
+  The line sits inside `metadata` because the Agent Skills validator rejects other top-level keys, so the last top-level frontmatter key of every skill must be `metadata`, and `stampSkill` throws when it is not, which fails the build. `skillContentHash` is the hash the stamp holds: the folder hash that matches the `skills` library's own (`skillFolderHash`, cross-checked against the library's `computedHash` in `cli/test/skills-install.test.ts`) with the stamp line left out, so a stamped copy and its source hash the same. `cli/test/skills-hash.test.ts` covers the hash and the stamp.
 
-- Before the library is called, seams hashes each existing destination copy.
-  A modified copy is never passed to the library, because the library would silently overwrite it.
-  Install reports it as `skipped (modified)`, and update leaves it for manual reconciliation.
-  A byte-identical copy is `unchanged`.
-  A byte-identical copy that was never recorded is adopted: install and update record its destination in the metadata and write no file.
-  Adoption waits while the skill is recorded at an older hash, because the record holds one hash for all of a skill's destinations and adopting at the bundled hash would relabel the recorded copies as modified.
-  Adoption also waits when no install mode fits the copy's on-disk layout, so an adoption never sets up a later rewrite of the copy: update records the record's own mode, or the first mode under which every adoptable destination of the skill classifies `ok` when there is no record, and skips the adoption with a reason when none fits.
-  Install names a copy it declined to record in the target's reason, so its output matches the metadata.
-  A dry run plans the adoptions the real run would do, applying the same guards and counting a refresh the plan makes as already done (`cli/src/skills/check.ts`).
+- The package ships `cli/skill-hashes.json`, the history of every skill's `skillContentHash` in every earlier release, retired skills included, keyed by version (`readSkillHistory` in `cli/src/skills/history.ts`).
+  It lets seams recognize a copy installed by any earlier release, stamped or not.
+  The current release's hashes are never in the file: seams computes them from the bundle at run time, so a release needs no data change just before it ships.
+  A release's hashes are added after it ships, from its tag (`cli/scripts/skill-hashes.ts record`), by the `record-skill-hashes` job in `.github/workflows/publish.yml`, which opens a pull request.
+  The same script's `check --before <tag>` runs earlier in that workflow and fails a release whose earlier releases the history lacks, so merging that pull request is a step before the next release (`.github/RELEASE.md`, "After the release"; `cli/test/skill-hashes.test.ts`).
 
-- The library is only called with an explicit `agents` array from the supported allowlist in `SUPPORTED_AGENTS`, because with none detected it targets every supported agent and creates their directories.
+### The scan
+
+`scanSkills` in `cli/src/skills/scan.ts` is read-only and reads nothing but skill folders. `skillLocations` lists every folder the `skills` library knows for the scope: it takes each supported agent's skills directory from the library, groups the agents that share a directory into one location with the agents listed, and always includes the canonical `.agents/skills` directory (`cli/test/skills-scan.test.ts`).
+Every `seams-*` folder in a location that holds a `SKILL.md` is one entry, so where skills live, which agents read each folder, and whether a folder is a copy or a symlink (`link: true`) come from the disk.
+A copy that appears at several locations, such as the canonical copy and the symlink an agent reads, is reported at each location.
+A state comes from four facts: the copy's `skillContentHash`, its stamp, the bundled skill's hash (computed, never read from the bundled stamp), and the history.
+The first rule that matches decides:
+
+- `retired`: seams retired the skill (`RETIRED_SKILLS` in `cli/src/skills/scan.ts`), and the entry names the skill that replaced it.
+- `unmanaged`: the package bundles no skill of that name, or the copy has no stamp and matches no release.
+- `ok`: the copy matches the bundled skill.
+- `modified`: the copy has a stamp and its content no longer matches it.
+- `outdated`: the copy matches its stamp or an earlier release in the history, but not the bundled skill, and `fromVersion` names the release it came from.
+
+A copy's `unchanged` flag is true when it matches its stamp or any release, which is how retired copies are told apart from edited ones. `skills check`, `skills list`, and `doctor` report these states, and `seams upgrade` reports them to the agent (`cli/src/commands/skills.ts`, `cli/src/commands/doctor.ts`, `cli/src/commands/upgrade.ts`).
+
+### Install
+
+- seams supports every agent the `skills` library supports, with no list of its own.
+  The library is only called with an explicit `agents` array, because with none detected it targets every supported agent and creates their directories: `--agent` accepts any id from `getSupportedAgents` (`isSupportedAgent` in `cli/src/skills/install.ts`), and without `--agent` the targets are the agents the library detects. `DEFAULT_AGENTS` (claude-code, codex, pi) only names the suggestions in a message and in the `init` prompt (`cli/test/skills-install.test.ts` installs for `cursor` and `windsurf`).
   Telemetry is disabled with `DISABLE_TELEMETRY` before the lazy library import in `library()`.
+
+- Before the library is called, the scan judges each destination copy.
+  An `ok` copy is `unchanged` and is not rewritten, and an `outdated` copy is replaced.
+  A `modified`, `unmanaged`, or `retired` copy is never passed to the library, because the library would silently overwrite it, and install reports it as `skipped (modified)`, `skipped (unmanaged)`, or `skipped (retired)`.
+  A `seams-*` folder the scan did not see, such as one without a `SKILL.md`, counts as modified, because seams cannot show what it is.
+  In symlink mode a real folder at an agent's link path is held to the same rule (`classifyLink`, `classifyExisting`, and `classifyContent` in `cli/src/skills/install.ts`).
+
+- The library keeps its lock file only where one exists: seams passes `lockfile: true` only when `libraryLockPath` in `cli/src/skills/scan.ts` finds `skills-lock.json` in the project, or the library's lock file in the global scope.
+  An installation without one does not gain one, and the lock is the library's own record, not seams'.
 
 - Dry run is the preflight alone: it prints what would be written and changes nothing.
 
-- The metadata is written only after the library resolves, so an interrupted write never looks like a successful install: `skills check` reports the destination as `missing` when the copy is absent, or as `modified` when a partial copy differs from the record. `skills update` repairs the `missing` copies.
-  A `modified` copy needs manual reconciliation, because update cannot tell a partial copy from a user's edit.
+- seams writes nothing besides the library's copies, so an interrupted install leaves no record that disagrees with the disk, and the next scan judges whatever is there.
+  A target that fails does not stop the run and is reported `failed`; the files it left are judged by the next scan (`cli/test/skills-install.test.ts`, "a failed target").
 
-The schema version 1 metadata has an optional `groups` field alongside the per-skill records (`SkillsMeta` in `cli/src/skills/meta.ts`).
-A fresh full installation records `docs` and `workflow`, a single-group installation records that group, and an explicit-skill-only installation records an empty list.
-Absence marks a pre-group installation, which remains compatible with the legacy full selection. `mergeRecordedGroups` in `cli/src/skills/install.ts` unions later selections with the recorded groups because installation only adds skills; it never removes an unselected or previously installed skill (`cli/test/skills-meta.test.ts` and `cli/test/skills-install.test.ts`).
+### Update
 
-`skills check` classifies every recorded destination through an explicit table in `cli/src/skills/check.ts`: `ok`, `modified`, `missing`, `unmanaged`, `adoptable`, `outdated`, or `divergent`.
-An unmanaged copy splits in two against the running bundle: a copy byte-identical to the bundled copy of the same name is `adoptable`, check reports it as its own state and never counts it in doctor's manual-reconciliation warning, and install and update adopt it by recording its destination in the metadata without writing files; a copy that differs keeps the manual reconciliation path, with the note that the hash cannot distinguish an older version from a local edit. `skills update` replaces only `outdated` and `missing` copies, exactly the ones that are absent or still byte-identical to what seams last wrote, so no user edit can be lost.
-Deleting files is not part of its normal operation: it removes only an unmodified copy of a retired skill, and only when the user agreed (see "Maintenance cautions"). `cli/test/skills-install.test.ts` and `cli/test/skills-check.test.ts` cover modified copies, adoption, dry runs, interrupted writes, and updates between package versions.
+`updateSkills` in `cli/src/skills/check.ts` works from the scan.
+It makes changes on its own only to copies it can show are unchanged.
+It keeps no record of which groups were selected: it works from the seams skills already on disk, so it adds only the foundation skills and never a group the person did not install.
+For each location that holds a copy of a bundled skill or of a retired one, it does five things (`cli/test/skills-check.test.ts`, "skills update on the disk scan"):
 
-Update works from the recorded skill copies rather than inferring a new installation from `groups`, and it leaves the field unchanged.
-That preserves a fresh documentation-only, workflow-only, complete, or explicit selection without installing other skills from an unselected group.
-The required shared skills are the exception: they are the bundled foundation skills except `seams-adopt`, which runs once and a project-scope install leaves out (`requiredSharedSkills` in `cli/src/skills/check.ts`).
-When any skill records exist but one of them has none, `updateSkills` calls `planRequiredBackfill` to add only that skill.
-The backfill uses existing recorded agents and one install mode, never detects a new agent or invents a destination, adopts a byte-identical copy without writing it, and leaves a modified or divergent copy for manual reconciliation.
-An installation with no recorded skills gains nothing, and a pre-group metadata file keeps its absent `groups` field (`cli/test/skills-check.test.ts`).
+- It refreshes each `outdated` copy, one agent and one skill at a time through the library, in the mode the copy already has.
+  A symlink that points at a scanned copy is refreshed through that copy, once.
+- It adds the foundation skills the folder lacks, except `seams-adopt`, which runs once, in the mode most of the folder's copies use (`requiredSharedSkills`).
+  It never detects a new agent or location.
+- It names, without installing, each bundled skill the folder lacks when another skill of the same group is there, with the command that installs it (`AbsentSkill`); update never brings back a deleted skill.
+- It leaves `modified` and `unmanaged` copies untouched and lists them as kept.
+- It handles each retired copy per folder, as described next, and deletes the old `.agents/seams-skills.json` (or the global one) when it exists, naming the deletion in its report.
+  The old file holds none of the person's work, because seams wrote it.
+
+A retired copy belongs to a folder, and a folder is read by every agent that uses its location, including the agents of symlinks that point at it.
+Update therefore never deletes a retired copy for one agent alone, and every question and report names the folder and all of its agents.
+The `skills update` command asks about each retired copy, once per folder, only at a terminal with no agent signal, never in a dry run or with `--json` or `--agent` (`askToRemoveRetired` in `cli/src/commands/skills.ts`).
+The questions come from a dry run, so the question and the write share one account of what is retired, and the answer defaults to no. The agreed removals reach `updateSkills` as `removeRetired`, and anything else is reported with the command that removes it.
+A retired copy that no longer matches what seams wrote is kept, with a note naming its replacement.
+When the library's lock file exists, a removal goes through the library's `removeSkills`, so the lock stays current, in one call per skill that names every agent that reads the folders being removed, because the library decides by agent.
+Otherwise update deletes the folder and the links to it.
+If the person agrees to only one of a skill's two folders, the library may refuse, and update reports `failed` and leaves the folder (`cli/test/skills-check.test.ts`, "update and retired skills").
+
+## Upgrading a project to a new release
+
+`seams upgrade` is the hand-off for a project that moves to a new seams release, the way `seams init` is the hand-off for a new project. `skills update` is to `seams upgrade` what `skills install` is to `seams init`: update does the mechanical repair, and upgrade hands an agent the steps that need the operator's judgment. `seams upgrade` changes no file.
+It collects an `UpgradeState` in `cli/src/commands/upgrade.ts`: the manifest's recorded `seamsVersion`, the running version, the disk scan of both scopes, the old tracking files that still exist, and the changelog sections between the recorded and running releases (`readChangelogSections` in `cli/src/upgrade/changelog.ts`, which skips `Unreleased`). `upgradeInstructions` in `cli/src/upgrade/handoff.ts` prints the hand-off from that state, with each step present only when the state calls for it, and `--json` adds the state.
+The hand-off tells the agent to ask before it deletes or replaces anything, so every write happens in the agent's session and the operator sees it.
+It needs a manifest and refuses without one (`cli/test/upgrade.test.ts`).
+
+`seams upgrade record` moves `seamsVersion` to the running release, and only when the agent finishes the hand-off and the operator confirms. `skills update` never moves it, so an interrupted upgrade starts again from the release still recorded and the hand-off still knows which changelog sections apply.
+The changelog is `cli/CHANGELOG.md`, shipped in the package, with migration notes first in each section; `.github/RELEASE.md` says how a release uses it.
+Version order comes from `compareSkillVersions` in `cli/src/skills/history.ts`, so the hand-off and the hash history agree on which release is newer.
 
 ## What each command refuses to do
 
@@ -170,20 +218,22 @@ An installation with no recorded skills gains nothing, and a pre-group metadata 
   The human handoff asks the operator to tell the agent they started with `seams init`.
   In either handoff, `seams-adopt` uses that context to introduce the CLI in `AGENTS.md`, with examples of the document commands and a pointer to `seams quickstart`.
   Adoption that starts with the skill alone adds no CLI pointer. `cli/test/init.test.ts` covers both scopes, every selection, the dry runs, and the handoff text.
-- `skills install` and `skills update` always pass an explicit agent selection, from `--agent` or from detection, and never overwrite a modified, unmanaged, or divergent copy.
-  Installation never removes an unselected or previously installed skill, and update never adds an unselected group.
-  Deleting files is not part of update's normal operation; it happens only to an unmodified copy of a retired skill, and only when the user agreed.
+- `skills install` and `skills update` always pass an explicit agent selection to the library, from `--agent`, from detection, or, for update, from the agents that read each folder, and never overwrite a modified or unmanaged copy.
+  Installation never removes an unselected or previously installed skill, and update never adds a skill other than the foundation skills a folder lacks: it only names the others.
+  Deleting files is not part of update's normal operation; it happens only to the old `.agents/seams-skills.json`, which seams wrote, and to an unchanged copy of a retired skill, and only when the user agreed.
+- `skills update` never moves `seamsVersion` and never runs from `seams upgrade`.
+- `upgrade` never changes a file: it prints the hand-off, and with `--json` the state, and it refuses without a manifest (`cli/src/commands/upgrade.ts`).
+- `upgrade record` changes only `seamsVersion` in the manifest, leaves the manifest's other fields as they were, changes nothing when the running release is already recorded, and refuses a manifest that records a newer release than the running one (`cli/test/upgrade.test.ts`).
 
 ## Maintenance cautions
 
-The safety rules above rest on the accepted proposal and on the spike that verified the `skills` library at version 1.9 (`skills` is pinned to `^1.9.0`).
-The library's placement knowledge is trusted only for the allowlisted agents, so extending the allowlist needs the placement re-verified first.
+The safety rules above rest on [proposal 0016](../../../.agents/proposals/0016-seams-upgrade.md), on the principle [Prefer safe to run over self-cleaning](../principles.md#prefer-safe-to-run-over-self-cleaning), and on the spike that verified the `skills` library at version 1.9 (`skills` is pinned to `^1.9.0`). `scanSkills` finds installations from the library's own list of agents and skills directories, so a new library version that adds an agent needs no change here, but a version that changes where an agent reads skills or how it removes them needs the scan and the removal path in `cli/src/skills/check.ts` checked again.
+Keep `cli/skill-hashes.json` current: it must hold every release's hashes, because the history is how seams names the release a copy came from (`fromVersion`) and recognizes a copy that carries no stamp, and a release missing from it leaves such a copy `unmanaged`, which update never touches.
+The publish workflow's pull request adds each release's hashes after it ships, and `check --before` fails the next release while one is missing (`.github/RELEASE.md`).
 A new bundled skill needs a known `metadata.group` and a valid `metadata.invocation`: group expansion rejects a missing or unknown group, and bundle reading rejects a missing or unknown invocation.
+Its frontmatter must end with its `metadata` block, or the bundler's stamp fails the build.
 Changing a group changes every installation closure that includes it, so the selection and update tests must change with that intent.
-Update must not become a general mechanism for installing every unrecorded skill in a selected group; its only additive repair is the required shared skills backfill described above.
-A skill seams retired (`RETIRED_SKILLS` in `cli/src/skills/check.ts`) is no longer bundled, so update never refreshes a copy of it.
-Update removes an unmodified recorded copy only when the caller passes the skill in `removeRetired`, dropping the agent from the record and the record once no agent is left; a shared symlink-mode folder goes only with the last agent.
-The `skills update` command fills `removeRetired` by asking once per retired skill, only at a terminal with no agent signal, never in a dry run or with `--json` or `--agent`.
-Otherwise every unmodified copy is reported with the command that removes it, and a modified copy is kept for manual reconciliation with a note naming its replacement (`cli/test/skills-check.test.ts`, "update and retired skills").
+Update must not become a general mechanism for installing every missing skill in a group; its only additive repair is the foundation skills described above, and it names the rest.
+Retiring a skill means adding it to `RETIRED_SKILLS` in `cli/src/skills/scan.ts` with what replaced it, so a copy is reported as `retired` and update never refreshes it. `cli/test/skills-check.test.ts` ("update and retired skills") covers the removal paths.
 The JSON envelope is stable for consumers, so payload fields change deliberately.
 The package tests in `cli/test/package.test.ts` pack the tarball, install it into a temporary project, and exercise the agent and interactive setup modes, so the tarball's contents are part of the checks.
