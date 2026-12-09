@@ -40,7 +40,7 @@
           "type": ["string", "null"],
           "description": "The revision a review of the records last reached, recorded by `seams reconcile record`."
         },
-        "mainBranch": {
+        "defaultBranch": {
           "type": "string",
           "minLength": 1,
           "description": "The local branch a recorded revision must be on. Without it, `seams reconcile record` uses the local branch named by the remote's default branch."
@@ -48,7 +48,7 @@
         "remote": {
           "type": "string",
           "minLength": 1,
-          "description": "The remote whose default branch names the main branch when `mainBranch` is not set. Defaults to `origin`."
+          "description": "The remote whose default branch names the local branch to use when `defaultBranch` is not set. Defaults to `origin`."
         }
       }
     }

@@ -37,7 +37,7 @@ Write `.agents/seams.json` exactly in this shape, with the chosen paths:
   Documentation-only and complete adoption use the chosen homes instead of `null`.
 - Set `seamsVersion` to the installed package version when the CLI is available, e.g. from `seams --version`; otherwise leave `0.1.0`.
 - Leave `reconcile.lastReconciledRevision` as `null`. `seams reconcile record` sets it after a review of the records.
-- Add `reconcile.mainBranch` only when recorded revisions must be on a local branch other than the one the remote's default branch names, and `reconcile.remote` only when that remote isn't `origin`.
+- Add `reconcile.defaultBranch` only when recorded revisions must be on a local branch other than the one the remote's default branch names, and `reconcile.remote` only when that remote isn't `origin`.
 - Keep the `$schema` URL as written; editors use it.
 
 The manifest must name any home that differs from the default layout.

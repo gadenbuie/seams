@@ -20,8 +20,8 @@
  *
  * `seams reconcile record <revision>` is the one write: it records how far a
  * review of the records reached, as `reconcile.lastReconciledRevision`. It
- * refuses a revision that is not on the local main branch (the manifest's
- * `reconcile.mainBranch`, or the local branch named by the default branch of
+ * refuses a revision that is not on the local default branch (the manifest's
+ * `reconcile.defaultBranch`, or the local branch named by the default branch of
  * the remote in `reconcile.remote`, `origin` when unset) and one that does
  * not come after the revision already recorded.
  *
@@ -439,11 +439,11 @@ function isAncestor(
 
 /**
  * The local branch a recorded revision must be on: the manifest's
- * `reconcile.mainBranch`, or the local branch named by the default branch of
+ * `reconcile.defaultBranch`, or the local branch named by the default branch of
  * the remote in `reconcile.remote` (`origin` when unset).
  */
-function mainBranch(project: Project): { branch?: string; error?: string } {
-  const configured = project.manifest?.reconcile?.mainBranch;
+function defaultBranch(project: Project): { branch?: string; error?: string } {
+  const configured = project.manifest?.reconcile?.defaultBranch;
   if (typeof configured === "string") return { branch: configured };
   const remote = project.manifest?.reconcile?.remote ?? "origin";
   const result = git(project, ["symbolic-ref", "--quiet", "--short", `refs/remotes/${remote}/HEAD`]);
@@ -453,8 +453,8 @@ function mainBranch(project: Project): { branch?: string; error?: string } {
   }
   return {
     error:
-      `Cannot tell the main branch: the remote '${remote}' has no default branch. ` +
-      `Set reconcile.mainBranch or reconcile.remote in ${MANIFEST_REPO_PATH}, or run 'git remote set-head ${remote} --auto'.`,
+      `Cannot tell the default branch: the remote '${remote}' has no default branch. ` +
+      `Set reconcile.defaultBranch or reconcile.remote in ${MANIFEST_REPO_PATH}, or run 'git remote set-head ${remote} --auto'.`,
   };
 }
 
@@ -490,26 +490,26 @@ function runRecord(ctx: CommandContext, args: string[]): number {
     return 1;
   }
 
-  const main = mainBranch(project);
-  if (main.error !== undefined) {
-    process.stderr.write(`${main.error}\n`);
+  const target = defaultBranch(project);
+  if (target.error !== undefined) {
+    process.stderr.write(`${target.error}\n`);
     return 1;
   }
-  const mainCommit = commitOf(project, `refs/heads/${main.branch!}`);
-  if (mainCommit === undefined) {
+  const defaultCommit = commitOf(project, `refs/heads/${target.branch!}`);
+  if (defaultCommit === undefined) {
     process.stderr.write(
-      `There is no local branch ${main.branch}; check it out, or set reconcile.mainBranch in ${MANIFEST_REPO_PATH}.\n`,
+      `There is no local branch ${target.branch}; check it out, or set reconcile.defaultBranch in ${MANIFEST_REPO_PATH}.\n`,
     );
     return 1;
   }
-  const onMain = isAncestor(project, revision, mainCommit);
-  if (onMain.error !== undefined) {
-    process.stderr.write(`${onMain.error}\n`);
+  const onDefault = isAncestor(project, revision, defaultCommit);
+  if (onDefault.error !== undefined) {
+    process.stderr.write(`${onDefault.error}\n`);
     return 1;
   }
-  if (!onMain.yes) {
+  if (!onDefault.yes) {
     process.stderr.write(
-      `Revision ${requested} (${revision}) is not on the main branch ${main.branch}; nothing was recorded.\n`,
+      `Revision ${requested} (${revision}) is not on the default branch ${target.branch}; nothing was recorded.\n`,
     );
     return 1;
   }
@@ -522,14 +522,14 @@ function runRecord(ctx: CommandContext, args: string[]): number {
       process.stderr.write(`${missingRecordedRevision(project, previous)}\n`);
       return 1;
     }
-    const kept = isAncestor(project, previousCommit, mainCommit);
+    const kept = isAncestor(project, previousCommit, defaultCommit);
     if (kept.error !== undefined) {
       process.stderr.write(`${kept.error}\n`);
       return 1;
     }
     if (!kept.yes) {
       process.stderr.write(
-        `The recorded revision ${previous} is no longer in the history of ${main.branch}, so the branch may have been rewritten. ` +
+        `The recorded revision ${previous} is no longer in the history of ${target.branch}, so the branch may have been rewritten. ` +
           `Correct reconcile.lastReconciledRevision in ${MANIFEST_REPO_PATH} by hand; nothing was recorded.\n`,
       );
       return 1;
@@ -571,7 +571,7 @@ function runRecord(ctx: CommandContext, args: string[]): number {
         requested,
         revision,
         previous,
-        mainBranch: main.branch,
+        defaultBranch: target.branch,
         changed,
       }),
     );

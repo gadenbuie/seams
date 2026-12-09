@@ -650,7 +650,7 @@ function recordedRevision(cwd: string): unknown {
 }
 
 describe("seams reconcile record", () => {
-  it("records a revision on the main branch and changes nothing else in the manifest", () => {
+  it("records a revision on the default branch and changes nothing else in the manifest", () => {
     const cwd = recordRepo();
     const file = path.join(cwd, ".agents", "seams.json");
     const before = JSON.parse(readFileSync(file, "utf8"));
@@ -671,11 +671,11 @@ describe("seams reconcile record", () => {
     assert.equal(json.command, "reconcile record");
     assert.equal(json.revision, gitIn(cwd, ["rev-parse", "HEAD"]));
     assert.equal(json.previous, null);
-    assert.equal(json.mainBranch, "main");
+    assert.equal(json.defaultBranch, "main");
     assert.equal(json.changed, true);
   });
 
-  it("refuses a revision that is not on the main branch", () => {
+  it("refuses a revision that is not on the default branch", () => {
     const cwd = recordRepo();
     gitIn(cwd, ["switch", "-q", "-c", "side"]);
     writeFileSync(path.join(cwd, "side.txt"), "side\n");
@@ -683,7 +683,7 @@ describe("seams reconcile record", () => {
 
     const result = run(["reconcile", "record", "side"], cwd);
     assert.equal(result.status, 1);
-    assert.ok(result.stderr.includes("is not on the main branch main"), result.stderr);
+    assert.ok(result.stderr.includes("is not on the default branch main"), result.stderr);
     assert.equal(recordedRevision(cwd), null);
   });
 
@@ -710,12 +710,12 @@ describe("seams reconcile record", () => {
     assert.equal(readFileSync(file, "utf8"), before);
   });
 
-  it("uses the manifest's mainBranch instead of the remote's default branch", () => {
+  it("uses the manifest's defaultBranch instead of the remote's default branch", () => {
     const cwd = gitRepo();
     commitMore(cwd, "tidy");
     const file = path.join(cwd, ".agents", "seams.json");
     const manifest = JSON.parse(readFileSync(file, "utf8"));
-    manifest.reconcile.mainBranch = "trunk";
+    manifest.reconcile.defaultBranch = "trunk";
     writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
     gitIn(cwd, ["branch", "trunk", "HEAD~1"]);
 
@@ -725,12 +725,12 @@ describe("seams reconcile record", () => {
     assert.equal(recordedRevision(cwd), gitIn(cwd, ["rev-parse", "HEAD~1"]));
   });
 
-  it("exits 1 and records nothing when it cannot tell the main branch", () => {
+  it("exits 1 and records nothing when it cannot tell the default branch", () => {
     const cwd = gitRepo();
     commitMore(cwd, "tidy");
     const result = run(["reconcile", "record", "HEAD"], cwd);
     assert.equal(result.status, 1);
-    assert.ok(result.stderr.includes("Cannot tell the main branch"), result.stderr);
+    assert.ok(result.stderr.includes("Cannot tell the default branch"), result.stderr);
     assert.equal(recordedRevision(cwd), null);
   });
 

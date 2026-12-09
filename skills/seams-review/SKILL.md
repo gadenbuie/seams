@@ -104,5 +104,5 @@ seams reconcile record <revision>
 ```
 
 The revision marks what was reviewed, not what was fixed.
-The command refuses a revision that isn't on the main branch, or one that comes before the revision already recorded.
-Don't record a revision after reviewing only a change that hasn't landed on the main branch.
+The command refuses a revision that isn't on the default branch, or one that comes before the revision already recorded.
+Don't record a revision after reviewing only a change that hasn't landed on the default branch.
