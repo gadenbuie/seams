@@ -15,7 +15,7 @@ Accepted on 2026-12-09.
 ## Summary
 
 A new `seams upgrade` command prints a hand-off that walks an agent and the operator through moving a project to the running seams release, the way `seams init` does for a new project, and a changelog with migration notes supplies what changed.
-Each bundled skill carries a content hash in its own frontmatter, so seams can tell an unchanged copy from a modified, outdated, or retired one without a tracking file. `.agents/seams.json` becomes the only JSON file seams writes.
+Each bundled skill carries a content hash in its own frontmatter, and the package carries a history of earlier releases' hashes, so seams can tell an unchanged copy from a modified, outdated, or retired one without a tracking file, in any agent's skill folder. `.agents/seams.json` becomes the only JSON file seams writes.
 A principle records when a seams command may delete a person's files.
 
 ## Motivation
@@ -62,24 +62,34 @@ The seams record lists each skill with the agents installed for it, while agents
 - Each skill carries its own content hash in its frontmatter, as `metadata.seams-hash`.
   - The hash covers that one skill's folder, its `SKILL.md`, references, and assets, with the algorithm in `cli/src/skills/hash.ts`, and with the hash line itself left out.
   - `cli/scripts/bundle-skills.mjs` writes the line at bundle time into the copies that go into the package.
-    The source skills in `skills/` don't carry it, and a copy made straight from the repository has none, so seams sees it as unmanaged, as it does today.
+    The source skills in `skills/` don't carry it.
   - The line goes inside `metadata`, because the Agent Skills validator rejects any other top-level key.
     Every seams skill ends its frontmatter with its `metadata` block, so the bundler writes the line just before the closing `---`, and the build fails if a skill's `metadata` block isn't last.
-- An installed copy's state comes from its own hash and the bundled skill's:
-  - **modified:** its content no longer matches its own hash;
-  - **outdated:** it matches its own hash, but not the bundled skill's;
-  - **ok:** it matches both;
+- The package carries a history of every skill's hash in every earlier release, in `cli/skill-hashes.json`, keyed by version.
+  - The current release's hashes are computed at bundle time and are not in the history, so a release needs no data change just before it ships.
+  - After a release, the history gains that release's hashes, computed from the tag that reached npm.
+    This should happen soon after the release, and must happen before the next one.
+  - A release check fails when the history lacks a release tagged before the one being published, so no release ships without it.
+  - The history starts with 0.1.0 to 0.3.1, computed once from their tags.
+- An installed copy's state comes from its own content hash, its stamp, the bundled skill, and the history:
+  - **modified:** it has a stamp, and its content no longer matches it;
+  - **ok:** its content matches the bundled skill;
+  - **outdated:** its content matches its stamp or an earlier release in the history, but not the bundled skill, so seams knows which release it came from;
   - **retired:** seams no longer bundles the skill;
-  - **unmanaged:** it has no hash line.
-- Where the skills live, which agents use them, and whether a folder is a copy or a symlink come from the disk: the agents' skill directories and what is in them.
+  - **unmanaged:** it has no stamp and matches no release, e.g., a copy installed from GitHub between releases, or one edited before stamps existed.
+- seams looks for skills in every skill folder the `skills` library knows, at project and global scope: any `seams-*` folder that holds a `SKILL.md`.
+  Where the skills live, which agents use each folder, and whether a folder is a copy or a symlink come from the disk.
+- seams supports every agent the `skills` library supports, with no allowlist of its own: anywhere `npx skills` installs skills, seams installs, checks, and updates them.
+- When a folder lacks a bundled skill whose group has at least one skill in that folder, update's report says so, with the command that installs it, e.g., "seams-plan is not installed here; add it with `seams skills install --skill plan`".
+  Update never brings back a deleted skill on its own, except the foundation skills it adds where other seams skills live.
 - What the tracking file did, and what replaces it:
   - the hash of what seams wrote: the line in the copy itself;
   - the agents and destinations: the skill directories on disk;
   - the install mode: a symlink or a folder on disk;
   - the selected groups: update works from the seams skills already on disk and adds only missing foundation skills, so it needs no record of the selection;
   - the package version: not needed to judge a copy, and the manifest's `seamsVersion` records the release.
-- Existing installations move off the old file through `skills update`, once.
-  A copy that matches its recorded hash is replaced by a stamped copy, any other copy is reported as modified, and then update deletes `.agents/seams-skills.json`, which seams wrote and which holds none of the person's work, and lists the deletion in its report.
+- Existing installations need no special migration: the history recognizes copies installed by earlier releases, so update refreshes them like any outdated copy.
+  Update deletes `.agents/seams-skills.json`, which seams wrote and which holds none of the person's work, and lists the deletion in its report.
   The release's migration notes say what happened.
 
 ### Retired copies
@@ -90,6 +100,11 @@ The seams record lists each skill with the agents installed for it, while agents
 - `skills check` and `doctor` report an unmodified retired copy as its own state, `retired`, naming the skill that replaced it.
 - No special removal command: with no tracking file, removing a retired copy is deleting its folder, and when the library's lock file exists, the library's own removal keeps the lock current.
 - An agent may delete a retired copy once the operator agrees.
+
+### Skill names without the prefix
+
+- By the operator's direct request, every `seams skills` command that takes a skill name accepts it with or without the `seams-` prefix, e.g., `seams skills get adopt`.
+  Output always shows the full name.
 
 ### A principle about changing the person's files
 
@@ -106,6 +121,9 @@ The seams record lists each skill with the agents installed for it, while agents
 - **Moving the skill records into `.agents/seams.json`.** A global installation has no project manifest, so it would still need a file of its own.
 - **Writing the hash line in the source skills, or into each copy at install time.** In the source, every skill edit would change the line and branches would conflict on it; at install time, seams would edit files it had just installed, and copies from other tools would have none.
 - **A top-level frontmatter key for the hash.** The Agent Skills validator rejects keys outside `name`, `description`, `license`, `compatibility`, `metadata`, and `allowed-tools`.
+- **Adding the current release's hashes to the history just before the release.** A release would need a data change right before it ships; computing them at bundle time avoids that.
+- **Migrating through the old tracking file.** The history recognizes copies from earlier releases, so the old file's recorded hashes aren't needed.
+- **Keeping seams to three agents.** Skills work the same in every folder the library knows, and the library already knows where each agent reads them.
 - **A separate migration-notes file beside a human changelog.** One changelog for everyone, with migration notes in it, is written once per release.
 - **`skills update` dropping its prompt for retired copies.** Asking the person at a terminal is useful, and it doesn't make update decide anything on its own.
 - **`seams upgrade` running `skills update` itself.** Every write then happens in the agent's session, where the operator can see it.
@@ -135,11 +153,13 @@ Add this section to `docs/design/principles.md`, after "Keep tools focused on in
 Acceptance selects these outcomes:
 
 - The bundler stamps `metadata.seams-hash` into each bundled skill, and fails when a skill's `metadata` block isn't the last part of its frontmatter.
-- `skills install`, `skills update`, `skills check`, and `doctor` judge copies by their own hash and the bundled one, find installations on disk, and write no tracking file.
+- The package ships `cli/skill-hashes.json` with the hashes of 0.1.0 to 0.3.1, a script records a released tag's hashes, and the publish workflow fails when the history lacks an earlier release.
+- `skills install`, `skills update`, `skills check`, `skills list`, and `doctor` judge copies by their content, stamp, the bundled skill, and the history, find installations in every folder the library knows, support every agent the library supports, and write no tracking file.
   They pass `lockfile: true` to the library only when its lock file exists.
 - `skills update` refreshes ok and outdated copies, adds missing foundation skills except `seams-adopt` at locations that already hold seams skills, and handles retired copies by location: at a terminal it asks, naming the location and the agents that use it, and otherwise it reports them.
   When the library's lock file exists, removal goes through the library so the lock stays current.
-- `skills update` migrates an existing installation off `.agents/seams-skills.json` once, as agreed, and reports what it did.
+- `skills update` refreshes copies from earlier releases, deletes `.agents/seams-skills.json`, reports both, and names skills absent from a folder whose group is installed there.
+- Every `seams skills` command accepts skill names with or without the `seams-` prefix.
 - `skills check` and `doctor` report `retired` copies with the skill that replaced each one.
 - `seams upgrade` prints the hand-off and, with `--json`, the state an agent acts on, and changes no files.
 - `seams upgrade record` moves `seamsVersion` in the manifest to the running release.
