@@ -559,7 +559,7 @@ The command `seams doctor` reports the same states.
 
 `seams skills update` refreshes outdated copies, and it changes only copies seams can show are unchanged since it wrote them.
 It leaves modified and unmanaged copies for you to reconcile and lists them.
-When a folder that holds seams skills lacks a shared foundation skill other than `seams-adopt`, update installs it there, unless that would replace a copy of it you changed in the shared `.agents/skills` folder, and then it names the skill like any other it didn't install.
+When a folder that holds seams skills lacks a shared foundation skill other than `seams-adopt`, update installs it there, unless that would replace a copy of it seams can't show is unchanged in the shared `.agents/skills` folder, and then it names the skill like any other it didn't install.
 When a folder lacks another skill of a group that is installed there, update names the skill and the command that installs it, and it never brings back a skill you deleted.
 Earlier releases kept a file named `seams-skills.json`.
 Update deletes it if it finds one and says so, because seams wrote it and it holds none of your work.

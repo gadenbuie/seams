@@ -67,6 +67,7 @@ export function upgradeInstructions(state: UpgradeState): string {
   const retired = inState("retired");
   const unmanaged = inState("unmanaged");
   const globalCopies = state.skills.global.length > 0;
+  const globalRetired = state.skills.global.some((entry) => entry.state === "retired");
 
   const steps: Step[] = [];
 
@@ -133,7 +134,9 @@ export function upgradeInstructions(state: UpgradeState): string {
         ),
         "To remove one, delete only the folders the operator agreed to, and the links to them.",
         "Do not run `npx skills remove`: it clears the skill for every agent, including folders the operator wants to keep.",
-        "Then run `seams skills check` to confirm the removed folders are gone and every folder the operator kept is still there.",
+        "Then run `seams skills check`" +
+          (globalRetired ? ", and `seams skills check --scope global` for the global copies" : "") +
+          " to confirm the removed folders are gone and every folder the operator kept is still there.",
       ],
     });
   }
