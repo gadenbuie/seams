@@ -38,6 +38,8 @@ The last note lists what to check in the project's own files.
 - **Check the project's own files**.
   - Replace any mention of `seams-reconcile`, `seams-document`, or `seams-shape` in `AGENTS.md`, the guide, or other documents with the skill that replaced it.
   - Leave `.agents/seams-skills.json` to `seams skills update`, which deletes it.
+  - If `skills-lock.json` lists only seams skills, you may remove it too, because the skills commands judge installed copies from the disk.
+    It does record which agent installed each skill, so keeping it is also fine.
 
 ### Changes
 
