@@ -179,7 +179,8 @@ The `skills update` command asks about each retired copy, once per folder, only 
 The questions come from a dry run, so the question and the write share one account of what is retired, and the answer defaults to no. The agreed removals reach `updateSkills` as `removeRetired`, and anything else is reported with the command that removes it.
 A retired copy that no longer matches what seams wrote is kept, with a note naming its replacement.
 When the library's lock file exists, a removal goes through the library's `removeSkills`, so the lock stays current, in one call per skill that names every agent that reads the folders being removed, because the library decides by agent.
-The library also deletes the shared `.agents/skills` folder once no detected agent has an install path for the skill, even when that folder holds a modified retired copy that update just kept, or one the person declined to remove. Update takes the library path only when the shared folder is absent or one of the folders agreed to, and no other copy of the skill is read by an agent the call names.
+The library also deletes the shared `.agents/skills` folder once no detected agent has an install path for the skill, even when that folder holds a modified retired copy that update just kept, or one the person declined to remove.
+Update takes the library path only when the shared folder is absent or one of the folders agreed to, and no other copy of the skill is read by an agent the call names.
 Otherwise update deletes the agreed folders and the links to them directly, and the lock entry stays.
 After either kind of removal update checks that every copy it kept or the person declined is still there, and reports `failed` if one is gone.
 If the person agrees to only one of a skill's two folders, the library may refuse, and update reports `failed` and leaves the folder (`cli/test/skills-check.test.ts`, "update and retired skills").
