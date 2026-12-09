@@ -24,7 +24,7 @@ import { parseArgs } from "node:util";
 import os from "node:os";
 import path from "node:path";
 import { bundledSkillsDir, canonicalSkillName, listBundledSkills, readBundledSkill, shortSkillName } from "../skills/bundled.ts";
-import { RETIRED_SKILLS, updateSkills } from "../skills/check.ts";
+import { checkSkills, RETIRED_SKILLS, updateSkills } from "../skills/check.ts";
 import type { CheckEntry, RetiredCopy, UpdateTarget } from "../skills/check.ts";
 import { UnknownAgentError, scanSkills } from "../skills/scan.ts";
 import type { ScanEntry } from "../skills/scan.ts";
