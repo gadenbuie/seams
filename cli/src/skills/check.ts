@@ -63,8 +63,9 @@
  * `modified`, `unmanaged`, and
  * `divergent` copies are never passed to the library (it would silently
  * overwrite them; spike-verified); they are reported for manual
- * reconciliation with the paths of both versions. Update never deletes
- * files. Seams metadata is rewritten only after the library resolves, so a
+ * reconciliation with the paths of both versions. Deleting files is not
+ * part of a normal update; it happens only to an unmodified copy of a
+ * retired skill, and only when the user agreed. Seams metadata is rewritten only after the library resolves, so a
  * partial write surfaces as `modified` or `missing` on the next check.
  */
 import { existsSync, readdirSync, realpathSync, rmSync } from "node:fs";
@@ -814,7 +815,9 @@ async function planRequiredBackfill(
  * An installation with recorded skills but no record for a required shared
  * skill gains that skill at destinations its records already use; nothing
  * else is added and the recorded selection is never changed.
- * Nothing is deleted. With `dryRun`, nothing is written at all, and the plan
+ * Deleting files is not part of a normal update: only an unmodified copy of
+ * a retired skill named in `removeRetired`, which the user agreed to, is
+ * removed. With `dryRun`, nothing is written at all, and the plan
  * applies the same adoption guards the real run does.
  */
 export async function updateSkills(options: UpdateOptions): Promise<UpdateReport> {

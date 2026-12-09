@@ -135,7 +135,7 @@ Absence marks a pre-group installation, which remains compatible with the legacy
 
 `skills check` classifies every recorded destination through an explicit table in `cli/src/skills/check.ts`: `ok`, `modified`, `missing`, `unmanaged`, `adoptable`, `outdated`, or `divergent`.
 An unmanaged copy splits in two against the running bundle: a copy byte-identical to the bundled copy of the same name is `adoptable`, check reports it as its own state and never counts it in doctor's manual-reconciliation warning, and install and update adopt it by recording its destination in the metadata without writing files; a copy that differs keeps the manual reconciliation path, with the note that the hash cannot distinguish an older version from a local edit. `skills update` replaces only `outdated` and `missing` copies, exactly the ones that are absent or still byte-identical to what seams last wrote, so no user edit can be lost.
-It never deletes a file. `cli/test/skills-install.test.ts` and `cli/test/skills-check.test.ts` cover modified copies, adoption, dry runs, interrupted writes, and updates between package versions.
+Deleting files is not part of its normal operation: it removes only an unmodified copy of a retired skill, and only when the user agreed (see "Maintenance cautions"). `cli/test/skills-install.test.ts` and `cli/test/skills-check.test.ts` cover modified copies, adoption, dry runs, interrupted writes, and updates between package versions.
 
 Update works from the recorded skill copies rather than inferring a new installation from `groups`, and it leaves the field unchanged.
 That preserves a fresh documentation-only, workflow-only, complete, or explicit selection without installing other skills from an unselected group.
@@ -171,7 +171,8 @@ An installation with no recorded skills gains nothing, and a pre-group metadata 
   In either handoff, `seams-adopt` uses that context to introduce the CLI in `AGENTS.md`, with examples of the document commands and a pointer to `seams quickstart`.
   Adoption that starts with the skill alone adds no CLI pointer. `cli/test/init.test.ts` covers both scopes, every selection, the dry runs, and the handoff text.
 - `skills install` and `skills update` always pass an explicit agent selection, from `--agent` or from detection, and never overwrite a modified, unmanaged, or divergent copy.
-  Installation never removes an unselected or previously installed skill, and update never deletes a file or adds an unselected group.
+  Installation never removes an unselected or previously installed skill, and update never adds an unselected group.
+  Deleting files is not part of update's normal operation; it happens only to an unmodified copy of a retired skill, and only when the user agreed.
 
 ## Maintenance cautions
 
