@@ -44,12 +44,12 @@ The mode is one of three values, each a selection of skill groups the project us
 Determine the mode from the evidence, in this order:
 
 1. When this session began with `seams init`, use the adoption mode its instructions name, even when it installed no skills.
-1. Otherwise, read the installed skills: the project's `.agents/skills/` folder, the harness's skills directory, or the `groups` record in `.agents/seams-skills.json`.
+1. Otherwise, read the installed skills: the project's `.agents/skills/` folder or the harness's skills directory, or run `seams skills check` when the CLI is available, which lists every installed seams skill with the folder it is in.
    The documentation and planning group is present when `seams-propose` or `seams-plan` is installed, and the implementation workflow group is present when `seams-route` or `seams-work` is installed.
 1. When the evidence cannot distinguish the mode, e.g., a custom selection of explicit skills or no installed skills at all, ask the operator which mode the project uses instead of guessing.
 
 Do not add a mode file or a manifest entry for the mode.
-Keep the mode in the adoption report and record the mode's hand-off line in `AGENTS.md` when the mode has one, whether or not the installer recorded a skill selection.
+Keep the mode in the adoption report and record the mode's hand-off line in `AGENTS.md` when the mode has one, whether or not the installer installed any skills.
 Let the mode guide every step below.
 
 ## Agree before you write

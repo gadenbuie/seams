@@ -32,9 +32,13 @@ It installs the bundled skills only if you choose a scope at the prompt or pass 
 | `read`      | Read a whole document, one section, or a line range                             |
 | `reconcile` | Collect bounded reconciliation evidence since a revision, or record how far a review of the records reached |
 | `schema`    | Print the bundled manifest JSON Schema                                          |
-| `skills`    | Inspect and install the bundled skills                                          |
+| `skills`    | Inspect, install, check, and update the bundled skills                         |
+| `upgrade`   | Hand a move to a new seams release to the agent, or record that it is done     |
 
 Global flags: `--json`, `--help`, `--version`.
+
+The skills install for any agent the `skills` library supports, and seams keeps no file to track them: it judges each installed copy from the disk.
+When you upgrade the package, run `seams upgrade` in each project and give its output to your agent.
 
 The CLI needs Node.js 22.20 or later.
 

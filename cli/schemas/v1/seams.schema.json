@@ -17,7 +17,7 @@
     },
     "seamsVersion": {
       "type": "string",
-      "description": "Package version that last intentionally initialized or migrated the manifest."
+      "description": "Package version that last intentionally initialized or migrated the manifest. `seams upgrade record` moves it to the running release after an upgrade."
     },
     "paths": {
       "type": "object",
