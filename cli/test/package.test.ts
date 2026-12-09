@@ -777,8 +777,8 @@ describe("skills update across two package versions", () => {
     // A check from the newer package finds only the modified copy.
     const check = runSeams(project, ["skills", "check"], { cli: installedCli(project) });
     assert.equal(check.status, 1);
-    assert.match(check.stdout, /^seams-orient\n  \[ok\] pi$/m);
-    assert.match(check.stdout, /^seams-work\n  \[modified\] pi: /m);
+    assert.match(check.stdout, /^seams-orient\n  \[ok\] \.agents\/skills\/ \(/m);
+    assert.match(check.stdout, /^seams-work\n  \[modified\] \.agents\/skills\/ \(/m);
     assert.match(check.stdout, new RegExp(`Checked ${INIT_SKILL_COUNT} copies: 1 modified, ${INIT_SKILL_COUNT - 1} ok\\.`));
   });
 });
