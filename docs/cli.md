@@ -191,3 +191,11 @@ Subcommands:
 - `seams skills install`: install the complete collection, selected groups, or explicit skills for agent(s).
 - `seams skills list`: list the bundled skills with their groups and invocation.
 - `seams skills update`: refresh recorded copies, add missing shared foundation skills, and offer to remove retired skills.
+
+## `seams upgrade`
+
+Show what upgrading this project to the running seams release involves.
+
+```sh
+seams upgrade [record]
+```
