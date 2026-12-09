@@ -140,6 +140,11 @@
       "title": "CLI",
       "path": "/cli/",
       "icon": "terminal"
+    },
+    {
+      "title": "Changelog",
+      "path": "/changelog/",
+      "icon": "history"
     }
   ],
   "plugins": {

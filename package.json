@@ -14,12 +14,12 @@
     "docs:dev": "docmd dev"
   },
   "devDependencies": {
-    "@docmd/core": "0.10.2",
-    "@docmd/plugin-ai": "0.10.2",
-    "@docmd/plugin-seo": "0.10.2"
+    "@docmd/core": "0.10.3",
+    "@docmd/plugin-ai": "0.10.3",
+    "@docmd/plugin-seo": "0.10.3"
   },
   "allowScripts": {
-    "@docmd/engine-rust@0.10.2": true,
+    "@docmd/engine-rust@0.10.3": true,
     "esbuild@0.28.2": true
   }
 }

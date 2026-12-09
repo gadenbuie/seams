@@ -27,12 +27,12 @@ The last note lists what to check in the project's own files.
   The record side asks whether the documents describe what got built, which is the work `seams-reconcile` did.
   As a foundation skill, `seams-review` comes with every installation.
   Run `/seams-review` with no argument to review the records since the last recorded revision, and `seams reconcile record <revision>` marks how far a review reached.
-- **Two skills are retired, and their guidance moved**.
+- **Two skills are now retired, and their guidance moved**.
   - `seams-document` is now `seams-quickstart/references/documentation.md`.
     Quickstart tells an agent to follow it when its work changes behavior that documentation describes.
   - `seams-shape` is now a set of `shaping-*.md` references copied into both `seams-plan` and `seams-route`, so each skill works without the other.
     A check keeps the two copies identical.
-- **`seams-track` is a workflow skill**.
+- **`seams-track` is now a workflow skill**.
   The hand-off group no longer exists, and a documentation-only installation no longer includes `seams-track`.
   The `seams-plan` skill reads the tracker's reference only when `seams-track` is installed, and otherwise follows the project's `AGENTS.md` for its tracker.
 - **Check the project's own files**.

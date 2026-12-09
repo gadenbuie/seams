@@ -5,3 +5,4 @@ cli/node_modules/
 cli/dist/
 cli/skills/
 /_dev/notes/
+.docmd/
