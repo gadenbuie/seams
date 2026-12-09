@@ -1,9 +1,11 @@
 /**
- * `skills check` and `skills update`: compare the installed skill copies with
- * the skills bundled in the running package, and bring the safe ones up to
- * date.
+ * The recorded-destination classifier behind `checkSkills`, and `skills
+ * update`: compare the installed skill copies with the skills bundled in the
+ * running package, and bring the safe ones up to date. (`skills check` now
+ * judges from the disk in `scan.ts`; `classifySkills` stays until seams#q43a
+ * deletes it.)
  *
- * The sources of truth are seams' own metadata (`.agents/seams-skills.json`
+ * The classifier's sources of truth are seams' own metadata (`.agents/seams-skills.json`
  * project, `~/.agents/seams-skills.json` global — the library's lock files
  * record only paths, no stable package identity; seams#sn2t) and the bundled
  * skills directory of the running package. Every hash is seams' own
@@ -38,35 +40,19 @@
  * as a `different` copy and is kept for manual reconciliation, because a
  * repair would delete it.
  *
- * Update replaces only `outdated` and `missing` copies: those destinations
- * are exactly the ones that are absent or still byte-identical to what seams
- * last wrote, so no user edit can be lost.
- *
- * Update also backfills the required shared skills, every bundled foundation
- * skill except `seams-adopt`, when an installation with recorded skills lacks
- * one (seams#039g, proposals 0011 and 0015). The destinations come from the installation's
- * existing records, one per recorded agent, all under one install mode, so
- * the backfill never invents a destination, never detects a new agent, and
- * never installs an unselected group's skills. The
- * recorded selection (`groups`) is neither read nor rewritten: absence stays
- * absence, and a recorded selection stays exactly what it says. At each
- * destination the backfill reuses the same preflight: a byte-identical copy
- * is adopted without writing files, a modified or divergent copy is kept for
- * manual reconciliation, and only an absent destination is installed.
- *
- * Update also adopts `adoptable`
- * copies: the destination is recorded in the metadata, no file is written
- * and the library is never called for it, and only when the destination
- * already classifies `ok` under the mode being recorded (the record's own
- * mode, or the first mode that fits the on-disk layout when there is no
- * record), so an adoption never sets up a later rewrite of the copy.
- * `modified`, `unmanaged`, and
- * `divergent` copies are never passed to the library (it would silently
- * overwrite them; spike-verified); they are reported for manual
- * reconciliation with the paths of both versions. Deleting files is not
- * part of a normal update; it happens only to an unmodified copy of a
- * retired skill, and only when the user agreed. Seams metadata is rewritten only after the library resolves, so a
- * partial write surfaces as `modified` or `missing` on the next check.
+ * `updateSkills` no longer reads that record (seams#4exy). It works from the
+ * disk scan (`scan.ts`): it refreshes the `outdated` copies in any folder that
+ * holds seams skills, adds the missing foundation skills there (every bundled
+ * foundation skill except `seams-adopt`), names the skills a folder lacks
+ * whose group is installed there without installing them, handles retired
+ * copies by folder, and deletes the old `.agents/seams-skills.json`. It
+ * writes only copies seams can show are unchanged since it wrote them
+ * (principles.md, "Prefer safe to run over self-cleaning"): `modified` and
+ * `unmanaged` copies are never touched. A retired copy is removed only when
+ * the caller agreed: through the library's `removeSkills` when the library's
+ * lock file exists (naming every agent that reads the folder, since the
+ * library decides by agent), by deleting the folder otherwise. The library's
+ * lock file is only written when it already exists.
  */
 import { existsSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -80,13 +66,12 @@ import {
   skillDestination,
   SUPPORTED_AGENTS,
   UnsupportedAgentError,
-  upsertRecord,
   versionOf,
 } from "./install.ts";
 import type { AgentId, InstallMode, Scope } from "./install.ts";
 import type { SkillDestination } from "./install.ts";
-import { PACKAGE_NAME, packageVersion, readSkillsMeta, seamsSkillsMetaPath, writeSkillsMeta } from "./meta.ts";
-import type { SkillsMeta, SkillRecord } from "./meta.ts";
+import { readSkillsMeta, seamsSkillsMetaPath } from "./meta.ts";
+import type { SkillsMeta } from "./meta.ts";
 import { libraryLockPath, RETIRED_SKILLS, scanSkills } from "./scan.ts";
 import type { ScanEntry } from "./scan.ts";
 import type { SkillRelease } from "./history.ts";
@@ -871,15 +856,31 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
     }
   }
 
-  // Remove the retired copies the caller agreed to.
+  // Remove the retired copies the caller agreed to, a skill at a time: the
+  // library decides by agent, so one call names every agent that reads any of
+  // the skill's folders being removed.
+  const agreed = new Map<string, { group: RetiredGroup; item: RetiredCopy }[]>();
   for (const group of retired) {
     const item = report.retired.find((candidate) =>
       candidate.skill === group.owner.skill && candidate.dir === group.owner.dir
     )!;
     if (item.action !== "reported" || item.command !== undefined) continue;
-    const outcome = await removeRetiredFolder(group, item.agents, { cwd, scope, lockfile, warnings });
-    item.action = outcome.failure === undefined ? "removed" : "failed";
-    if (outcome.failure !== undefined) item.note = outcome.failure;
+    const forSkill = agreed.get(item.skill) ?? [];
+    forSkill.push({ group, item });
+    agreed.set(item.skill, forSkill);
+  }
+  for (const [skill, removing] of agreed) {
+    const failures = await removeRetiredFolders(skill, removing.map((entry) => entry.group), {
+      cwd,
+      scope,
+      lockfile,
+      warnings,
+    });
+    removing.forEach((entry, index) => {
+      const failure = failures[index];
+      entry.item.action = failure === undefined ? "removed" : "failed";
+      if (failure !== undefined) entry.item.note = failure;
+    });
   }
 
   if (report.removedTrackingFile !== null) rmSync(trackingFile, { force: true });
@@ -887,30 +888,33 @@ export async function updateSkills(options: UpdateOptions): Promise<UpdateReport
 }
 
 /**
- * Remove one retired folder, and the symlinks that point at it. When the
- * library's lock file exists the library removes it, so the lock stays
- * current: the library decides by agent, not by folder, so it is told every
- * agent that reads the folder and keeps no copy back for one it was not told
- * about. Otherwise the folder is deleted directly. Returns a failure message
- * when the folder is still there afterwards.
+ * Remove retired folders of one skill, and the symlinks that point at them.
+ * When the library's lock file exists the library removes them, so the lock
+ * stays current: the library decides by agent, not by folder, so one call
+ * names every agent that reads any of the folders (removed one location at a
+ * time, a folder that another location's agent still reads would stay).
+ * Otherwise the folders are deleted directly. Returns, per folder, a failure
+ * message when the folder is still there afterwards.
  */
-async function removeRetiredFolder(
-  group: RetiredGroup,
-  agents: string[],
+async function removeRetiredFolders(
+  skill: string,
+  groups: RetiredGroup[],
   context: { cwd: string; scope: Scope; lockfile: boolean; warnings: string[] },
-): Promise<{ failure?: string }> {
-  const { owner } = group;
+): Promise<(string | undefined)[]> {
   if (!context.lockfile) {
-    for (const entry of group.entries) {
-      if (entry !== owner) rmSync(entry.path, { recursive: true, force: true });
+    for (const group of groups) {
+      for (const entry of group.entries) {
+        if (entry !== group.owner) rmSync(entry.path, { recursive: true, force: true });
+      }
+      rmSync(group.owner.path, { recursive: true, force: true });
     }
-    rmSync(owner.path, { recursive: true, force: true });
-    return {};
+    return groups.map(() => undefined);
   }
+  const agents = [...new Set(groups.flatMap((group) => group.entries.flatMap((entry) => entry.agents)))].sort();
   let message: string | undefined;
   try {
     const lib = await library();
-    const result = await lib.removeSkills([owner.skill], {
+    const result = await lib.removeSkills([skill], {
       cwd: context.cwd,
       scope: context.scope,
       agents,
@@ -920,15 +924,15 @@ async function removeRetiredFolder(
         context.warnings.push(warning.message ?? JSON.stringify(warning));
       },
     });
-    const problem = result.failed.find((failure) => failure.skill === owner.skill);
+    const problem = result.failed.find((failure) => failure.skill === skill);
     if (problem !== undefined) message = problem.message;
-    else if (result.notFound.includes(owner.skill)) message = "the library found no installed copy to remove";
+    else if (result.notFound.includes(skill)) message = "the library found no installed copy to remove";
   } catch (error) {
     message = error instanceof Error ? error.message : String(error);
   }
-  const left = group.entries.find((entry) => lstatSafe(entry.path) !== undefined);
-  if (left !== undefined) {
-    return { failure: message ?? `the library left ${left.path} in place` };
-  }
-  return message === undefined ? {} : { failure: message };
+  return groups.map((group) => {
+    const left = group.entries.find((entry) => lstatSafe(entry.path) !== undefined);
+    if (left !== undefined) return message ?? `the library left ${left.path} in place`;
+    return undefined;
+  });
 }

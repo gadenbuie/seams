@@ -1,17 +1,19 @@
 /**
- * Tests for `seams skills check` and `seams skills update`: the seven-way
- * classification, the update selection (outdated, missing, and adoptable),
- * adoption without writing files, dry run, failure isolation, metadata
- * rewriting, and the command's exit codes.
+ * Tests for `seams skills check` and `seams skills update`: the recorded-
+ * destination classifier behind `checkSkills` (deleted by seams#q43a), the
+ * check command's output, and `skills update` on the disk scan: refreshing
+ * outdated copies, the foundation backfill, absent skills, modified and
+ * unmanaged copies, retired copies by folder (with and without the library's
+ * lock file), the old tracking file, dry run, and the interactive prompt run
+ * under a pseudo-terminal.
  *
  * Every CLI run uses a temporary HOME and a temporary project directory, with
  * CLAUDE_CONFIG_DIR, CODEX_HOME, and XDG_STATE_HOME pointed into the
  * temporary home before the child process (and so before the library, which
- * captures the home directory at import time) starts. The version 1 →
- * version 2 update runs against the fixture bundles in test/fixtures/, in
- * process scope project with a temporary working directory, so no test
- * touches the operator's real agent settings or home directory, and no test
- * sends telemetry.
+ * captures the home directory at import time) starts. The in-process update
+ * tests run in project scope with a temporary working directory against
+ * stamped fixture bundles, so no test touches the operator's real agent
+ * settings or home directory, and no test sends telemetry.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -36,8 +38,11 @@ import path from "node:path";
 import { after, describe, it } from "node:test";
 import { checkSkills, updateSkills } from "../src/skills/check.ts";
 import { bundledSkillsDir } from "../src/skills/bundled.ts";
-import { skillFolderHash } from "../src/skills/hash.ts";
-import { installSkills, skillDestination } from "../src/skills/install.ts";
+import { skillContentHash, skillFolderHash, stampSkill } from "../src/skills/hash.ts";
+import type { SkillRelease } from "../src/skills/history.ts";
+import { scanSkills } from "../src/skills/scan.ts";
+import { stampedFixture } from "./helpers.ts";
+import { installSkills, library, lstatSafe, skillDestination } from "../src/skills/install.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
 const FIXTURE_V1 = path.join(import.meta.dirname, "fixtures", "skills-v1");
@@ -524,5 +529,575 @@ describe("seams skills check and update (commands)", () => {
     assert.equal(run(env, ["skills", "update", "--agent", "nosuchagent"]).status, 2);
     assert.equal(run(env, ["skills", "update", "--wat"]).status, 2);
     assert.equal(run(env, ["skills", "update", "extra"]).status, 2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// `skills update` on the disk scan (seams#4exy)
+// ---------------------------------------------------------------------------
+
+const scratchDirs: string[] = [];
+after(() => {
+  for (const dir of scratchDirs) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A fresh temporary directory, in real-path form, removed after the file's tests. */
+function scratch(): string {
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "seams-upd-")));
+  scratchDirs.push(dir);
+  return dir;
+}
+
+/** A fresh stamped copy of a skills fixture bundle, as a `sourceDir`. */
+function stampedBundle(name: string): string {
+  const dir = stampedFixture(name);
+  scratchDirs.push(dir);
+  return dir;
+}
+
+/** A bundle of small skills with groups, stamped, as a `sourceDir`. */
+function groupedBundle(skills: Record<string, string | undefined>): string {
+  const root = scratch();
+  for (const [name, group] of Object.entries(skills)) {
+    const dir = path.join(root, name);
+    mkdirSync(dir, { recursive: true });
+    const metadata = group === undefined ? "" : `  group: ${group}\n`;
+    writeFileSync(
+      path.join(dir, "SKILL.md"),
+      `---\nname: ${name}\ndescription: "Test skill ${name}."\nmetadata:\n  version: "1"\n${metadata}---\n\n# ${name}\n\nBody.\n`,
+    );
+    stampSkill(dir);
+  }
+  return root;
+}
+
+/** Copy one skill folder of `source` into `<project>/<dir>/<as>`. */
+function putCopy(project: string, source: string, name: string, dir = ".agents/skills", as = name): string {
+  const target = path.join(project, dir, as);
+  mkdirSync(path.dirname(target), { recursive: true });
+  cpSync(path.join(source, name), target, { recursive: true });
+  return target;
+}
+
+/** A relative symlink at `<project>/<dir>/<name>` to `<project>/.agents/skills/<name>`. */
+function putLink(project: string, name: string, dir = ".claude/skills"): string {
+  const link = path.join(project, dir, name);
+  mkdirSync(path.dirname(link), { recursive: true });
+  symlinkSync(path.relative(path.dirname(link), path.join(project, ".agents", "skills", name)), link);
+  return link;
+}
+
+/** Skill name → state for the entries a scan finds at one location. */
+async function statesAt(
+  project: string,
+  sourceDir: string,
+  dir: string,
+  history?: Map<string, SkillRelease[]>,
+): Promise<[string, string][]> {
+  const entries = await scanSkills({ cwd: project, scope: "project", sourceDir, history });
+  return entries.filter((entry) => entry.dir === path.join(project, dir)).map((entry) => [entry.skill, entry.state]);
+}
+
+describe("skills update on the disk scan", () => {
+  it("refreshes an outdated stamped copy and an unstamped copy the history knows", async () => {
+    const project = scratch();
+    const v1 = stampedBundle("skills-v1");
+    const v2 = stampedBundle("skills-v2");
+    putCopy(project, v1, "seams-orient");
+    // An unstamped copy of the v1 text, known only through the history.
+    const orientV1Hash = skillContentHash(path.join(FIXTURE_V1, "seams-orient"));
+    putCopy(project, FIXTURE_V1, "seams-orient", ".claude/skills");
+    const history = new Map<string, SkillRelease[]>([
+      [orientV1Hash, [{ skill: "seams-orient", version: "0.2.0" }]],
+    ]);
+    assert.deepEqual(await statesAt(project, v2, ".agents/skills", history), [["seams-orient", "outdated"]]);
+    assert.deepEqual(await statesAt(project, v2, ".claude/skills", history), [["seams-orient", "outdated"]]);
+
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: v2, history });
+    const outdated = report.targets.filter((target) => target.reason === "outdated");
+    assert.deepEqual(
+      outdated.map((target) => [target.skill, path.relative(project, target.dir), target.action]),
+      [
+        ["seams-orient", ".agents/skills", "updated"],
+        ["seams-orient", ".claude/skills", "updated"],
+      ],
+    );
+    assert.ok(outdated[0]!.agents.includes("pi") && outdated[0]!.agents.includes("codex"));
+    assert.deepEqual(report.kept, []);
+    for (const dir of [".agents/skills", ".claude/skills"]) {
+      const states = await statesAt(project, v2, dir, history);
+      assert.deepEqual(states.find(([name]) => name === "seams-orient"), ["seams-orient", "ok"], dir);
+      assert.ok(!lstatSync(path.join(project, dir, "seams-orient")).isSymbolicLink());
+    }
+    // A second update has nothing left to write.
+    const again = await updateSkills({ cwd: project, scope: "project", sourceDir: v2, history });
+    assert.deepEqual(again.targets, []);
+  });
+
+  it("refreshes a copy through the folder a symlink points at, once", async () => {
+    const project = scratch();
+    const v1 = stampedBundle("skills-v1");
+    const v2 = stampedBundle("skills-v2");
+    putCopy(project, v1, "seams-orient");
+    putLink(project, "seams-orient");
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: v2 });
+    assert.deepEqual(
+      report.targets.filter((target) => target.skill === "seams-orient").map((target) => target.dir),
+      [path.join(project, ".agents", "skills")],
+    );
+    assert.ok(lstatSync(path.join(project, ".claude", "skills", "seams-orient")).isSymbolicLink());
+    assert.deepEqual(await statesAt(project, v2, ".claude/skills"), [
+      ["seams-orient", "ok"],
+      ["seams-review", "ok"],
+    ]);
+  });
+
+  it("leaves modified and unmanaged copies byte for byte and lists them under kept", async () => {
+    const project = scratch();
+    const v1 = stampedBundle("skills-v1");
+    const v2 = stampedBundle("skills-v2");
+    const modified = putCopy(project, v1, "seams-orient");
+    appendFileSync(path.join(modified, "SKILL.md"), "\nA local edit.\n");
+    const unmanaged = putCopy(project, FIXTURE_V1, "seams-orient", ".claude/skills");
+    const before = [skillFolderHash(modified), skillFolderHash(unmanaged)];
+
+    const report = await updateSkills({
+      cwd: project,
+      scope: "project",
+      sourceDir: v2,
+      history: new Map(),
+    });
+    assert.deepEqual(
+      report.kept.map((entry) => [entry.skill, path.relative(project, entry.dir), entry.state]),
+      [
+        ["seams-orient", ".agents/skills", "modified"],
+        ["seams-orient", ".claude/skills", "unmanaged"],
+      ],
+    );
+    assert.deepEqual(report.targets.filter((target) => target.skill === "seams-orient"), []);
+    assert.deepEqual([skillFolderHash(modified), skillFolderHash(unmanaged)], before);
+  });
+
+  it("adds a missing foundation skill to a folder that holds other seams skills, in its mode", async () => {
+    const project = scratch();
+    const v2 = stampedBundle("skills-v2");
+    putCopy(project, v2, "seams-work");
+    // A folder whose only seams copy is a link gets links; a stranger makes no folder a target.
+    putLink(project, "seams-work");
+    putCopy(project, v2, "seams-work", ".windsurf/skills", "seams-foo");
+    assert.deepEqual(await statesAt(project, v2, ".agents/skills"), [["seams-work", "ok"]]);
+
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: v2 });
+    assert.deepEqual(
+      report.targets.map((target) => [target.skill, path.relative(project, target.dir), target.reason, target.action]),
+      [
+        ["seams-review", ".agents/skills", "required", "updated"],
+        ["seams-review", ".claude/skills", "required", "updated"],
+      ],
+    );
+    assert.ok(!lstatSync(path.join(project, ".agents", "skills", "seams-review")).isSymbolicLink());
+    assert.ok(lstatSync(path.join(project, ".claude", "skills", "seams-review")).isSymbolicLink());
+    assert.ok(!existsSync(path.join(project, ".windsurf", "skills", "seams-review")));
+    assert.deepEqual(await statesAt(project, v2, ".agents/skills"), [
+      ["seams-review", "ok"],
+      ["seams-work", "ok"],
+    ]);
+  });
+
+  it("names the skills a folder lacks from an installed group, and installs none of them", async () => {
+    const project = scratch();
+    const bundle = groupedBundle({
+      "seams-adopt": "foundation",
+      "seams-review": "foundation",
+      "seams-plan": "docs",
+      "seams-propose": "docs",
+      "seams-overview": "docs",
+      "seams-route": "workflow",
+    });
+    putCopy(project, bundle, "seams-plan");
+    putCopy(project, bundle, "seams-overview");
+    putCopy(project, bundle, "seams-review");
+
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: bundle });
+    // Only the docs group is installed here, so only a docs skill is named:
+    // not the workflow skill, and not `seams-adopt`, which update never adds.
+    assert.deepEqual(report.absent, [
+      {
+        skill: "seams-propose",
+        dir: path.join(project, ".agents", "skills"),
+        command: "seams skills install --skill propose",
+      },
+    ]);
+    assert.deepEqual(report.targets, []);
+    assert.ok(!existsSync(path.join(project, ".agents", "skills", "seams-propose")));
+  });
+
+  it("a dry run plans the writes and writes nothing", async () => {
+    const project = scratch();
+    const v1 = stampedBundle("skills-v1");
+    const v2 = stampedBundle("skills-v2");
+    putCopy(project, v1, "seams-orient");
+    writeFileSync(path.join(project, ".agents", "seams-skills.json"), "{}\n");
+    const folder = path.join(project, ".agents", "skills");
+    const before = [skillFolderHash(path.join(folder, "seams-orient")), readdirSync(folder).join()];
+
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: v2, dryRun: true });
+    assert.deepEqual(
+      report.targets.map((target) => [target.skill, target.reason, target.action]),
+      [
+        ["seams-orient", "outdated", "planned"],
+        ["seams-review", "required", "planned"],
+      ],
+    );
+    assert.deepEqual(report.removedTrackingFile, {
+      path: path.join(project, ".agents", "seams-skills.json"),
+      planned: true,
+    });
+    assert.deepEqual([skillFolderHash(path.join(folder, "seams-orient")), readdirSync(folder).join()], before);
+    assert.ok(existsSync(path.join(project, ".agents", "seams-skills.json")));
+  });
+
+  it("deletes the old tracking file and reports it", async () => {
+    const project = scratch();
+    const v2 = stampedBundle("skills-v2");
+    const file = path.join(project, ".agents", "seams-skills.json");
+    const none = await updateSkills({ cwd: project, scope: "project", sourceDir: v2 });
+    assert.equal(none.removedTrackingFile, null);
+
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, '{"schemaVersion":1}\n');
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: v2 });
+    assert.deepEqual(report.removedTrackingFile, { path: file, planned: false });
+    assert.ok(!existsSync(file));
+  });
+
+  it("an update from a bundle it cannot read fails before writing anything", async () => {
+    const project = scratch();
+    await assert.rejects(() => updateSkills({ cwd: project, scope: "project", sourceDir: path.join(project, "nope") }));
+  });
+});
+
+describe("update and retired skills", () => {
+  /** A stamped copy of `seams-work`'s text under the retired name `seams-shape`. */
+  function retiredProject(): { project: string; bundle: string; folder: string; link: string } {
+    const project = scratch();
+    const bundle = stampedBundle("skills-v2");
+    const folder = putCopy(project, bundle, "seams-work", ".agents/skills", "seams-shape");
+    const link = putLink(project, "seams-shape");
+    return { project, bundle, folder, link };
+  }
+
+  it("reports an unchanged copy without asking, naming every agent that reads the folder", async () => {
+    const { project, bundle, folder, link } = retiredProject();
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: bundle });
+    assert.equal(report.retired.length, 1, "the symlink to the folder is part of its one item");
+    const [copy] = report.retired;
+    assert.equal(copy!.skill, "seams-shape");
+    assert.equal(copy!.dir, path.join(project, ".agents", "skills"));
+    assert.equal(copy!.action, "reported");
+    assert.equal(copy!.command, "seams skills update");
+    assert.equal(copy!.replacement, "seams-plan and seams-route");
+    for (const agent of ["codex", "pi", "claude-code"]) assert.ok(copy!.agents.includes(agent), agent);
+    assert.ok(existsSync(folder) && lstatSync(link).isSymbolicLink(), "nothing is removed");
+  });
+
+  it("removes the folder and the link to it when the caller agreed", async () => {
+    const { project, bundle, folder, link } = retiredProject();
+    const removeRetired = [{ skill: "seams-shape", dir: path.join(project, ".agents", "skills") }];
+    const dry = await updateSkills({ cwd: project, scope: "project", sourceDir: bundle, dryRun: true, removeRetired });
+    assert.deepEqual(dry.retired.map((copy) => copy.action), ["planned"]);
+    assert.ok(existsSync(folder), "a dry run removes nothing");
+
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: bundle, removeRetired });
+    assert.deepEqual(report.retired.map((copy) => copy.action), ["removed"]);
+    assert.ok(!existsSync(folder), "the folder is gone");
+    assert.equal(lstatSafe(link), undefined, "the link to it is gone");
+    assert.ok(!existsSync(path.join(project, "skills-lock.json")), "no lock file appears");
+  });
+
+  it("keeps a modified copy with a note, even when the caller agreed", async () => {
+    const { project, bundle, folder } = retiredProject();
+    appendFileSync(path.join(folder, "SKILL.md"), "\nA local edit.\n");
+    const report = await updateSkills({
+      cwd: project,
+      scope: "project",
+      sourceDir: bundle,
+      removeRetired: [{ skill: "seams-shape", dir: path.join(project, ".agents", "skills") }],
+    });
+    assert.deepEqual(
+      report.retired.map((copy) => [copy.action, copy.note]),
+      [["kept", "modified; replaced by seams-plan and seams-route"]],
+    );
+    assert.ok(existsSync(folder));
+  });
+
+  /** Install the retired `seams-shape` through the library, as `npx skills add` would. */
+  async function libraryInstall(
+    project: string,
+    mode: "copy" | "symlink",
+    agents: string[],
+    lockfile: boolean,
+  ): Promise<string> {
+    const bundle = groupedBundle({ "seams-shape": undefined, "seams-work": undefined });
+    const lib = await library();
+    const source = await lib.resolveSource(bundle);
+    const result = await lib.installSkills(source, {
+      cwd: project,
+      scope: "project",
+      mode,
+      agents,
+      skills: ["seams-shape"],
+      lockfile,
+      telemetry: false,
+    });
+    assert.deepEqual(result.failed, []);
+    return bundle;
+  }
+
+  const lockSkills = (project: string): string[] =>
+    Object.keys(JSON.parse(readFileSync(path.join(project, "skills-lock.json"), "utf8")).skills);
+
+  it("removes through the library when its lock file exists, so the lock no longer lists the skill", async () => {
+    const project = scratch();
+    const bundle = await libraryInstall(project, "symlink", ["pi", "claude-code"], true);
+    assert.deepEqual(lockSkills(project), ["seams-shape"]);
+    const link = path.join(project, ".claude", "skills", "seams-shape");
+    assert.ok(lstatSync(link).isSymbolicLink());
+
+    const report = await updateSkills({
+      cwd: project,
+      scope: "project",
+      sourceDir: bundle,
+      removeRetired: [{ skill: "seams-shape", dir: path.join(project, ".agents", "skills") }],
+    });
+    assert.deepEqual(report.retired.map((copy) => copy.action), ["removed"]);
+    assert.ok(!existsSync(path.join(project, ".agents", "skills", "seams-shape")));
+    assert.equal(lstatSafe(link), undefined);
+    assert.deepEqual(lockSkills(project), []);
+  });
+
+  it("removes a copy two agents each keep in their own folder when both are agreed", async () => {
+    // The library decides by agent: removed one folder at a time, `.agents/skills`
+    // would stay because claude-code still uses its own copy. One call names the
+    // agents of every folder being removed.
+    const project = scratch();
+    const bundle = await libraryInstall(project, "copy", ["pi", "claude-code"], true);
+    const removeRetired = [
+      { skill: "seams-shape", dir: path.join(project, ".agents", "skills") },
+      { skill: "seams-shape", dir: path.join(project, ".claude", "skills") },
+    ];
+    const report = await updateSkills({ cwd: project, scope: "project", sourceDir: bundle, removeRetired });
+    assert.deepEqual(report.retired.map((copy) => copy.action), ["removed", "removed"]);
+    assert.ok(!existsSync(path.join(project, ".agents", "skills", "seams-shape")));
+    assert.ok(!existsSync(path.join(project, ".claude", "skills", "seams-shape")));
+    assert.deepEqual(lockSkills(project), []);
+  });
+
+  it("fails with the library's reason, and leaves the folder, when it will not remove it", async () => {
+    // The library keeps `.agents/skills/seams-shape` while claude-code still
+    // has a copy of its own, so agreeing to only that folder cannot work. The
+    // library counts an agent as still using a copy only when it detects the
+    // agent on the machine, so this runs in a child process whose temporary
+    // home holds a claude-code configuration folder.
+    const project = scratch();
+    const bundle = await libraryInstall(project, "copy", ["pi", "claude-code"], true);
+    const home = scratch();
+    mkdirSync(path.join(home, ".claude"));
+    const script = `
+      import { updateSkills } from ${JSON.stringify(path.resolve(import.meta.dirname, "..", "src", "skills", "check.ts"))};
+      const [cwd, sourceDir, dir] = process.argv.slice(1);
+      const report = await updateSkills({ cwd, scope: "project", sourceDir, removeRetired: [{ skill: "seams-shape", dir }] });
+      console.log(JSON.stringify(report.retired));
+    `;
+    const result = spawnSync(
+      process.execPath,
+      ["--input-type=module", "-e", script, project, bundle, path.join(project, ".agents", "skills")],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          HOME: home,
+          USERPROFILE: home,
+          CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
+          XDG_STATE_HOME: path.join(home, ".state"),
+          DISABLE_TELEMETRY: "1",
+        },
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const retired = JSON.parse(result.stdout) as { dir: string; action: string; note?: string }[];
+    assert.deepEqual(
+      retired.map((copy) => [path.relative(project, copy.dir), copy.action]),
+      [
+        [".agents/skills", "failed"],
+        [".claude/skills", "reported"],
+      ],
+    );
+    assert.match(retired[0]!.note ?? "", /seams-shape/);
+    assert.ok(existsSync(path.join(project, ".agents", "skills", "seams-shape", "SKILL.md")));
+  });
+
+  it("deletes the folder itself, and writes no lock file, when the library has none", async () => {
+    const project = scratch();
+    const bundle = await libraryInstall(project, "symlink", ["pi", "claude-code"], false);
+    assert.ok(!existsSync(path.join(project, "skills-lock.json")));
+    const report = await updateSkills({
+      cwd: project,
+      scope: "project",
+      sourceDir: bundle,
+      removeRetired: [{ skill: "seams-shape", dir: path.join(project, ".agents", "skills") }],
+    });
+    assert.deepEqual(report.retired.map((copy) => copy.action), ["removed"]);
+    assert.ok(!existsSync(path.join(project, ".agents", "skills", "seams-shape")));
+    assert.equal(lstatSafe(path.join(project, ".claude", "skills", "seams-shape")), undefined);
+    assert.ok(!existsSync(path.join(project, "skills-lock.json")), "the library's lock file does not appear");
+  });
+});
+
+describe("seams skills update (command)", () => {
+  /**
+   * Python drives the pseudo-terminal (`pty` is in its standard library on
+   * macOS and Linux): run the command with the terminal as its stdin and
+   * stdout, write the answer once the question has been printed (input
+   * written before the program reads the terminal is discarded), and print
+   * everything the program wrote.
+   */
+  const PTY_DRIVER = [
+    "import os, pty, select, sys",
+    "answer, argv = sys.argv[1].encode().decode('unicode_escape').encode(), sys.argv[2:]",
+    "pid, fd = pty.fork()",
+    "if pid == 0: os.execvp(argv[0], argv)",
+    "out, answered = b'', False",
+    "while True:",
+    "    ready, _, _ = select.select([fd], [], [], 60)",
+    "    if not ready: break",
+    "    try: data = os.read(fd, 4096)",
+    "    except OSError: break",
+    "    if not data: break",
+    "    out += data",
+    "    if not answered and b'[y/N] ' in out:",
+    "        os.write(fd, answer); answered = True",
+    "_, status = os.waitpid(pid, 0)",
+    "sys.stdout.buffer.write(out)",
+    "sys.exit(os.waitstatus_to_exitcode(status))",
+  ].join("\n");
+
+  /** Run `seams skills update` at a pseudo-terminal, answering the first question with `answer`. */
+  function atTerminal(env: TestEnv, answer: string): { status: number | null; output: string } {
+    const clean: NodeJS.ProcessEnv = { ...childEnv(env) };
+    // The harness running these tests may itself be an agent; a person at a
+    // terminal has none of its signals.
+    for (const key of ["AI_AGENT", "CLAUDECODE", "CLAUDE_CODE", "CODEX_SANDBOX", "CODEX_CI", "CODEX_THREAD_ID"]) {
+      delete clean[key];
+    }
+    const result = spawnSync(
+      "python3",
+      ["-c", PTY_DRIVER, answer.replaceAll("\n", "\\n"), process.execPath, CLI, "skills", "update"],
+      { cwd: env.project, env: clean, encoding: "utf8" },
+    );
+    return { status: result.status, output: result.stdout };
+  }
+
+  /** A project with a retired, unchanged `seams-shape` and a link to it. */
+  function retiredEnv(): { env: TestEnv; folder: string } {
+    const env = makeEnv();
+    const bundle = bundledSkillsDir();
+    const folder = putCopy(env.project, bundle, "seams-work", ".agents/skills", "seams-shape");
+    putLink(env.project, "seams-shape");
+    return { env, folder };
+  }
+
+  const hasPython = spawnSync("python3", ["-c", "import pty"]).status === 0;
+
+  it("asks at a terminal about the retired folder, and removes it on y", { skip: !hasPython }, () => {
+    const { env, folder } = retiredEnv();
+    const { output } = atTerminal(env, "y\n");
+    assert.match(
+      output,
+      /Remove the retired skill seams-shape from \.agents\/skills\/\? It is used by \d+ agents: .*claude-code.*codex.*pi.*\. It was replaced by seams-plan and seams-route\. \[y\/N\]/,
+    );
+    assert.match(output, /- seams-shape in \.agents\/skills\/ \(used by .*\): removed/);
+    assert.ok(!existsSync(folder));
+    assert.equal(lstatSafe(path.join(env.project, ".claude", "skills", "seams-shape")), undefined);
+  });
+
+  it("keeps the folder when the answer is Enter", { skip: !hasPython }, () => {
+    const { env, folder } = retiredEnv();
+    const { output } = atTerminal(env, "\n");
+    assert.match(output, /\[y\/N\]/);
+    assert.match(output, /- seams-shape in \.agents\/skills\/ \(used by .*\): reported/);
+    assert.ok(existsSync(path.join(folder, "SKILL.md")));
+  });
+
+  it("reports the retired copy without asking when no one is at a terminal", () => {
+    const { env, folder } = retiredEnv();
+    const result = run(env, ["skills", "update"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /\[y\/N\]/);
+    assert.match(
+      result.stdout,
+      /^Retired skills:\n- seams-shape in \.agents\/skills\/ \(used by .*\): reported\n  Run `seams skills update` at a terminal to remove it\.$/m,
+    );
+    assert.ok(existsSync(path.join(folder, "SKILL.md")));
+  });
+
+  it("prints Updated, Retired skills, Not installed here, Left alone, and the deletion, in that order", () => {
+    const env = makeEnv();
+    const bundle = bundledSkillsDir();
+    putCopy(env.project, bundle, "seams-plan");
+    putCopy(env.project, bundle, "seams-work", ".agents/skills", "seams-shape");
+    const modified = putCopy(env.project, bundle, "seams-orient");
+    appendFileSync(path.join(modified, "SKILL.md"), "\nA local edit.\n");
+    mkdirSync(path.join(env.project, ".agents"), { recursive: true });
+    writeFileSync(path.join(env.project, ".agents", "seams-skills.json"), "{}\n");
+
+    const result = run(env, ["skills", "update"]);
+    assert.equal(result.status, 1, result.stderr);
+    const at = (pattern: RegExp): number => {
+      const match = pattern.exec(result.stdout);
+      assert.ok(match, `${pattern} in:\n${result.stdout}`);
+      return match.index;
+    };
+    const order = [
+      at(/^Updated:$/m),
+      at(/^- seams-quickstart in \.agents\/skills\/ \(required\)$/m),
+      at(/^Retired skills:$/m),
+      at(/^Not installed here:$/m),
+      at(/^- seams-overview is not installed in \.agents\/skills\/; add it with `seams skills install --skill overview`$/m),
+      at(/^Left alone:$/m),
+      at(/^  \[modified\] seams-orient in \.agents\/skills\/ \(/m),
+      at(/^Deleted \.agents\/seams-skills\.json; seams no longer keeps a tracking file\.$/m),
+    ];
+    assert.deepEqual(order, [...order].sort((a, b) => a - b));
+    // seams-plan is installed and seams-work (workflow) is absent, but no
+    // workflow skill is installed here, so it is not named.
+    assert.doesNotMatch(result.stdout, /seams-route is not installed/);
+    assert.doesNotMatch(result.stdout, /seams-adopt is not installed/);
+  });
+
+  it("prints the JSON payload and adds --scope global to the commands it names", () => {
+    const env = makeEnv();
+    const bundle = bundledSkillsDir();
+    const globalFolder = path.join(env.home, ".agents", "skills");
+    mkdirSync(globalFolder, { recursive: true });
+    cpSync(path.join(bundle, "seams-plan"), path.join(globalFolder, "seams-plan"), { recursive: true });
+
+    const json = runJson(env, ["--json", "skills", "update", "--scope", "global", "--dry-run"]);
+    assert.equal(json.command, "skills update");
+    assert.equal(json.scope, "global");
+    assert.equal(json.dryRun, true);
+    assert.deepEqual(
+      Object.keys(json).filter((key) => !["schemaVersion", "command"].includes(key)).sort(),
+      ["absent", "dryRun", "kept", "removedTrackingFile", "retired", "scope", "source", "targets", "warnings"],
+    );
+    assert.deepEqual(json.removedTrackingFile, null);
+    assert.ok(
+      json.absent.some(
+        (item: { skill: string; command: string }) =>
+          item.skill === "seams-overview" &&
+          item.command === "seams skills install --skill overview --scope global",
+      ),
+    );
+    assert.ok(!existsSync(path.join(globalFolder, "seams-review")), "the dry run wrote nothing");
   });
 });

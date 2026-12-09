@@ -740,10 +740,8 @@ describe("skills update across two package versions", () => {
 
     const result = runSeams(project, ["skills", "update"], { cli: installedCli(project) });
     assert.equal(result.status, 1, "the kept modified copy should make update exit 1");
-    assert.match(result.stdout, /\| seams-orient \| pi \| updated \(outdated\) \|/);
-    assert.match(result.stdout, /Left for manual reconciliation:/);
-    assert.match(result.stdout, /^  \[modified\] pi — seams-work: /m);
-    assert.match(result.stdout, /Updated 1, adopted 0, skipped 0, failed 0, kept 1 for manual reconciliation\./);
+    assert.match(result.stdout, /^Updated:\n- seams-orient in \.agents\/skills\/ \(outdated\)$/m);
+    assert.match(result.stdout, /^Left alone:\n  \[modified\] seams-work in \.agents\/skills\/ \(/m);
 
     // The modified copy was never touched.
     assert.equal(readFileSync(editedSkill, "utf8"), edited);
@@ -765,14 +763,9 @@ describe("skills update across two package versions", () => {
       );
     }
 
-    // The metadata carries the new version for the updated skill only.
-    const meta = JSON.parse(readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(meta.packageVersion, "0.2.0");
-    assert.equal(
-      meta.skills["seams-orient"].hash,
-      skillFolderHash(path.join(project, "node_modules", "@grrrck", "seams", "skills", "seams-orient")),
-    );
-    assert.equal(meta.skills["seams-work"].hash, skillFolderHash(path.join(CLI_DIR, "skills", "seams-work")));
+    // The tracking file `init` wrote is deleted, and update says so.
+    assert.ok(!existsSync(path.join(project, ".agents", "seams-skills.json")));
+    assert.match(result.stdout, /^Deleted \.agents\/seams-skills\.json; seams no longer keeps a tracking file\.$/m);
 
     // A check from the newer package finds only the modified copy.
     const check = runSeams(project, ["skills", "check"], { cli: installedCli(project) });

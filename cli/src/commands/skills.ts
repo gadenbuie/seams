@@ -11,10 +11,12 @@
  * preserving modified copies and never writing without an explicit agent
  * selection. `skills check` judges every installed copy from the disk alone
  * (ok, outdated, modified, retired, or unmanaged — `skills/scan.ts`), in
- * every skill folder the library knows, and exits 1 when anything is not ok. `skills update`
- * refreshes the outdated and missing copies and adopts the adoptable ones by
- * recording their destinations without writing files, leaving modified,
- * unmanaged, and divergent copies for manual reconciliation.
+ * every skill folder the library knows, and exits 1 when anything is not ok.
+ * `skills update` works from the same scan: it refreshes outdated copies and
+ * adds missing foundation skills in any folder that holds seams skills, names
+ * the skills a folder lacks whose group is installed there, deletes the old
+ * tracking file, and, at a terminal, asks about each retired copy before it
+ * removes anything; modified and unmanaged copies are left alone.
  *
  * The install report lines, JSON payload, and exit codes are shared with
  * `seams install` and `seams init` (./install.ts exports them).
