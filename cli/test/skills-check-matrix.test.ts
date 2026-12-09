@@ -1,14 +1,9 @@
 /**
- * The destination-table matrix for `seams skills check` and `update`: every
- * reachable combination of what sits at a recorded destination's content
- * path and link path, and how each hashes against the record, classified
- * through the real code on a real project, with update's repair/skip
- * selection asserted per row.
- *
- * The two open roborev 2577 findings are rows here, with real-update
- * assertions: a shared folder deleted behind an edited real folder at the
- * link path is never an update target, and a regular file at either path
- * classifies without throwing.
+ * The destination-table matrix for the recorded-destination classifier behind
+ * `checkSkills`: every reachable combination of what sits at a recorded
+ * destination's content path and link path, and how each hashes against the
+ * record, classified through the real code on a real project. (Update no
+ * longer reads the record; its tests live in skills-check.test.ts.)
  *
  * All runs are in process, in temporary project directories, project scope
  * only (no home path is read for project-scope destinations), against the
@@ -18,7 +13,6 @@
 import assert from "node:assert/strict";
 import {
   cpSync,
-  existsSync,
   lstatSync,
   mkdtempSync,
   readFileSync,
@@ -30,7 +24,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { checkSkills, classifyRecorded, DESTINATION_TABLE, updateSkills } from "../src/skills/check.ts";
+import { checkSkills, classifyRecorded, DESTINATION_TABLE } from "../src/skills/check.ts";
 import { installSkills, skillDestination } from "../src/skills/install.ts";
 import type { AgentId, InstallMode } from "../src/skills/install.ts";
 import { skillFolderHash } from "../src/skills/hash.ts";
@@ -214,59 +208,6 @@ function pathState(target: string): string {
   return `folder:${skillFolderHash(target)}`;
 }
 
-/** Everything a run must not change without saying so. */
-function fingerprint(project: string, hasLink: boolean): Record<string, string> {
-  const snap: Record<string, string> = {
-    content: pathState(contentPath(project)),
-    meta: readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"),
-  };
-  if (hasLink) snap.link = pathState(linkPath(project));
-  return snap;
-}
-
-/** Whether the bundle at `sourceDir` supplies the required shared skill. */
-function bundlesRequiredSkill(sourceDir: string): boolean {
-  return existsSync(path.join(sourceDir, "seams-review"));
-}
-
-/** Assert update's dry-run selection for `state` against one bundle. */
-async function expectDry(project: string, agent: AgentId, sourceDir: string, state: string): Promise<void> {
-  const dry = await updateSkills({ cwd: project, scope: "project", sourceDir, dryRun: true });
-  // The required shared skill rides along on every dry run against a bundle
-  // that supplies it: the installation's records lack it, so its planned
-  // target is part of the plan. It never adds a kept entry here: nothing in
-  // the matrix setup sits at its destination.
-  const backfill = dry.targets.filter((t) => t.skill === "seams-review");
-  const targets = dry.targets.filter((t) => t.skill !== "seams-review");
-  if (bundlesRequiredSkill(sourceDir)) {
-    assert.deepEqual(
-      backfill.map((t) => [t.skill, t.agent, t.reason, t.action]),
-      [["seams-review", agent, "required", "planned"]],
-      `${state}: the required shared skill is planned`,
-    );
-  } else {
-    assert.deepEqual(backfill, [], `${state}: no backfill without the bundled skill`);
-  }
-  if (state === "ok") {
-    assert.deepEqual(targets, [], `${state}: no targets`);
-    assert.deepEqual(dry.kept, [], `${state}: nothing kept`);
-  } else if (state === "outdated" || state === "missing") {
-    assert.deepEqual(
-      targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
-      [[ORIENT, agent, state, "planned"]],
-      `${state}: one planned target`,
-    );
-    assert.deepEqual(dry.kept, [], `${state}: nothing kept`);
-  } else {
-    assert.deepEqual(targets, [], `${state}: never an update target`);
-    assert.deepEqual(
-      dry.kept.map((e) => [e.skill, e.agent, e.state]),
-      [[ORIENT, agent, state]],
-      `${state}: kept for manual reconciliation`,
-    );
-  }
-}
-
 async function runCase(c: MatrixCase): Promise<void> {
   const project = tempProject();
   try {
@@ -337,66 +278,6 @@ async function runCase(c: MatrixCase): Promise<void> {
     const computed = classifyRecorded(c.mode, destination, recordedHash, { hash: recordedHash });
     assert.equal(computed.key, c.key, `${c.key}: the setup reaches the row it names`);
     assert.equal(computed.state, c.v1, `${c.key}: the table row classifies as expected`);
-
-    // Update's repair/skip selection for both bundle relations, and the dry
-    // runs write nothing.
-    const before = fingerprint(project, c.link !== "none");
-    await expectDry(project, c.agent, FIXTURE_V1, c.v1);
-    await expectDry(project, c.agent, FIXTURE_V2, c.v2);
-    assert.deepEqual(fingerprint(project, c.link !== "none"), before, `${c.key}: dry runs wrote nothing`);
-
-    if (c.realUpdate === "conversion") {
-      // The shared folder is gone; a byte-identical real folder sits at the
-      // link path. The repair recreates the shared folder and converts the
-      // folder into the link again, losing nothing.
-      const real = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
-      assert.deepEqual(
-        real.targets.map((t) => [t.skill, t.agent, t.reason, t.action]),
-        [[ORIENT, c.agent, "missing", "updated"]],
-        `${c.key}: conversion runs`,
-      );
-      assert.ok(lstatSync(linkPath(project)).isSymbolicLink(), `${c.key}: the folder became the link`);
-      assert.equal(
-        skillFolderHash(contentPath(project)),
-        skillFolderHash(path.join(FIXTURE_V1, ORIENT)),
-        `${c.key}: the recreated folder holds the bytes the link folder had`,
-      );
-    } else if (c.realUpdate === "kept") {
-      // A real update against the newer bundle must leave every placed
-      // artifact byte for byte as it is (roborev 2577's loss scenarios). The
-      // required shared skill is still added at the recorded destination:
-      // only the protected copy's own paths and record are frozen.
-      const real = await updateSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
-      assert.deepEqual(
-        real.targets.filter((t) => t.skill !== "seams-review"),
-        [],
-        `${c.key}: a real update targets nothing but the required skill`,
-      );
-      assert.deepEqual(
-        real.targets.filter((t) => t.skill === "seams-review").map((t) => [t.skill, t.agent, t.reason, t.action]),
-        [["seams-review", c.agent, "required", "updated"]],
-        `${c.key}: the required shared skill is added`,
-      );
-      assert.equal(real.metaUpdated, true, `${c.key}: the required skill is recorded`);
-      assert.deepEqual(
-        real.kept.map((e) => [e.skill, e.agent, e.state]),
-        [[ORIENT, c.agent, "divergent"]],
-        `${c.key}: kept for manual reconciliation`,
-      );
-      const after = fingerprint(project, c.link !== "none");
-      assert.equal(after.content, before.content, `${c.key}: the protected copy was not rewritten`);
-      if (before.link !== undefined) {
-        assert.equal(after.link, before.link, `${c.key}: the protected link was not rewritten`);
-      }
-      const metaBefore = JSON.parse(before.meta) as { skills: Record<string, unknown> };
-      const metaAfter = JSON.parse(after.meta) as { skills: Record<string, unknown> };
-      assert.deepEqual(metaAfter.skills[ORIENT], metaBefore.skills[ORIENT], `${c.key}: the record is unchanged`);
-      assert.deepEqual(
-        Object.keys(metaAfter.skills).sort(),
-        [ORIENT, "seams-review"],
-        `${c.key}: only the required skill joins the records`,
-      );
-    }
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
