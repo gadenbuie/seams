@@ -54,6 +54,18 @@
       "seams-shape": "f4c1674b8a9b79416d668ca063b67a2c613b92e7b11ffd6f8e6761f20bf77337",
       "seams-track": "26c7019b45ce543579116e46e7bbe43e29adccca0813810812afca2f469d39b2",
       "seams-work": "f9bf70fe4133429e66cedb3db57018486e5aaf3c66cca18ba6ce338bf1447121"
+    },
+    "0.4.0": {
+      "seams-adopt": "eb61d02ccaa570b13314131e3eb663dc207203ed12e30479fe3d1cb84c9c34cd",
+      "seams-orient": "ccca9c32c0d45d67f9c3a22d75fbeeb3454c30fa2a7c8ce4d670bdb0d167f85f",
+      "seams-overview": "d3a93f0db06ddebe07ee914be02834dbc57cc042b5a4cb8634c2da45011fc911",
+      "seams-plan": "e79ad712ffd8ea1e5dc663f06b2efc25b3ba200c67d91358050353d089422e3b",
+      "seams-propose": "4a1e498ef234c1663299d5a1a8890173e22f117dd39a16e813b641434721d698",
+      "seams-quickstart": "5af2e7ee6d3d833ae55a1236efea5ba17a2ae0d886a9d134c27f7f7c9bbd1370",
+      "seams-review": "0faeea3fb6ca4ed1adcb1822429e002c1887770b59fec2515f35755999cfc599",
+      "seams-route": "76bb4115453393b69db8c672651e8b18e1526a3a2bd0b299bc4c229ce9eecb81",
+      "seams-track": "1311ab7447b5a48377baaeafdda5cce067aba96c04cea71f161abfddd04e26c2",
+      "seams-work": "a35f7c4d035f0fb48f5420f8ef1d561b902e93559c267dc8dd02e1a20363f733"
     }
   }
 }
