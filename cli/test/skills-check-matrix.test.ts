@@ -26,6 +26,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { checkSkills, classifyRecorded, DESTINATION_TABLE } from "../src/skills/check.ts";
 import { installSkills, skillDestination } from "../src/skills/install.ts";
+import { writeLegacyRecord } from "./helpers.ts";
 import type { AgentId, InstallMode } from "../src/skills/install.ts";
 import { skillFolderHash } from "../src/skills/hash.ts";
 
@@ -211,7 +212,7 @@ function pathState(target: string): string {
 async function runCase(c: MatrixCase): Promise<void> {
   const project = tempProject();
   try {
-    await installSkills({
+    const report = await installSkills({
       cwd: project,
       scope: "project",
       mode: c.mode,
@@ -219,6 +220,7 @@ async function runCase(c: MatrixCase): Promise<void> {
       skills: [ORIENT],
       sourceDir: FIXTURE_V1,
     });
+    writeLegacyRecord(project, report);
     applyContent(project, c.content);
     applyLink(project, c.link);
 
