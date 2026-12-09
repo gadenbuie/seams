@@ -254,6 +254,13 @@ body.no-sidebar .next-page {
     display: none;
 }
 
+/* A page that leaves out the table of contents, like the changelog, gives
+   its text the full row. Pull it back to the site's reading measure, and
+   keep it aligned with the content's left edge. */
+body.toc-disabled .main-content {
+    max-width: 46rem;
+}
+
 /* ---------------------------------------------------------------------------
    Shared pieces
    --------------------------------------------------------------------------- */
