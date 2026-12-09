@@ -19,7 +19,6 @@ The Changes list that follows has no such filter: it just records what shipped.
 ### Migration notes
 
 If you are an agent upgrading a project, explain every note but the last to the operator in plain terms before you change anything.
-They change what words and skills mean.
 The last note lists what to check in the project's own files.
 
 - **`seams-review` replaces `seams-reconcile`**.
