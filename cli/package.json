@@ -28,6 +28,7 @@
     "node": ">=22.20"
   },
   "files": [
+    "CHANGELOG.md",
     "dist",
     "schemas",
     "skill-hashes.json",
