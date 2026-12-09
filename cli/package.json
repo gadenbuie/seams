@@ -30,11 +30,13 @@
   "files": [
     "dist",
     "schemas",
+    "skill-hashes.json",
     "skills"
   ],
   "scripts": {
     "build": "node scripts/bundle-skills.mjs && tsc",
     "test": "node --test \"test/*.test.ts\"",
+    "skills:hashes": "node scripts/skill-hashes.ts",
     "prepack": "npm run build"
   },
   "publishConfig": {
