@@ -130,43 +130,102 @@ describe("upgradeInstructions", () => {
     );
   });
 
-  it("lists only the steps the state calls for, with the changelog sections", () => {
-    const text = upgradeInstructions(
-      stateWith({
-        changelog: [{ version: "0.4.0", body: "Migration notes." }],
-        skills: { project: [entry("outdated"), entry("modified", "seams-review")], global: [entry("retired", "seams-shape")] },
-      }),
-    );
-    assert.equal(
-      text,
+  /** The numbered step lines of a hand-off, each with its indented lines joined. */
+  function stepsOf(text: string): string[] {
+    const steps: string[] = [];
+    for (const line of text.split("\n")) {
+      if (/^\d+\. /.test(line)) steps.push(line);
+      else if (line.startsWith("   ") && steps.length > 0) steps[steps.length - 1] += `\n${line}`;
+    }
+    return steps;
+  }
+
+  const FULL_STATE = (): UpgradeState =>
+    stateWith({
+      changelog: [
+        { version: "0.3.1", body: "A patch." },
+        { version: "0.4.0", body: "### Migration notes\n\nRetired skills are reported." },
+      ],
+      skills: {
+        project: [
+          { ...entry("outdated", "seams-plan"), agents: ["pi", "codex"] },
+          { ...entry("modified", "seams-review"), path: "/tmp/seams-review" },
+          { ...entry("retired", "seams-shape"), replacement: "seams-plan and seams-route", agents: ["pi", "codex"], unchanged: true },
+          entry("unmanaged", "seams-custom"),
+        ],
+        global: [{ ...entry("outdated", "seams-work"), agents: ["pi"] }],
+      },
+      trackingFiles: ["/tmp/project/.agents/seams-skills.json"],
+    });
+
+  it("gives one step for each part of the state, in order", () => {
+    const text = upgradeInstructions(FULL_STATE());
+    const steps = stepsOf(text);
+    assert.equal(steps.length, 8);
+    const expected = [
+      // 1. The changelog: migration notes first, in the operator's terms.
+      ["Read the changelog sections below (0.3.1, 0.4.0)", "Migration notes", "operator's terms"],
+      // 2. `skills update`: what it refreshes, retired copies only at a terminal, absent skills.
       [
-        "## Upgrade from seams 0.3.0 to 0.4.0",
-        "",
-        "1. Read the changelog sections below and explain their migration notes to the operator.",
-        "2. Run `seams skills update` to refresh the outdated copies.",
-        "3. Show the operator each modified copy next to `seams skills get <skill>`, and ask whether to keep or replace it.",
-        "4. Ask the operator before removing a retired copy.",
-        "5. Run `seams doctor` and `seams check`.",
-        "6. When the operator confirms the upgrade is complete, run `seams upgrade record`.",
-        "",
-        "### 0.4.0",
-        "",
-        "Migration notes.",
-      ].join("\n"),
+        "`seams skills update`, and again with `--scope global`",
+        "Outdated now: `seams-plan`, `seams-work`",
+        "only at a terminal",
+        "only reports them",
+        "the command that installs it",
+        "seams-skills.json",
+      ],
+      // 3. Modified copies: side by side with `skills get`, then keep, replace, or merge.
+      [
+        "Modified copies (1): `seams-review`",
+        "`seams skills get <skill>`",
+        "keep it, replace it, or merge the two",
+        "Never replace a copy before the operator answers",
+      ],
+      // 4. Retired copies: ask first, name the agents and the replacement.
+      [
+        "Retired copies (1): `seams-shape`",
+        "then ask whether to remove it",
+        "read by 2 agents: pi, codex",
+        "Replaced by seams-plan and seams-route",
+      ],
+      // 5. Unmanaged copies are only reported.
+      ["Unmanaged copies (1): `seams-custom`", "leave them alone"],
+      // 6. Drift between the new skill text and the project's documents.
+      ["`/seams-review` with no argument"],
+      // 7. The checks, then the report of what changed.
+      ["`seams doctor` and `seams check`", "tell the operator what changed"],
+      // 8. Recording, only once the operator confirms.
+      ["`seams upgrade record`", "operator confirms"],
+    ];
+    expected.forEach((fragments, index) => {
+      for (const fragment of fragments) {
+        assert.ok(steps[index].includes(fragment), `step ${index + 1} lacks "${fragment}":\n${steps[index]}`);
+      }
+    });
+    // The changelog sections follow the steps, in file order.
+    assert.ok(text.endsWith("### 0.3.1\n\nA patch.\n\n### 0.4.0\n\n### Migration notes\n\nRetired skills are reported."));
+  });
+
+  it("shows the local edits of a retired copy before the question", () => {
+    const text = upgradeInstructions(
+      stateWith({ skills: { project: [{ ...entry("retired", "seams-shape"), unchanged: false }], global: [] } }),
     );
+    assert.ok(text.includes("It holds local edits, so show its text before you ask."));
   });
 
   it("drops the steps no state calls for and renumbers the rest", () => {
-    const text = upgradeInstructions(stateWith({}));
-    assert.equal(
-      text,
-      [
-        "## Upgrade from seams 0.3.0 to 0.4.0",
-        "",
-        "1. Run `seams doctor` and `seams check`.",
-        "2. When the operator confirms the upgrade is complete, run `seams upgrade record`.",
-      ].join("\n"),
-    );
+    const steps = stepsOf(upgradeInstructions(stateWith({})));
+    assert.equal(steps.length, 2);
+    assert.ok(steps[0].startsWith("1. Run `seams doctor` and `seams check`."));
+    assert.ok(steps[1].startsWith("2. When the operator confirms the upgrade is complete, run `seams upgrade record`."));
+  });
+
+  it("asks for the update step on a tracking file alone, and for the drift step on a changelog alone", () => {
+    const tracking = stepsOf(upgradeInstructions(stateWith({ trackingFiles: ["/tmp/p/.agents/seams-skills.json"] })));
+    assert.ok(tracking[0].startsWith("1. Run `seams skills update`."));
+    const changelog = stepsOf(upgradeInstructions(stateWith({ changelog: [{ version: "0.4.0", body: "Notes." }] })));
+    assert.equal(changelog.length, 4);
+    assert.ok(changelog[1].includes("`/seams-review` with no argument"));
   });
 });
 
@@ -267,18 +326,37 @@ describe("seams upgrade", () => {
     assert.equal(json.upToDate, false);
     assert.deepEqual(json.skills.project, []);
     assert.deepEqual(json.skills.global, []);
-    assert.deepEqual(json.changelog, []);
+    // The package's own changelog: every release after 0.0.1 up to the
+    // running one, and never the Unreleased section.
+    assert.ok(json.changelog.length > 0);
+    assert.ok(json.changelog.every((section) => /^\d+\.\d+\.\d+/.test(section.version)));
     assert.ok(json.trackingFiles.includes(path.join(project, ".agents", "seams-skills.json")));
     assert.ok(json.instructions.startsWith(`## Upgrade from seams 0.0.1 to ${packageVersion()}`));
     assert.ok(json.instructions.includes("Run `seams doctor` and `seams check`."));
     assert.ok(json.instructions.includes("run `seams upgrade record`."));
-    // No copies are outdated or modified in an empty project, so those steps
-    // never appear, whatever changelog the package ships.
-    assert.ok(!json.instructions.includes("`seams skills update`"));
-    assert.ok(!json.instructions.includes("modified copy"));
-    assert.ok(!json.instructions.includes("retired copy"));
+    // The project has a tracking file, which update deletes, so the update
+    // step appears. It has no copies to modify, retire, or leave alone, so
+    // those steps never appear, whatever changelog the package ships.
+    assert.ok(json.instructions.includes("Run `seams skills update`"));
+    assert.ok(json.instructions.includes(path.join(project, ".agents", "seams-skills.json")));
+    assert.ok(!json.instructions.includes("Modified copies"));
+    assert.ok(!json.instructions.includes("Retired copies"));
+    assert.ok(!json.instructions.includes("Unmanaged copies"));
 
     assert.deepEqual(treeDigest(project), before, "seams upgrade changed a file");
+  });
+
+  it("quotes the package changelog's sections after the recorded release, never Unreleased", () => {
+    const home = makeHome();
+    const project = makeProject(home, "0.3.0");
+    const result = run(project, ["upgrade", "--json"], childEnv(home));
+    assert.equal(result.status, 0, `upgrade failed: ${result.stderr}`);
+    const json = JSON.parse(result.stdout) as UpgradeJson;
+    const versions = json.changelog.map((section) => section.version);
+    assert.ok(versions.includes("0.3.1"), `no 0.3.1 section in ${versions.join(", ")}`);
+    assert.ok(!versions.includes("0.3.0"), "the recorded release's own section is not quoted");
+    assert.ok(versions.every((version) => compareVersions(version, "0.3.0") > 0 && compareVersions(version, packageVersion()) <= 0));
+    assert.ok(!json.instructions.includes("Unreleased"));
   });
 
   it("prints the hand-off as text", () => {
