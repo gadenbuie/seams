@@ -314,14 +314,29 @@ describe("seams skills install", () => {
     assert.deepEqual(readdirSync(env.project).sort(), []);
   });
 
-  it("exits 1 with the valid names for an unknown skill", () => {
+  it("exits 1 with the valid names without the prefix for an unknown skill", () => {
     const env = makeEnv();
     markers(env, { pi: true });
     const result = run(env, ["skills", "install", "--agent", "pi", "--skill", "nope"]);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Unknown skill: nope/);
-    assert.match(result.stderr, /seams-work/);
+    assert.match(result.stderr, /\bwork\b/);
+    assert.match(result.stderr, /\(the seams- prefix is optional\)/);
     assert.deepEqual(readdirSync(env.project).sort(), []);
+  });
+
+  it("installs seams-orient when the skill is named without the seams- prefix", () => {
+    const env = makeEnv();
+    markers(env, { pi: true });
+    const report = runJson(env, [
+      "--json", "skills", "install", "--agent", "pi", "--skill", "orient",
+    ]);
+    assert.deepEqual(
+      report.targets.map((t: { skill: string }) => t.skill),
+      ["seams-orient"],
+    );
+    const copy = path.join(env.project, ".agents", "skills", "seams-orient", "SKILL.md");
+    assert.ok(existsSync(copy), copy);
   });
 
   it("a second symlink install is unchanged for claude-code and a universal agent", () => {

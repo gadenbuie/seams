@@ -220,6 +220,29 @@ export interface BundledSkillContent {
   }[];
 }
 
+/**
+ * Resolve a skill name a person typed against the known skill names. Returns
+ * `name` when `known` already holds it; otherwise `seams-<name>` when `known`
+ * holds that, since the `seams-` prefix is optional on input; otherwise
+ * `name` unchanged, so the caller's unknown-skill error still fires with
+ * what the person typed. Only the exact prefix is optional: no other
+ * abbreviation and no case folding.
+ */
+export function canonicalSkillName(name: string, known: readonly string[]): string {
+  if (known.includes(name)) return name;
+  const prefixed = `seams-${name}`;
+  return known.includes(prefixed) ? prefixed : name;
+}
+
+/**
+ * A skill name as the unknown-skill errors show it: with the optional
+ * `seams-` prefix removed, so the list of valid names matches what a person
+ * may type.
+ */
+export function shortSkillName(name: string): string {
+  return name.replace(/^seams-/, "");
+}
+
 /** A skill name is a single folder name under the bundled skills directory. */
 function isValidSkillName(name: string): boolean {
   return name.length > 0 && !name.includes("/") && !name.includes("\\") && name !== "." && name !== "..";

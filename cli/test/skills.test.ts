@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import {
+  canonicalSkillName,
   contentHash,
   listBundledSkills,
   readBundledSkill,
@@ -155,6 +156,27 @@ describe("contentHash", () => {
 
   it("changes when the file list changes", () => {
     assert.notEqual(contentHash(files), contentHash(files.slice(0, 1)));
+  });
+});
+
+describe("canonicalSkillName", () => {
+  const known = ["seams-adopt", "seams-orient", "seams-track"];
+
+  it("keeps a name that is already known", () => {
+    assert.equal(canonicalSkillName("seams-adopt", known), "seams-adopt");
+  });
+
+  it("resolves a name without the seams- prefix to the full name", () => {
+    assert.equal(canonicalSkillName("adopt", known), "seams-adopt");
+    assert.equal(canonicalSkillName("orient", known), "seams-orient");
+  });
+
+  it("returns an unknown name unchanged so the caller's error shows what was typed", () => {
+    assert.equal(canonicalSkillName("foo", known), "foo");
+  });
+
+  it("prefers an exact match over a prefixed one", () => {
+    assert.equal(canonicalSkillName("adopt", [...known, "adopt"]), "adopt");
   });
 });
 
@@ -334,13 +356,29 @@ describe("seams skills get", () => {
     }
   });
 
-  it("exits 1 with the valid names for an unknown skill", () => {
+  it("accepts a name without the seams- prefix and prints the same text as the full name", () => {
+    const short = run(["skills", "get", "adopt"]);
+    const full = run(["skills", "get", "seams-adopt"]);
+    assert.equal(short.status, 0, short.stderr);
+    assert.equal(full.status, 0, full.stderr);
+    assert.equal(short.stdout, full.stdout);
+  });
+
+  it("reports the full name in JSON when the name was typed without the prefix", () => {
+    const result = run(["--json", "skills", "get", "adopt"]);
+    assert.equal(result.status, 0, result.stderr);
+    const envelope = JSON.parse(result.stdout);
+    assert.equal(envelope.name, "seams-adopt");
+  });
+
+  it("exits 1 with the valid names without the prefix for an unknown skill", () => {
     const result = run(["skills", "get", "no-such-skill"]);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Unknown skill: no-such-skill/);
     for (const name of SKILL_NAMES) {
-      assert.match(result.stderr, new RegExp(`\\b${name}\\b`));
+      assert.match(result.stderr, new RegExp(`\\b${name.replace(/^seams-/, "")}\\b`));
     }
+    assert.match(result.stderr, /\(the seams- prefix is optional\)/);
   });
 
   it("exits 2 when the skill name is missing", () => {

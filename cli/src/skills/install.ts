@@ -35,7 +35,7 @@
 import { lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { bundledSkillsDir } from "./bundled.ts";
+import { bundledSkillsDir, canonicalSkillName, shortSkillName } from "./bundled.ts";
 import { skillFolderHash } from "./hash.ts";
 import {
   expandSkillGroups,
@@ -82,7 +82,10 @@ export class UnsupportedAgentError extends Error {
 export class UnknownSkillError extends Error {
   readonly valid: string[];
   constructor(unknown: string[], valid: string[]) {
-    super(`Unknown skill: ${unknown.join(", ")}\nValid names: ${valid.join(", ")}`);
+    super(
+      `Unknown skill: ${unknown.join(", ")}\n` +
+        `Valid names: ${valid.map(shortSkillName).join(", ")} (the seams- prefix is optional)`,
+    );
     this.name = "UnknownSkillError";
     this.valid = valid;
   }
@@ -461,7 +464,13 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
   let selected: string[];
   if (options.groups !== undefined || options.skills !== undefined) {
     const fromGroups = options.groups === undefined ? [] : expandSkillGroups(options.groups);
-    selected = uniqueInOrder([...fromGroups, ...(options.skills ?? [])]);
+    // A person may type a skill name without the `seams-` prefix; resolve
+    // each name against the bundle before the unknown check, so every
+    // caller (`seams skills install --skill`, and any caller passing names
+    // through `skills`) accepts both spellings and the record keeps full
+    // names.
+    const requested = (options.skills ?? []).map((name) => canonicalSkillName(name, available));
+    selected = uniqueInOrder([...fromGroups, ...requested]);
     const unknown = selected.filter((name) => !available.includes(name));
     if (unknown.length > 0) throw new UnknownSkillError(unknown, available);
   } else {
