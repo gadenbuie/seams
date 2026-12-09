@@ -1,11 +1,9 @@
 /**
- * Tests for `seams skills check` and `seams skills update`: the recorded-
- * destination classifier behind `checkSkills` (deleted by seams#q43a), the
- * check command's output, and `skills update` on the disk scan: refreshing
- * outdated copies, the foundation backfill, absent skills, modified and
- * unmanaged copies, retired copies by folder (with and without the library's
- * lock file), the old tracking file, dry run, and the interactive prompt run
- * under a pseudo-terminal.
+ * Tests for `seams skills update`: the check command's output, and update on
+ * the disk scan: refreshing outdated copies, the foundation backfill, absent
+ * skills, modified and unmanaged copies, retired copies by folder (with and
+ * without the library's lock file), the old tracking file, dry run, and the
+ * interactive prompt run under a pseudo-terminal.
  *
  * Every CLI run uses a temporary HOME and a temporary project directory, with
  * CLAUDE_CONFIG_DIR, CODEX_HOME, and XDG_STATE_HOME pointed into the
@@ -19,7 +17,6 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
-  chmodSync,
   cpSync,
   existsSync,
   lstatSync,
@@ -28,7 +25,6 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -36,14 +32,13 @@ import {
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
-import { checkSkills, updateSkills } from "../src/skills/check.ts";
+import { updateSkills } from "../src/skills/check.ts";
 import { bundledSkillsDir } from "../src/skills/bundled.ts";
 import { skillContentHash, skillFolderHash, stampSkill } from "../src/skills/hash.ts";
 import type { SkillRelease } from "../src/skills/history.ts";
 import { scanSkills } from "../src/skills/scan.ts";
 import { stampedFixture } from "./helpers.ts";
-import { installSkills, library, lstatSafe, skillDestination } from "../src/skills/install.ts";
-import { writeLegacyRecord } from "./helpers.ts";
+import { library, lstatSafe } from "../src/skills/install.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
 const FIXTURE_V1 = path.join(import.meta.dirname, "fixtures", "skills-v1");
@@ -120,233 +115,6 @@ function realHomeListing(dir: string): string[] | null {
   return existsSync(target) ? readdirSync(target).sort() : null;
 }
 
-/** The metadata file of a scope, parsed. */
-function readMeta(cwd: string, scope: "project" | "global") {
-  const file = scope === "project"
-    ? path.join(cwd, ".agents", "seams-skills.json")
-    : path.join(homedir(), ".agents", "seams-skills.json");
-  return JSON.parse(readFileSync(file, "utf8"));
-}
-
-/** Install both fixture skills from `fixture` for pi, in copy mode. */
-async function installFixture(cwd: string, fixture: string): Promise<void> {
-  const report = await installSkills({
-    cwd,
-    scope: "project",
-    mode: "copy",
-    agents: ["pi"],
-    sourceDir: fixture,
-  });
-  assert.equal(report.targets.length, 2);
-  for (const target of report.targets) assert.equal(target.action, "install");
-  writeLegacyRecord(cwd, report);
-}
-
-describe("skills check classification", () => {
-  it("classifies ok against the installing version and outdated against a newer one", async () => {
-    const project = tempProject();
-    try {
-      await installFixture(project, FIXTURE_V1);
-
-      const same = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
-      assert.deepEqual(
-        same.entries.map((e) => [e.skill, e.agent, e.state]),
-        [
-          ["seams-orient", "pi", "ok"],
-          ["seams-work", "pi", "ok"],
-        ],
-      );
-
-      const newer = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
-      const orient = newer.entries.find((e) => e.skill === "seams-orient");
-      assert.equal(orient?.state, "outdated");
-      assert.equal(orient?.bundledHash, skillFolderHash(path.join(FIXTURE_V2, "seams-orient")));
-      assert.equal(orient?.recordedHash, skillFolderHash(path.join(FIXTURE_V1, "seams-orient")));
-      assert.equal(orient?.bundledPath, path.join(FIXTURE_V2, "seams-orient"));
-      assert.equal(newer.entries.find((e) => e.skill === "seams-work")?.state, "ok");
-    } finally {
-      rmSync(project, { recursive: true, force: true });
-    }
-  });
-
-  it("classifies a hand-edited copy as modified, or divergent when the bundle also moved on", async () => {
-    const project = tempProject();
-    try {
-      await installFixture(project, FIXTURE_V1);
-      const installed = path.join(project, ".agents", "skills", "seams-orient", "SKILL.md");
-      writeFileSync(installed, readFileSync(installed, "utf8") + "\n<!-- hand edit -->\n");
-
-      const same = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
-      assert.equal(same.entries.find((e) => e.skill === "seams-orient")?.state, "modified");
-
-      const newer = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
-      assert.equal(newer.entries.find((e) => e.skill === "seams-orient")?.state, "divergent");
-      assert.equal(newer.entries.find((e) => e.skill === "seams-work")?.state, "ok");
-    } finally {
-      rmSync(project, { recursive: true, force: true });
-    }
-  });
-
-  it("classifies a deleted copy as missing, in copy and symlink mode", async () => {
-    const project = tempProject();
-    try {
-      await installFixture(project, FIXTURE_V1);
-      rmSync(path.join(project, ".agents", "skills", "seams-orient"), { recursive: true });
-      const copyMode = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
-      assert.equal(copyMode.entries.find((e) => e.skill === "seams-orient")?.state, "missing");
-      assert.equal(copyMode.entries.find((e) => e.skill === "seams-work")?.state, "ok");
-    } finally {
-      rmSync(project, { recursive: true, force: true });
-    }
-
-    const linked = tempProject();
-    try {
-      const linkedReport = await installSkills({
-        cwd: linked,
-        scope: "project",
-        mode: "symlink",
-        agents: ["claude-code", "pi"],
-        sourceDir: FIXTURE_V1,
-      });
-      writeLegacyRecord(linked, linkedReport);
-      // Claude's link is gone but the canonical copy is fine: only claude's
-      // destination is missing.
-      rmSync(path.join(linked, ".claude", "skills", "seams-orient"));
-      const report = await checkSkills({ cwd: linked, scope: "project", sourceDir: FIXTURE_V1 });
-      assert.deepEqual(
-        report.entries.map((e) => [e.skill, e.agent, e.state]),
-        [
-          ["seams-orient", "claude-code", "missing"],
-          ["seams-orient", "pi", "ok"],
-          ["seams-work", "claude-code", "ok"],
-          ["seams-work", "pi", "ok"],
-        ],
-      );
-      assert.match(report.entries[0].path, /[\\/].claude[\\/]skills[\\/]seams-orient$/);
-    } finally {
-      rmSync(linked, { recursive: true, force: true });
-    }
-  });
-
-  it("classifies seams-named copies the metadata does not track as unmanaged", async () => {
-    const project = tempProject();
-    try {
-      await installFixture(project, FIXTURE_V1);
-      // A stray in claude's dir: an unrecorded name, and a recorded name at a
-      // path the record does not cover.
-      mkdirSync(path.join(project, ".claude", "skills"), { recursive: true });
-      cpSync(
-        path.join(FIXTURE_V1, "seams-work"),
-        path.join(project, ".claude", "skills", "seams-legacy"),
-        { recursive: true },
-      );
-      cpSync(
-        path.join(FIXTURE_V1, "seams-work"),
-        path.join(project, ".claude", "skills", "seams-orient"),
-        { recursive: true },
-      );
-      // A directory (and skill) that is not seams-named is none of seams'
-      // business, even though it sits in an agent's skills dir.
-      mkdirSync(path.join(project, ".claude", "skills", "other-skill"), { recursive: true });
-      writeFileSync(
-        path.join(project, ".claude", "skills", "other-skill", "SKILL.md"),
-        "---\nname: other-skill\ndescription: Not a seams skill.\n---\n\nNot a seams skill.\n",
-      );
-
-      const report = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
-      const unmanaged = report.entries.filter((e) => e.state === "unmanaged");
-      assert.deepEqual(
-        unmanaged.map((e) => [e.skill, e.agent]),
-        [
-          ["seams-legacy", "claude-code"],
-          ["seams-orient", "claude-code"],
-        ],
-      );
-      // The stray unrecorded name has no bundled counterpart; the stray
-      // recorded name does, and it carries the bundled copy's path for
-      // reconciliation.
-      assert.equal(unmanaged[0].bundledPath, undefined);
-      assert.equal(unmanaged[1].bundledPath, path.join(FIXTURE_V1, "seams-orient"));
-
-      // An explicit agent selection limits the scan.
-      const filtered = await checkSkills({
-        cwd: project,
-        scope: "project",
-        sourceDir: FIXTURE_V1,
-        agents: ["pi"],
-      });
-      assert.equal(filtered.entries.find((e) => e.state === "unmanaged"), undefined);
-    } finally {
-      rmSync(project, { recursive: true, force: true });
-    }
-  });
-
-  it("reports an unmanaged copy identical to the bundle as adoptable", async () => {
-    const project = tempProject();
-    try {
-      await installFixture(project, FIXTURE_V1);
-      mkdirSync(path.join(project, ".claude", "skills"), { recursive: true });
-      // Three strays in claude's dir: one byte-identical to the bundled copy,
-      // one that differs from it, and one whose name the package does not bundle.
-      cpSync(
-        path.join(FIXTURE_V1, "seams-orient"),
-        path.join(project, ".claude", "skills", "seams-orient"),
-        { recursive: true },
-      );
-      cpSync(
-        path.join(FIXTURE_V1, "seams-work"),
-        path.join(project, ".claude", "skills", "seams-work"),
-        { recursive: true },
-      );
-      // A hand edit makes the copy differ from the bundled one.
-      const edited = path.join(project, ".claude", "skills", "seams-work", "SKILL.md");
-      writeFileSync(edited, readFileSync(edited, "utf8") + "\n<!-- hand edit -->\n");
-      cpSync(
-        path.join(FIXTURE_V1, "seams-work"),
-        path.join(project, ".claude", "skills", "seams-legacy"),
-        { recursive: true },
-      );
-
-      const report = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
-      const strays = report.entries.filter((e) => e.agent === "claude-code");
-      assert.deepEqual(
-        strays.map((e) => [e.skill, e.state]),
-        [
-          ["seams-legacy", "unmanaged"],
-          ["seams-orient", "adoptable"],
-          ["seams-work", "unmanaged"],
-        ],
-      );
-      const adoptable = strays.find((e) => e.skill === "seams-orient");
-      assert.equal(adoptable?.installedHash, skillFolderHash(path.join(FIXTURE_V1, "seams-orient")));
-      assert.equal(adoptable?.bundledHash, adoptable?.installedHash);
-      assert.equal(adoptable?.note, "identical to the bundled copy; install or update adopts it");
-      const differing = strays.find((e) => e.skill === "seams-work");
-      assert.equal(
-        differing?.note,
-        "the hash cannot distinguish an older version from a local edit",
-      );
-      assert.equal(differing?.bundledPath, path.join(FIXTURE_V1, "seams-work"));
-      // A stray whose name the package does not bundle has no hash comparison
-      // to explain, so it keeps no note.
-      assert.equal(strays.find((e) => e.skill === "seams-legacy")?.note, undefined);
-    } finally {
-      rmSync(project, { recursive: true, force: true });
-    }
-  });
-
-  it("reports nothing on a fresh project and needs no metadata", async () => {
-    const project = tempProject();
-    try {
-      const report = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V1 });
-      assert.deepEqual(report.entries, []);
-      assert.ok(!existsSync(path.join(project, ".agents")));
-    } finally {
-      rmSync(project, { recursive: true, force: true });
-    }
-  });
-});
-
 describe("seams skills check and update (commands)", () => {
   it("shows one [state] line per location, naming the agents that read it", () => {
     const env = makeEnv();
@@ -384,7 +152,6 @@ describe("seams skills check and update (commands)", () => {
     assert.equal(json.schemaVersion, 1);
     assert.equal(json.command, "skills check");
     assert.equal(json.scope, "project");
-    assert.equal(json.metaPath, undefined);
     assert.deepEqual(
       json.entries.map((e: { skill: string; state: string }) => [e.skill, e.state]),
       [["seams-orient", "ok"]],

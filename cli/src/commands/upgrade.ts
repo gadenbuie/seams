@@ -25,7 +25,7 @@ import { findRoot, loadProject, manifestPath, MANIFEST_REPO_PATH } from "../conf
 import { jsonEnvelope, printJson, printText } from "../output.ts";
 import { bundledSkillsDir } from "../skills/bundled.ts";
 import type { Scope } from "../skills/install.ts";
-import { packageVersion, seamsSkillsMetaPath } from "../skills/meta.ts";
+import { packageVersion, seamsSkillsMetaPath } from "../skills/package.ts";
 import { scanSkills, type ScanEntry } from "../skills/scan.ts";
 import type { Command, CommandContext } from "./index.ts";
 import { readChangelogSections } from "../upgrade/changelog.ts";
