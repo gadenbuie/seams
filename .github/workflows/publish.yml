@@ -69,6 +69,12 @@ jobs:
     permissions:
       contents: read
       id-token: write # OIDC token for npm trusted publishing
+    # The record-skill-hashes job needs the resolved tag and the staging
+    # conditions the publish job computed.
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      published: ${{ steps.published.outputs.exists }}
+      dry_run: ${{ steps.release.outputs.dry_run }}
     steps:
       - name: Resolve the release tag
         id: release
@@ -132,6 +138,15 @@ jobs:
             echo "::error::Tag $TAG is not an ancestor of origin/main; refusing to publish."
             exit 1
           fi
+
+      # A release must not ship before every earlier release's skill hashes
+      # are recorded: the history is how seams recognizes copies installed by
+      # earlier releases. The job checks out with fetch-depth: 0, so the tags
+      # are present.
+      - name: Check the skill hash history
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: node cli/scripts/skill-hashes.ts check --before "$TAG"
 
       - name: Install dependencies
         run: npm ci
@@ -198,3 +213,64 @@ jobs:
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Records a staged release's skill hashes on main and opens a pull request
+  # the operator merges before the next release: the publish job's check step
+  # refuses a release whose earlier releases are missing.
+  #
+  # A pull request opened with GITHUB_TOKEN does not start other workflows, so
+  # check.yml does not run on it until someone pushes to it or reruns checks.
+  record-skill-hashes:
+    needs: publish
+    # Only a run that staged a release records its hashes; the same condition
+    # the Stage the release step uses.
+    if: needs.publish.outputs.published == 'false' && needs.publish.outputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Record the release's skill hashes
+        env:
+          TAG: ${{ needs.publish.outputs.tag }}
+        run: node cli/scripts/skill-hashes.ts record "$TAG"
+
+      - name: Check whether the history changed
+        id: history
+        env:
+          TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          if git diff --quiet -- cli/skill-hashes.json; then
+            echo "::notice::cli/skill-hashes.json did not change recording $TAG; nothing to open a pull request for."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open a pull request with the recorded hashes
+        if: steps.history.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="chore/skill-hashes-${TAG}"
+          git checkout -b "$branch"
+          git add cli/skill-hashes.json
+          git commit -m "chore: record skill hashes for ${TAG}"
+          git push -u origin "$branch"
+          gh pr create \
+            --base main \
+            --title "chore: record skill hashes for ${TAG}" \
+            --body "Records the skill hashes of ${TAG}, which was staged on npm. Merge before the next release; the publish workflow refuses a release whose earlier releases are missing."
