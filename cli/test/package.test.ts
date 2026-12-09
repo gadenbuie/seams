@@ -351,7 +351,7 @@ describe("the packed tarball", () => {
     // remaining entries must sit inside a directory the files field names.
     // The proposal and plan templates ship inside the bundled skills copy.
     const roots = ["dist/", "schemas/", "skills/"];
-    const files = ["package.json", "README.md", "LICENSE", "LICENSE.md", "skill-hashes.json"];
+    const files = ["package.json", "README.md", "LICENSE", "LICENSE.md", "CHANGELOG.md", "skill-hashes.json"];
     for (const entry of entries) {
       const known = roots.some((root) => entry.startsWith(root)) || files.includes(entry);
       assert.ok(known, `unexpected tarball entry: ${entry}`);
@@ -379,6 +379,7 @@ describe("the packed tarball", () => {
 
     // The skill-hash history every release ships.
     assert.ok(entries.includes("skill-hashes.json"), "tarball is missing skill-hashes.json");
+    assert.ok(entries.includes("CHANGELOG.md"), "tarball is missing CHANGELOG.md");
 
     // Every skill folder, references and assets included, exactly as in the
     // repository: the bundled copy is the whole repository tree.
