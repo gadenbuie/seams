@@ -8,70 +8,56 @@
  *
  * - Never call the library without an explicit `agents` array: with nothing
  *   detected it targets every supported agent and creates their directories.
- * - Preflight: seams computes each (skill, agent) destination for its
- *   supported allowlist (claude-code, codex, pi), hashes any existing copy,
- *   and passes to the library only the skills whose destinations are missing
- *   or byte-identical to the bundled copy. A modified copy is never passed to
- *   the library (the library would silently overwrite it); it is reported as
- *   `skipped (modified)`. A byte-identical copy is `unchanged`; the library
- *   would silently rewrite it.
- * - A byte-identical copy that was never recorded is adopted: its destination
- *   is recorded in the seams metadata, and no file is written. A skill
- *   already recorded at an older hash is not adopted into (one hash per
- *   skill): its identical copy stays adoptable for `skills update`, and the
- *   unchanged target carries a reason saying the copy was not recorded.
+ * - Preflight: the disk scan (`scanSkills`) judges every existing copy, and
+ *   seams passes to the library only the skills whose destinations are
+ *   missing or `outdated`. A copy the scan judges `modified`, `unmanaged`,
+ *   or `retired` is never passed to the library (the library would silently
+ *   overwrite it); it is reported as `skipped (<state>)`. An `ok` copy is
+ *   `unchanged` and not rewritten; the library would rewrite it byte for
+ *   byte. seams keeps no tracking file of its own (proposal 0016, "No
+ *   tracking file"): the scan reads the disk alone.
  * - Dry run is the preflight alone: it prints what would be written and
  *   changes nothing.
  * - Whole-call library errors (unknown agent id, unknown skill, missing
  *   source) throw before any write; per-target failures do not stop the run.
- *   A selected skill whose record has a different install mode stops the
- *   run the same way: the metadata records one mode per skill, and mixing
- *   modes would corrupt the record and misreport installation state.
- * - Seams metadata is written only after the library resolves, so an
- *   interrupted write never looks like a successful install: `skills check`
- *   reports the copy as `modified` or `missing` and `skills update` repairs
- *   it.
+ * - The library's lock file is used only when it already exists, so an
+ *   installation that has no `skills-lock.json` never gains one (proposal
+ *   0016).
  */
-import { lstatSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { bundledSkillsDir } from "./bundled.ts";
-import { skillFolderHash } from "./hash.ts";
-import {
-  expandSkillGroups,
-  normalizeSkillGroups,
-  SKILL_GROUP_NAMES,
-} from "./skillGroups.ts";
-import {
-  PACKAGE_NAME,
-  packageVersion,
-  readSkillsMeta,
-  seamsSkillsMetaPath,
-  writeSkillsMeta,
-} from "./meta.ts";
-import type { InstallMode, Scope, SkillRecord, SkillsMeta } from "./meta.ts";
+import { bundledSkillsDir, canonicalSkillName, shortSkillName } from "./bundled.ts";
+import { skillContentHash, skillFolderHash } from "./hash.ts";
+import { libraryLockPath, scanSkills } from "./scan.ts";
+import type { ScanEntry } from "./scan.ts";
+import { expandSkillGroups } from "./skillGroups.ts";
+import type { InstallMode, Scope } from "./package.ts";
 
 export type { InstallMode, Scope };
 
 /**
- * The agents whose destinations seams computes itself. The library's
- * AgentInfo is exact for this trio; placement for other agents is not, and
- * an allowlist keeps `agents` explicit (seams#sn2t).
+ * The agents to offer when detection finds none and no `--agent` was given:
+ * the three harnesses seams documented first. This is a default and an
+ * interactive suggestion, not an allowlist: every agent the skills library
+ * supports is accepted with `--agent` (proposal 0016, "No tracking file").
  */
-export const SUPPORTED_AGENTS = ["claude-code", "codex", "pi"] as const;
+export const DEFAULT_AGENTS = ["claude-code", "codex", "pi"] as const;
 
-export type AgentId = (typeof SUPPORTED_AGENTS)[number];
+/** An agent id: any id the skills library supports. */
+export type AgentId = string;
 
-export function isSupportedAgent(id: string): id is AgentId {
-  return (SUPPORTED_AGENTS as readonly string[]).includes(id);
+/** True when the skills library supports the agent id. */
+export async function isSupportedAgent(id: string): Promise<boolean> {
+  return (await supportedAgentInfo()).has(id);
 }
 
-/** An agent id outside the supported allowlist: a usage error. */
+/** An agent id the skills library does not support: a usage error. */
 export class UnsupportedAgentError extends Error {
   readonly unsupported: string[];
   constructor(unsupported: string[]) {
     super(
-      `Unsupported agent: ${unsupported.join(", ")} (supported: ${SUPPORTED_AGENTS.join(", ")})`,
+      `Unsupported agent: ${unsupported.join(", ")}. Use an agent name that the skills library supports, e.g., claude-code, codex, or pi.`,
     );
     this.name = "UnsupportedAgentError";
     this.unsupported = unsupported;
@@ -82,33 +68,12 @@ export class UnsupportedAgentError extends Error {
 export class UnknownSkillError extends Error {
   readonly valid: string[];
   constructor(unknown: string[], valid: string[]) {
-    super(`Unknown skill: ${unknown.join(", ")}\nValid names: ${valid.join(", ")}`);
+    super(
+      `Unknown skill: ${unknown.join(", ")}\n` +
+        `Valid names: ${valid.map(shortSkillName).join(", ")} (the seams- prefix is optional)`,
+    );
     this.name = "UnknownSkillError";
     this.valid = valid;
-  }
-}
-
-/**
- * A selected skill is already recorded with a different install mode. The
- * metadata records one mode per skill, so an install that mixes modes would
- * corrupt the record and misreport installation state. Stopped before any
- * write.
- */
-export class ModeMismatchError extends Error {
-  readonly skills: { name: string; recorded: InstallMode; requested: InstallMode }[];
-  constructor(skills: { name: string; recorded: InstallMode; requested: InstallMode }[]) {
-    super(
-      "A selected skill is recorded with a different install mode:\n" +
-        skills
-          .map(
-            (s) =>
-              `  ${s.name}: recorded ${s.recorded}, requested ${s.requested}`,
-          )
-          .join("\n") +
-        "\nRe-run with the recorded mode, or remove the installed skill first.",
-    );
-    this.name = "ModeMismatchError";
-    this.skills = skills;
   }
 }
 
@@ -130,17 +95,10 @@ type AgentInfo = Awaited<ReturnType<SkillsLibrary["getSupportedAgents"]>>[number
 
 let agentInfoPromise: Promise<Map<string, AgentInfo>> | undefined;
 
-/** AgentInfo for every supported agent, keyed by id. */
+/** AgentInfo for every agent the library supports, keyed by id. */
 async function supportedAgentInfo(): Promise<Map<string, AgentInfo>> {
   agentInfoPromise ??= library().then((lib) => {
-    const byId = new Map<string, AgentInfo>(lib.getSupportedAgents().map((agent) => [agent.id, agent]));
-    const missing = SUPPORTED_AGENTS.filter((id) => !byId.has(id));
-    if (missing.length > 0) {
-      throw new Error(
-        `The skills library does not report placement for: ${missing.join(", ")}`,
-      );
-    }
-    return byId;
+    return new Map<string, AgentInfo>(lib.getSupportedAgents().map((agent) => [agent.id, agent]));
   });
   return agentInfoPromise;
 }
@@ -155,6 +113,21 @@ export interface SkillDestination {
   target: string;
 }
 
+/** The agent's own skills folder in `scope`. Some agents (eve, promptscript)
+ * have no global folder, so only a global install for them is an error. */
+function ownSkillsDir(
+  cwd: string,
+  scope: Scope,
+  agent: AgentId,
+  info: AgentInfo,
+): string {
+  if (scope === "project") return path.resolve(cwd, info.projectSkillsDir);
+  if (info.globalSkillsDir === null) {
+    throw new Error(`The skills library reports no global skills directory for ${agent}.`);
+  }
+  return info.globalSkillsDir;
+}
+
 /** The directory an agent's skills live in for `scope` (its own directory;
  * universal agents share the canonical `.agents`/`~/.agents` skills dir). */
 export async function agentSkillsDir(
@@ -164,12 +137,7 @@ export async function agentSkillsDir(
 ): Promise<string> {
   const info = (await supportedAgentInfo()).get(agent);
   if (info === undefined) throw new UnsupportedAgentError([agent]);
-  if (info.globalSkillsDir === null) {
-    throw new Error(`The skills library reports no global skills directory for ${agent}.`);
-  }
-  return scope === "project"
-    ? path.resolve(cwd, info.projectSkillsDir)
-    : info.globalSkillsDir;
+  return ownSkillsDir(cwd, scope, agent, info);
 }
 
 /**
@@ -187,12 +155,7 @@ export async function skillDestination(
 ): Promise<SkillDestination> {
   const info = (await supportedAgentInfo()).get(agent);
   if (info === undefined) throw new UnsupportedAgentError([agent]);
-  if (info.globalSkillsDir === null) {
-    throw new Error(`The skills library reports no global skills directory for ${agent}.`);
-  }
-  const ownDir = scope === "project"
-    ? path.resolve(cwd, info.projectSkillsDir)
-    : info.globalSkillsDir;
+  const ownDir = ownSkillsDir(cwd, scope, agent, info);
   if (mode === "copy") {
     return { content: path.join(ownDir, skillName), target: path.join(ownDir, skillName) };
   }
@@ -218,6 +181,8 @@ export type InstallAction =
   | "install"
   | "unchanged"
   | "skipped (modified)"
+  | "skipped (unmanaged)"
+  | "skipped (retired)"
   | "skipped"
   | "failed";
 
@@ -228,9 +193,9 @@ export interface InstallTarget {
   action: InstallAction;
   /** The destination path the action refers to. */
   path: string;
-  /** The skill-folder hash of the existing copy, when one exists. */
+  /** The content hash of the existing copy, when one exists. */
   hash?: string;
-  /** Why the target was skipped, or why an unchanged copy was not recorded. */
+  /** Why the target was skipped or left unchanged. */
   reason?: string;
   /** The library's diagnostic code, for failures. */
   code?: string;
@@ -252,14 +217,6 @@ export interface InstallOptions {
    */
   groups?: string[];
   /**
-   * The groups the metadata records, for a caller that expands the groups
-   * itself and passes the result as `skills`: `seams init` leaves
-   * `seams-adopt` out of a project-scope selection, so it cannot hand the
-   * groups to the union below. When omitted, the record follows `groups`
-   * and the presence of `skills`, as the selection point derives it.
-   */
-  selectedGroups?: string[];
-  /**
    * The directory to install from. Defaults to the skills bundled with the
    * running package; tests point it at a fixture directory so a v1 → v2
    * update can be exercised without repacking the package.
@@ -278,8 +235,6 @@ export interface InstallReport {
   dryRun: boolean;
   /** The bundled skills directory installed from. */
   source: string;
-  /** Where the seams skills metadata lives for this scope. */
-  metaPath: string;
   /** Warnings reported by the library during the install. */
   warnings: string[];
   targets: InstallTarget[];
@@ -287,50 +242,6 @@ export interface InstallReport {
 
 function uniqueInOrder<T>(values: T[]): T[] {
   return [...new Set(values)];
-}
-
-/**
- * The recorded groups after an install adds `selected` to `existing`.
- *
- * An install never removes a skill, so a selection can only grow: an
- * explicit-skill install adds to the recorded selection instead of erasing
- * it, and a group install unions with the groups already on disk. Absence
- * means a legacy full installation (see `SkillsMeta`), so a group install
- * keeps it full by recording both groups instead of narrowing it to the new
- * flags; an explicit-skill-only selection keeps the absence, because it
- * selects skills, not groups. The merged list always starts with the known
- * groups in the stable `SKILL_GROUP_NAMES` order, so equivalent selections
- * record the same metadata whatever order the installs happened in. A name
- * this CLI does not know (a hand-edited record, or one a newer seams wrote)
- * rides along after them: the merge runs after the skill folders are written,
- * so it must neither throw there nor drop the name silently.
- */
-function mergeRecordedGroups(
-  existing: string[] | undefined,
-  selected: string[],
-): string[] | undefined {
-  if (existing === undefined) {
-    if (selected.length === 0) return undefined;
-    return stableGroupOrder([...SKILL_GROUP_NAMES, ...selected]);
-  }
-  return stableGroupOrder([...existing, ...selected]);
-}
-
-/** `groups` with the known names first, in the stable order, and duplicates
- * removed; unknown names keep their relative order after the known ones. */
-function stableGroupOrder(groups: string[]): string[] {
-  const unique = uniqueInOrder(groups);
-  const known = SKILL_GROUP_NAMES.filter((name) => unique.includes(name));
-  const unknown = unique.filter(
-    (name) => !(SKILL_GROUP_NAMES as readonly string[]).includes(name),
-  );
-  return [...known, ...unknown];
-}
-
-/** Whether two recorded-group lists hold the same names in the same order. */
-function sameGroups(a: string[] | undefined, b: string[] | undefined): boolean {
-  if (a === undefined || b === undefined) return a === b;
-  return a.length === b.length && a.every((name, index) => name === b[index]);
 }
 
 /** The skill's own version, from SKILL.md frontmatter metadata. */
@@ -365,68 +276,59 @@ function classifyLink(
   return { action: "install" };
 }
 
-/** How an existing destination compares with the bundled copy. */
+/** How an existing destination compares with the bundled copy, judged from
+ * the disk scan. */
 function classifyExisting(
   destination: SkillDestination,
   mode: InstallMode,
   bundledHash: string,
-): { action: "install" | "unchanged" | "skipped (modified)"; hash?: string } {
+  entry: ScanEntry | undefined,
+): { action: InstallAction; hash?: string } {
   const existing = lstatSafe(destination.content);
   if (mode === "copy") {
     if (existing === undefined) return { action: "install" };
     // A symlinked copy in copy mode is not the copy the caller asked for;
     // install so the library replaces it with a real folder.
     if (existing.isSymbolicLink()) return { action: "install" };
-    const hash = skillFolderHash(destination.content);
-    if (hash !== bundledHash) return { action: "skipped (modified)", hash };
-    return { action: "unchanged", hash };
+    return classifyContent(entry);
   }
   // Symlink mode: every agent's content is the canonical folder, and a
   // non-universal agent additionally needs its link. No link work needed
   // means unchanged when the content matches, install when it is missing.
   const linkResult = classifyLink(destination, bundledHash);
   if (existing === undefined) return linkResult ?? { action: "install" };
-  const hash = skillFolderHash(destination.content);
-  if (hash !== bundledHash) return { action: "skipped (modified)", hash };
-  return linkResult ?? { action: "unchanged", hash };
+  if (entry === undefined) return { action: "skipped (modified)" };
+  if (entry.state === "outdated") {
+    // The content is replaced, but never a real folder at the link path:
+    // the library would overwrite it with a symlink and lose the changes.
+    return linkResult?.action === "skipped (modified)" ? linkResult : { action: "install" };
+  }
+  if (entry.state !== "ok") return classifyContent(entry);
+  return linkResult ?? { action: "unchanged", hash: entry.contentHash };
 }
 
-/** Add `agent` to a skill's record, creating or updating it. Returns whether anything changed. */
-export function upsertRecord(
-  meta: SkillsMeta,
-  name: string,
-  facts: { hash: string; version?: string },
-  agent: AgentId,
-  mode: InstallMode,
-  now: string,
-): boolean {
-  const existing: SkillRecord | undefined = meta.skills[name];
-  if (existing === undefined) {
-    meta.skills[name] = {
-      hash: facts.hash,
-      version: facts.version,
-      agents: [agent],
-      mode,
-      installedAt: now,
-      updatedAt: now,
-    };
-    return true;
+/**
+ * The install action for a copy the disk scan judged: `ok` is already
+ * installed and is not rewritten; `outdated` is replaced; `modified`,
+ * `unmanaged`, and `retired` are protected copies, reported with their
+ * state. A destination the scan did not see (a seams-named folder without a
+ * `SKILL.md`, or a file) is also protected: seams cannot show what it is, so
+ * it does not touch it.
+ */
+function classifyContent(entry: ScanEntry | undefined): { action: InstallAction; hash?: string } {
+  if (entry === undefined) return { action: "skipped (modified)" };
+  switch (entry.state) {
+    case "ok":
+      return { action: "unchanged", hash: entry.contentHash };
+    case "outdated":
+      return { action: "install" };
+    case "modified":
+      return { action: "skipped (modified)", hash: entry.contentHash };
+    case "unmanaged":
+      return { action: "skipped (unmanaged)", hash: entry.contentHash };
+    case "retired":
+      return { action: "skipped (retired)", hash: entry.contentHash };
   }
-  const agents = SUPPORTED_AGENTS.filter(
-    (id) => existing.agents.includes(id) || id === agent,
-  );
-  const changed =
-    existing.hash !== facts.hash ||
-    existing.version !== facts.version ||
-    existing.mode !== mode ||
-    agents.length !== existing.agents.length;
-  if (!changed) return false;
-  existing.hash = facts.hash;
-  existing.version = facts.version;
-  existing.agents = agents;
-  existing.mode = mode;
-  existing.updatedAt = now;
-  return true;
 }
 
 /**
@@ -442,12 +344,17 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
   let agents: AgentId[];
   let detected = false;
   if (options.agents !== undefined) {
-    const unsupported = options.agents.filter((id) => !isSupportedAgent(id));
+    const unsupported: string[] = [];
+    for (const id of options.agents) {
+      if (!(await isSupportedAgent(id))) unsupported.push(id);
+    }
     if (unsupported.length > 0) throw new UnsupportedAgentError(unsupported);
     agents = uniqueInOrder(options.agents);
   } else {
     const found = await lib.detectAgents({ cwd });
-    agents = uniqueInOrder(found.agents.map((a) => a.id).filter(isSupportedAgent));
+    // Every agent the library detects is a target: the library knows where
+    // each one reads skills (proposal 0016: no allowlist of seams' own).
+    agents = uniqueInOrder(found.agents.map((agent) => agent.id));
     detected = true;
   }
 
@@ -461,56 +368,35 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
   let selected: string[];
   if (options.groups !== undefined || options.skills !== undefined) {
     const fromGroups = options.groups === undefined ? [] : expandSkillGroups(options.groups);
-    selected = uniqueInOrder([...fromGroups, ...(options.skills ?? [])]);
+    // A person may type a skill name without the `seams-` prefix; resolve
+    // each name against the bundle before the unknown check, so every
+    // caller (`seams skills install --skill`, and any caller passing names
+    // through `skills`) accepts both spellings and the report keeps full
+    // names.
+    const requested = (options.skills ?? []).map((name) => canonicalSkillName(name, available));
+    selected = uniqueInOrder([...fromGroups, ...requested]);
     const unknown = selected.filter((name) => !available.includes(name));
     if (unknown.length > 0) throw new UnknownSkillError(unknown, available);
   } else {
     selected = available;
   }
 
-  /**
-   * The groups this selection brings with it: exactly the selected flags,
-   * both for a selection without group flags or explicit skills, and an
-   * empty list for an explicit-skill-only custom selection. A caller that
-   * expands the groups itself passes them as `selectedGroups` instead. The
-   * merge with the recorded selection happens at the metadata write.
-   */
-  const recordedGroups =
-    options.selectedGroups !== undefined
-      ? normalizeSkillGroups(options.selectedGroups)
-      : options.groups === undefined
-        ? options.skills === undefined
-          ? [...SKILL_GROUP_NAMES]
-          : []
-        : normalizeSkillGroups(options.groups);
-
-  // The bundled copy's facts, for preflight comparison and the metadata record.
-  const bundled = new Map<string, { hash: string; version?: string }>();
+  // The bundled copy's hashes: the folder hash for the symlink-mode link
+  // preflight (classifyLink), and the content hash — the value the copy's
+  // stamp carries — for the report of a target the library installs.
+  const bundled = new Map<string, { folderHash: string; contentHash: string }>();
   for (const name of selected) {
     bundled.set(name, {
-      hash: skillFolderHash(path.join(sourceDir, name)),
-      version: versionOf(source, name),
+      folderHash: skillFolderHash(path.join(sourceDir, name)),
+      contentHash: skillContentHash(path.join(sourceDir, name)),
     });
   }
 
-  // The record for this scope, reused for the metadata update. Read before
-  // preflight so a mode conflict stops the run before any write.
-  const meta =
-    readSkillsMeta(cwd, options.scope) ?? {
-      schemaVersion: 1 as const,
-      package: PACKAGE_NAME,
-      packageVersion: packageVersion(),
-      scope: options.scope,
-      groups: recordedGroups,
-      skills: {},
-    };
-  const mismatched = selected.flatMap((name) => {
-    const recorded = meta.skills[name]?.mode;
-    return recorded !== undefined && recorded !== options.mode
-      ? [{ name, recorded, requested: options.mode }]
-      : [];
-  });
-  if (mismatched.length > 0) throw new ModeMismatchError(mismatched);
+  // The disk scan judges every existing copy from the disk alone (proposal
+  // 0016, "No tracking file"): the preflight trusts it instead of hashing
+  // destinations itself.
+  const scan = await scanSkills({ cwd, scope: options.scope, sourceDir });
+  const scanByPath = new Map(scan.map((entry) => [entry.path, entry]));
 
   // Preflight: classify every (skill, agent) destination and collect, per
   // agent, the skills the library may write. Planned installs start as
@@ -523,7 +409,12 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
     if (facts === undefined) continue;
     for (const agent of agents) {
       const destination = await skillDestination(cwd, options.scope, options.mode, agent, name);
-      const { action, hash } = classifyExisting(destination, options.mode, facts.hash);
+      const { action, hash } = classifyExisting(
+        destination,
+        options.mode,
+        facts.folderHash,
+        scanByPath.get(destination.content),
+      );
       const target: InstallTarget =
         hash === undefined
           ? { skill: name, agent, action, path: destination.target }
@@ -545,14 +436,10 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
     detected,
     dryRun: options.dryRun === true,
     source: sourceDir,
-    metaPath: seamsSkillsMetaPath(cwd, options.scope),
     warnings,
     targets,
   };
   if (report.dryRun || agents.length === 0) return report;
-
-  const now = new Date().toISOString();
-  let metaDirty = false;
 
   // One library call per agent, passing only that agent's planned skills.
   for (const agent of agents) {
@@ -571,7 +458,9 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
         agents: [agent],
         skills: names,
         telemetry: false,
-        lockfile: true,
+        // The library's lock file is used only when it already exists, so an
+        // installation that has no lock file never gains one (proposal 0016).
+        lockfile: existsSync(libraryLockPath(cwd, options.scope)),
         duplicates: "error",
         symlinks: "reject",
         onWarning: (warning: { message?: string }) => {
@@ -592,10 +481,10 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
     for (const entry of result.installed ?? []) {
       if (entry.agent !== agent) continue;
       reported.add(entry.skill);
-      const facts = bundled.get(entry.skill);
-      mark(entry.skill, "install", { path: entry.path, hash: facts?.hash });
-      if (facts === undefined) continue;
-      if (upsertRecord(meta, entry.skill, facts, agent, options.mode, now)) metaDirty = true;
+      mark(entry.skill, "install", {
+        path: entry.path,
+        hash: bundled.get(entry.skill)?.contentHash,
+      });
     }
     for (const entry of result.skipped ?? []) {
       if (entry.agent !== agent) continue;
@@ -617,52 +506,16 @@ export async function installSkills(options: InstallOptions): Promise<InstallRep
     }
   }
 
-  // Byte-identical copies that were never recorded (installed by hand or by
-  // an earlier run that could not write metadata) count as installed. The
-  // guard keeps the one-hash-per-skill record honest: when the skill is
-  // already recorded at an older hash (another agent's copy is outdated),
-  // recording this agent at the bundled hash would relabel that copy as
-  // modified and take away its repair path. The identical copy then stays
-  // adoptable instead, and `skills update` adopts it once the record catches
-  // up with the running bundle; the declined target says so, so the output
-  // matches the metadata.
-  for (const target of targets) {
-    if (target.action !== "unchanged") continue;
-    const facts = bundled.get(target.skill);
-    if (facts === undefined) continue;
-    const record = meta.skills[target.skill];
-    if (record !== undefined && record.hash !== facts.hash) {
-      target.reason =
-        "identical copy not recorded: the recorded copy of this skill is at an older version; run seams skills update";
-      continue;
-    }
-    if (upsertRecord(meta, target.skill, facts, target.agent, options.mode, now)) metaDirty = true;
-  }
-
-  // The selection rides with the metadata: merge this install's groups into
-  // what the record already holds, and write the merged value when the run
-  // wrote metadata anyway or the record already describes installed skills.
-  // An install that records nothing leaves the metadata file alone, so a
-  // failed run in a fresh project never leaves a selection with no records.
-  const mergedGroups = mergeRecordedGroups(meta.groups, recordedGroups);
-  if (
-    !sameGroups(meta.groups, mergedGroups) &&
-    (metaDirty || Object.keys(meta.skills).length > 0)
-  ) {
-    meta.groups = mergedGroups;
-    metaDirty = true;
-  }
-
-  if (metaDirty) writeSkillsMeta(cwd, options.scope, meta);
   return report;
 }
 
 export type InstallationState =
   | "installed"
-  | "missing"
+  | "outdated"
   | "modified"
-  | "not-installed"
-  | "unmanaged";
+  | "retired"
+  | "unmanaged"
+  | "not-installed";
 
 /** A bundled skill's installation state in one scope, for `skills list`. */
 export interface InstallationStatus {
@@ -674,61 +527,36 @@ export interface InstallationStatus {
 }
 
 /**
- * The installation state of each named skill in one scope, from the seams
- * metadata and the hash of each installed copy: `installed`, `missing`
- * (recorded but the copy is gone), `modified` (recorded hash differs),
- * `unmanaged` (a copy exists that seams never recorded), or `not-installed`.
+ * The installation state of each named skill in one scope, judged from the
+ * disk alone by `scanSkills` (proposal 0016): `installed` (the copy matches
+ * the bundle), `outdated` (it matches its stamp or an earlier release),
+ * `modified` (a stamped copy that no longer matches its stamp), `retired`,
+ * `unmanaged` (no stamp and no matching release), or `not-installed` (no
+ * copy of the skill in any skill folder the library knows).
  */
 export async function installationStatuses(
   cwd: string,
   scope: Scope,
   names: string[],
 ): Promise<Map<string, InstallationStatus>> {
-  const meta = readSkillsMeta(path.resolve(cwd), scope);
+  const entries = await scanSkills({
+    cwd: path.resolve(cwd),
+    scope,
+    sourceDir: bundledSkillsDir(),
+  });
   const statuses = new Map<string, InstallationStatus>();
   for (const name of names) {
-    const record = meta?.skills[name];
-    if (record !== undefined) {
-      let status: InstallationStatus | undefined;
-      let path: string | undefined;
-      for (const agent of record.agents) {
-        if (!isSupportedAgent(agent)) continue;
-        const destination = await skillDestination(cwd, scope, record.mode, agent, name);
-        path ??= destination.target;
-        const existing = lstatSafe(destination.content);
-        if (existing === undefined || (record.mode === "copy" && existing.isSymbolicLink())) {
-          status = { state: "missing", path: destination.target };
-          break;
-        }
-        if (destination.link !== undefined && !lstatSafe(destination.link)?.isSymbolicLink()) {
-          status = { state: "missing", path: destination.link };
-          break;
-        }
-        const hash = skillFolderHash(destination.content);
-        if (hash !== record.hash) {
-          status = { state: "modified", path: destination.target, hash };
-          break;
-        }
-      }
-      if (status !== undefined) statuses.set(name, status);
-      else if (path !== undefined) statuses.set(name, { state: "installed", path });
-      else statuses.set(name, { state: "missing" });
-      continue;
-    }
-    // Not recorded: look for a copy seams does not know about.
-    let status: InstallationStatus | undefined;
-    for (const agent of SUPPORTED_AGENTS) {
-      const destination = await skillDestination(cwd, scope, "copy", agent, name);
-      if (lstatSafe(destination.content) !== undefined) {
-        status = {
-          state: "unmanaged",
-          path: destination.target,
-          hash: skillFolderHash(destination.content),
-        };
-        break;
-      }
-    }
-    statuses.set(name, status ?? { state: "not-installed" });
+    const entry = entries.find((candidate) => candidate.skill === name);
+    statuses.set(
+      name,
+      entry === undefined
+        ? { state: "not-installed" }
+        : {
+            state: entry.state === "ok" ? "installed" : entry.state,
+            path: entry.path,
+            hash: entry.contentHash,
+          },
+    );
   }
   return statuses;
 }

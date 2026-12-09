@@ -351,7 +351,7 @@ describe("the packed tarball", () => {
     // remaining entries must sit inside a directory the files field names.
     // The proposal and plan templates ship inside the bundled skills copy.
     const roots = ["dist/", "schemas/", "skills/"];
-    const files = ["package.json", "README.md", "LICENSE", "LICENSE.md"];
+    const files = ["package.json", "README.md", "LICENSE", "LICENSE.md", "CHANGELOG.md", "skill-hashes.json"];
     for (const entry of entries) {
       const known = roots.some((root) => entry.startsWith(root)) || files.includes(entry);
       assert.ok(known, `unexpected tarball entry: ${entry}`);
@@ -376,6 +376,10 @@ describe("the packed tarball", () => {
 
     // The bundled manifest JSON Schema.
     assert.ok(entries.includes("schemas/v1/seams.schema.json"), "tarball is missing the schema");
+
+    // The skill-hash history every release ships.
+    assert.ok(entries.includes("skill-hashes.json"), "tarball is missing skill-hashes.json");
+    assert.ok(entries.includes("CHANGELOG.md"), "tarball is missing CHANGELOG.md");
 
     // Every skill folder, references and assets included, exactly as in the
     // repository: the bundled copy is the whole repository tree.
@@ -524,9 +528,10 @@ describe("the installed tarball", () => {
       INIT_SKILL_FOLDERS,
       "the project install must select every bundled skill except seams-adopt",
     );
-    const meta = JSON.parse(readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(Object.keys(meta.skills).length, INIT_SKILL_COUNT);
-    assert.equal(meta.packageVersion, PACKAGE_VERSION);
+    assert.ok(
+      !existsSync(path.join(project, ".agents", "seams-skills.json")),
+      "no tracking file: the copies and their stamps are the record",
+    );
 
     const skill = runSeams(project, ["skills", "get", "seams-adopt"]);
     assert.equal(skill.status, 0, skill.stderr);
@@ -646,7 +651,10 @@ describe("the installed tarball", () => {
       !existsSync(path.join(humanProject, ".agents", "skills", "seams-adopt")),
       "seams-adopt must not be installed at project scope",
     );
-    assert.ok(existsSync(path.join(humanProject, ".agents", "seams-skills.json")), "no skills metadata was written");
+    assert.ok(
+      !existsSync(path.join(humanProject, ".agents", "seams-skills.json")),
+      "no skills tracking file was written",
+    );
   });
 
   it("init in human mode skips installation on a blank answer and writes nothing", { skip: ptySkip }, async () => {
@@ -671,7 +679,10 @@ describe("the installed tarball", () => {
     assert.equal(status, 0, `init under the pty failed. ${diagnostic}`);
     assert.match(text, /\(default: project\)/);
     assert.match(text, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
-    assert.ok(existsSync(path.join(humanProject, ".agents", "seams-skills.json")), "no skills metadata was written");
+    assert.ok(
+      !existsSync(path.join(humanProject, ".agents", "seams-skills.json")),
+      "no skills tracking file was written",
+    );
   });
 });
 
@@ -685,6 +696,20 @@ describe("skills update across two package versions", () => {
     markers({ pi: true });
     const init = runSeams(project, ["init", "--agent", "--install-skills", "--scope", "project"], { cli: installedCli(project) });
     assert.equal(init.status, 0, init.stderr);
+    // The packed "previous release" runs this working tree's code, which no
+    // longer writes a tracking file; write one the way an installed 0.2.x
+    // left it, so the update still shows the deletion the migration notes
+    // describe.
+    writeFileSync(
+      path.join(project, ".agents", "seams-skills.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        package: "@grrrck/seams",
+        packageVersion: "0.2.0",
+        scope: "project",
+        skills: {},
+      }) + "\n",
+    );
   });
 
   it("packs a bumped copy of the package with one changed bundled skill", () => {
@@ -737,10 +762,8 @@ describe("skills update across two package versions", () => {
 
     const result = runSeams(project, ["skills", "update"], { cli: installedCli(project) });
     assert.equal(result.status, 1, "the kept modified copy should make update exit 1");
-    assert.match(result.stdout, /\| seams-orient \| pi \| updated \(outdated\) \|/);
-    assert.match(result.stdout, /Left for manual reconciliation:/);
-    assert.match(result.stdout, /^  \[modified\] pi — seams-work: /m);
-    assert.match(result.stdout, /Updated 1, adopted 0, skipped 0, failed 0, kept 1 for manual reconciliation\./);
+    assert.match(result.stdout, /^Updated:\n- seams-orient in \.agents\/skills\/ \(outdated\)$/m);
+    assert.match(result.stdout, /^Left alone:\n  \[modified\] seams-work in \.agents\/skills\/ \(/m);
 
     // The modified copy was never touched.
     assert.equal(readFileSync(editedSkill, "utf8"), edited);
@@ -762,20 +785,15 @@ describe("skills update across two package versions", () => {
       );
     }
 
-    // The metadata carries the new version for the updated skill only.
-    const meta = JSON.parse(readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(meta.packageVersion, "0.2.0");
-    assert.equal(
-      meta.skills["seams-orient"].hash,
-      skillFolderHash(path.join(project, "node_modules", "@grrrck", "seams", "skills", "seams-orient")),
-    );
-    assert.equal(meta.skills["seams-work"].hash, skillFolderHash(path.join(CLI_DIR, "skills", "seams-work")));
+    // The tracking file `init` wrote is deleted, and update says so.
+    assert.ok(!existsSync(path.join(project, ".agents", "seams-skills.json")));
+    assert.match(result.stdout, /^Deleted \.agents\/seams-skills\.json; seams no longer keeps a tracking file\.$/m);
 
     // A check from the newer package finds only the modified copy.
     const check = runSeams(project, ["skills", "check"], { cli: installedCli(project) });
     assert.equal(check.status, 1);
-    assert.match(check.stdout, /^seams-orient\n  \[ok\] pi$/m);
-    assert.match(check.stdout, /^seams-work\n  \[modified\] pi: /m);
+    assert.match(check.stdout, /^seams-orient\n  \[ok\] \.agents\/skills\/ \(/m);
+    assert.match(check.stdout, /^seams-work\n  \[modified\] \.agents\/skills\/ \(/m);
     assert.match(check.stdout, new RegExp(`Checked ${INIT_SKILL_COUNT} copies: 1 modified, ${INIT_SKILL_COUNT - 1} ok\\.`));
   });
 });

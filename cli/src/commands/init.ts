@@ -34,9 +34,9 @@
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { listBundledSkills } from "../skills/bundled.ts";
-import { installSkills, isSupportedAgent, library, SUPPORTED_AGENTS } from "../skills/install.ts";
+import { DEFAULT_AGENTS, installSkills, isSupportedAgent, library } from "../skills/install.ts";
 import type { AgentId, InstallReport, Scope } from "../skills/install.ts";
-import { expandSkillGroups, skillGroupFlags, SKILL_GROUP_NAMES } from "../skills/skillGroups.ts";
+import { expandSkillGroups, skillGroupFlags } from "../skills/skillGroups.ts";
 import type { SkillGroupName } from "../skills/skillGroups.ts";
 import { jsonEnvelope, printJson, printText } from "../output.ts";
 import type { Command, CommandContext } from "./index.ts";
@@ -96,20 +96,20 @@ export function insideAgentSignals(env: NodeJS.ProcessEnv = process.env): string
 }
 
 /**
- * The supported harnesses visible in this environment, through the variables
- * and markers the spike verified (seams#sn2t, "Agent detection and
- * mapping"), which the library's `detectAgents` checks — claude-code:
- * `CLAUDE_CONFIG_DIR` names an existing directory, or `~/.claude` exists;
- * codex: `CODEX_HOME` names an existing directory, or `~/.codex` or
- * `/etc/codex` exists; pi: `~/.pi/agent` exists (Pi keeps no
- * config-directory variable). Used in human mode to pick the default
- * targets; never to choose the mode.
+ * The harnesses visible in this environment, through the markers the spike
+ * verified (seams#sn2t, "Agent detection and mapping"), which the library's
+ * `detectAgents` checks — claude-code: `CLAUDE_CONFIG_DIR` names an existing
+ * directory, or `~/.claude` exists; codex: `CODEX_HOME` names an existing
+ * directory, or `~/.codex` or `/etc/codex` exists; pi: `~/.pi/agent` exists
+ * (Pi keeps no config-directory variable); and every other marker the
+ * library knows. Used in human mode to pick the default targets; never to
+ * choose the mode. Every agent the library detects is returned, not only
+ * the default three (proposal 0016: no allowlist of seams' own).
  */
 export async function detectHarnessAgents(): Promise<AgentId[]> {
   const lib = await library();
   const found = await lib.detectAgents({ cwd: process.cwd() });
-  const ids = new Set(found.agents.map((agent) => agent.id));
-  return SUPPORTED_AGENTS.filter((id) => ids.has(id));
+  return [...new Set(found.agents.map((agent) => agent.id))];
 }
 
 export type InitMode = "agent" | "human";
@@ -218,10 +218,7 @@ function installStatusLine(report: InstallReport): string {
     );
   }
   const problems = report.targets.filter(
-    (target) =>
-      target.action === "skipped" ||
-      target.action === "skipped (modified)" ||
-      target.action === "failed",
+    (target) => target.action.startsWith("skipped") || target.action === "failed",
   );
   const status = `The seams skills are installed for: ${report.agents.join(", ")}.`;
   return problems.length > 0
@@ -358,11 +355,13 @@ export async function promptForChoices(
       }
     }
 
-    const valid = SUPPORTED_AGENTS.join(", ");
+    const valid = DEFAULT_AGENTS.join(", ");
     const defaultAgents =
-      given.detected && given.detected.length > 0 ? given.detected : [...SUPPORTED_AGENTS];
-    const defaultLabel =
-      defaultAgents.length === SUPPORTED_AGENTS.length ? "all" : defaultAgents.join(", ");
+      given.detected && given.detected.length > 0 ? given.detected : [...DEFAULT_AGENTS];
+    const isAllAgents =
+      defaultAgents.length === DEFAULT_AGENTS.length &&
+      DEFAULT_AGENTS.every((id) => defaultAgents.includes(id));
+    const defaultLabel = isAllAgents ? "all" : defaultAgents.join(", ");
     let agents: AgentId[];
     for (;;) {
       const answer = await ask(
@@ -374,13 +373,17 @@ export async function promptForChoices(
         break;
       }
       const unique = [...new Set(answer.split(/[\s,]+/).filter(Boolean))];
-      const supported = unique.filter(isSupportedAgent);
-      if (supported.length !== unique.length) {
-        const invalid = unique.filter((name) => !isSupportedAgent(name));
-        say(`Unknown agent: ${invalid.join(", ")} (supported: ${valid})\n`);
+      const unsupported: string[] = [];
+      for (const id of unique) {
+        if (!(await isSupportedAgent(id))) unsupported.push(id);
+      }
+      if (unsupported.length > 0) {
+        say(
+          `Unsupported agent: ${unsupported.join(", ")}. Use an agent name that the skills library supports, e.g., ${valid}.\n`,
+        );
         continue;
       }
-      agents = supported;
+      agents = unique;
       break;
     }
     return { scope, agents };
@@ -449,10 +452,6 @@ export const initCommand: Command = {
     const agentFlag = values.agent === true || ctx.agent;
     const groups = skillGroupFlags(values.docs === true, values.workflow === true);
     const selection = initSelection(values.docs === true, values.workflow === true);
-    // init expands the groups itself (initSkillNames leaves seams-adopt out
-    // at project scope), so it hands the installer the expanded list and the
-    // groups to record, not the groups to expand again.
-    const selectedGroups = groups ?? [...SKILL_GROUP_NAMES];
     const isTty = process.stdin.isTTY === true;
 
     // The inside signals are only read to choose the mode when a TTY is
@@ -499,7 +498,6 @@ export const initCommand: Command = {
           mode: "copy",
           agents,
           skills: initSkillNames(installScope, groups),
-          selectedGroups,
           dryRun,
         });
       } catch (error) {

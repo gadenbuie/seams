@@ -9,13 +9,14 @@
  * or returns their contents and paths in JSON, without installing anything.
  * `skills install` installs the bundled skills through the `skills` library,
  * preserving modified copies and never writing without an explicit agent
- * selection. `skills check` classifies every installed copy (ok, modified,
- * missing, unmanaged, adoptable, outdated, or divergent) and exits 1 when
- * anything is not ok; an unmanaged copy byte-identical to the bundle is
- * adoptable, and a differing one keeps manual reconciliation. `skills update`
- * refreshes the outdated and missing copies and adopts the adoptable ones by
- * recording their destinations without writing files, leaving modified,
- * unmanaged, and divergent copies for manual reconciliation.
+ * selection. `skills check` judges every installed copy from the disk alone
+ * (ok, outdated, modified, retired, or unmanaged — `skills/scan.ts`), in
+ * every skill folder the library knows, and exits 1 when anything is not ok.
+ * `skills update` works from the same scan: it refreshes outdated copies and
+ * adds missing foundation skills in any folder that holds seams skills, names
+ * the skills a folder lacks whose group is installed there, deletes the old
+ * tracking file, and, at a terminal, asks about each retired copy before it
+ * removes anything; modified and unmanaged copies are left alone.
  *
  * The install report lines, JSON payload, and exit codes are shared with
  * `seams install` and `seams init` (./install.ts exports them).
@@ -24,10 +25,12 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import os from "node:os";
 import path from "node:path";
-import { listBundledSkills, readBundledSkill } from "../skills/bundled.ts";
-import { checkSkills, RETIRED_SKILLS, updateSkills } from "../skills/check.ts";
-import type { CheckEntry, RetiredCopy, UpdateTarget } from "../skills/check.ts";
-import { UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
+import { bundledSkillsDir, canonicalSkillName, listBundledSkills, readBundledSkill, shortSkillName } from "../skills/bundled.ts";
+import { updateSkills } from "../skills/check.ts";
+import type { RetiredCopy, UpdateReport } from "../skills/check.ts";
+import { UnknownAgentError, scanSkills } from "../skills/scan.ts";
+import type { ScanEntry } from "../skills/scan.ts";
+import { DEFAULT_AGENTS, UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
 import type { AgentId, InstallMode, Scope } from "../skills/install.ts";
 import { skillGroupFlags } from "../skills/skillGroups.ts";
 import {
@@ -165,12 +168,14 @@ function runGet(ctx: CommandContext, args: string[]): number {
     return usageError(`Unexpected argument: ${positionals[1]}`);
   }
 
-  const name = positionals[0];
-  const skill = readBundledSkill(name);
+  // The `seams-` prefix is optional on input; the lookup and every output
+  // use the full name.
+  const typed = positionals[0];
+  const valid = listBundledSkills().map((s) => s.name);
+  const skill = readBundledSkill(canonicalSkillName(typed, valid));
   if (skill === undefined) {
-    const valid = listBundledSkills().map((s) => s.name);
     process.stderr.write(
-      `Unknown skill: ${name}\nValid names: ${valid.join(", ")}\n`,
+      `Unknown skill: ${typed}\nValid names: ${valid.map(shortSkillName).join(", ")} (the seams- prefix is optional)\n`,
     );
     return 1;
   }
@@ -246,7 +251,7 @@ async function runInstall(ctx: CommandContext, args: string[]): Promise<number> 
 
   if (report.agents.length === 0) {
     process.stderr.write(
-      "No supported agents detected; pass --agent to choose one (claude-code, codex, pi).\n",
+      `No supported agents detected; pass --agent to choose one (${DEFAULT_AGENTS.join(", ")}).\n`,
     );
     return 1;
   }
@@ -293,46 +298,36 @@ function dirLabel(value: string): string {
 
 /**
  * The check report as plain status lines in doctor's grammar, one item per
- * skill: the skill's name and one indented `[state]` line per destination,
- * with the installed path when the state needs attention and a `note:` line
- * when the classifier left one. Copies that share a state and destination
- * collapse onto one line listing their agents. The closing lines state
- * where the running package's bundled skills live and the copy counts. The
- * color follows the same rules as doctor's.
+ * skill and one `[state]` line per location the skill's copy appears at,
+ * naming the directory and every agent that reads it. The notes say where an
+ * outdated copy came from, what replaced a retired skill, and when a retired
+ * copy no longer matches what seams wrote. Entries arrive sorted by skill,
+ * then directory, so same-skill locations stay adjacent. The closing lines
+ * state where the running package's bundled skills live and the copy counts.
+ * The color follows the same rules as doctor's.
  */
-function checkTextLines(entries: CheckEntry[], source: string, color: boolean): string[] {
+function checkTextLines(entries: ScanEntry[], source: string, color: boolean): string[] {
   const lines: string[] = [];
-  const bySkill = new Map<string, CheckEntry[]>();
-  for (const entry of entries) {
-    const copies = bySkill.get(entry.skill);
-    if (copies === undefined) bySkill.set(entry.skill, [entry]);
-    else copies.push(entry);
-  }
   let first = true;
-  for (const [skill, copies] of bySkill) {
-    if (!first) lines.push("");
-    first = false;
-    lines.push(skill);
-    let at = 0;
-    while (at < copies.length) {
-      const entry = copies[at];
-      let end = at + 1;
-      while (
-        end < copies.length &&
-        copies[end].state === entry.state &&
-        copies[end].path === entry.path &&
-        copies[end].note === entry.note
-      ) {
-        end++;
+  let previous: string | undefined;
+  for (const entry of entries) {
+    if (entry.skill !== previous) {
+      if (!first) lines.push("");
+      first = false;
+      previous = entry.skill;
+      lines.push(entry.skill);
+    }
+    lines.push(
+      `  ${statusTag(color, entry.state)} ${dirLabel(entry.dir)} (${entry.agents.join(", ")})`,
+    );
+    if (entry.state === "outdated" && entry.fromVersion !== undefined) {
+      lines.push(`    ${colorText(color, 36, "note:")} from release ${entry.fromVersion}`);
+    }
+    if (entry.state === "retired") {
+      lines.push(`    ${colorText(color, 36, "note:")} replaced by ${entry.replacement}`);
+      if (!entry.unchanged) {
+        lines.push(`    ${colorText(color, 36, "note:")} modified`);
       }
-      const agents = copies.slice(at, end).map((copy) => copy.agent).join(",");
-      // A copy that is ok needs no path: the record and the bundle agree.
-      const where = entry.state === "ok" ? "" : `: ${displayPath(entry.path)}`;
-      lines.push(`  ${statusTag(color, entry.state)} ${agents}${where}`);
-      if (entry.note !== undefined) {
-        lines.push(`    ${colorText(color, 36, "note:")} ${squashWhitespace(entry.note)}`);
-      }
-      at = end;
     }
   }
   lines.push("");
@@ -340,9 +335,9 @@ function checkTextLines(entries: CheckEntry[], source: string, color: boolean): 
   return lines;
 }
 
-/** One indented plain line for a copy update left alone, with its skill named. */
-function keptLine(entry: CheckEntry, color: boolean): string {
-  return `  ${statusTag(color, entry.state)} ${entry.agent} — ${entry.skill}: ${displayPath(entry.path)}`;
+/** One indented plain line for a copy update left alone, with its skill and folder named. */
+function keptLine(entry: ScanEntry, color: boolean): string {
+  return `  ${statusTag(color, entry.state)} ${entry.skill} in ${dirLabel(entry.dir)} (${entry.agents.join(", ")})`;
 }
 
 async function runCheck(ctx: CommandContext, args: string[]): Promise<number> {
@@ -356,49 +351,47 @@ async function runCheck(ctx: CommandContext, args: string[]): Promise<number> {
   if (typeof scopeResult === "number") return scopeResult;
   const scope = scopeResult;
 
-  let report;
+  // The disk is the authority: the scan finds every seams-named copy in
+  // every skill folder the library knows and judges it from its content,
+  // stamp, the bundled skill, and the hash history. No metadata is read.
+  const source = bundledSkillsDir();
+  let entries;
   try {
-    report = await checkSkills({
+    entries = await scanSkills({
+      cwd: process.cwd(),
       scope,
-      agents: values.agent === undefined ? undefined : (values.agent as AgentId[]),
+      sourceDir: source,
+      agents: values.agent as string[] | undefined,
     });
   } catch (error) {
-    if (error instanceof UnsupportedAgentError) return usageError(error.message);
+    if (error instanceof UnknownAgentError) return usageError(error.message);
     process.stderr.write(`seams: ${error instanceof Error ? error.message : String(error)}\n`);
     return 1;
   }
 
   if (ctx.json) {
-    printJson(
-      jsonEnvelope("skills check", {
-        scope: report.scope,
-        agents: report.agents,
-        source: report.source,
-        metaPath: report.metaPath,
-        entries: report.entries,
-      }),
-    );
-    return report.entries.every((entry) => entry.state === "ok") ? 0 : 1;
+    printJson(jsonEnvelope("skills check", { scope, source, entries }));
+    return entries.every((entry) => entry.state === "ok") ? 0 : 1;
   }
 
-  if (report.entries.length === 0) {
-    printText(`No seams skills are recorded or present in the ${report.scope} scope.`);
+  if (entries.length === 0) {
+    printText(`No seams skills are present in the ${scope} scope.`);
     return 0;
   }
-  for (const line of checkTextLines(report.entries, report.source, colorEnabled(ctx.agent))) {
+  for (const line of checkTextLines(entries, source, colorEnabled(ctx.agent))) {
     printText(line);
   }
   // The summary follows the list, so a blank line keeps it its own paragraph
   // instead of a lazy continuation of the last bullet.
   printText("");
   const counts = new Map<string, number>();
-  for (const entry of report.entries) counts.set(entry.state, (counts.get(entry.state) ?? 0) + 1);
+  for (const entry of entries) counts.set(entry.state, (counts.get(entry.state) ?? 0) + 1);
   const summary = [...counts.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([state, count]) => `${count} ${state}`)
     .join(", ");
-  printText(`Checked ${report.entries.length} copies: ${summary}.`);
-  return counts.get("ok") === report.entries.length ? 0 : 1;
+  printText(`Checked ${entries.length} copies: ${summary}.`);
+  return counts.get("ok") === entries.length ? 0 : 1;
 }
 
 const UPDATE_OPTIONS = {
@@ -407,34 +400,35 @@ const UPDATE_OPTIONS = {
   "dry-run": { type: "boolean" },
 } as const;
 
+/** "1 agent" or "3 agents". */
+function agentCount(agents: string[]): string {
+  return `${agents.length} agent${agents.length === 1 ? "" : "s"}`;
+}
+
 /**
- * At a terminal, ask once per retired skill whether to remove its unmodified
- * copies, and return the skills the person agreed to. The answer defaults to
- * no, and an input that ends answers no.
+ * At a terminal, ask once per retired copy update found and would only
+ * report, naming the folder and every agent that uses it, and return the
+ * ones the person agreed to remove. The answer defaults to no, and an input
+ * that ends answers no.
  */
-async function askToRemoveRetired(scope: Scope, agents: AgentId[] | undefined): Promise<string[]> {
-  const check = await checkSkills({ scope, agents });
-  const counts = new Map<string, number>();
-  for (const entry of check.entries) {
-    if (RETIRED_SKILLS[entry.skill] === undefined || entry.bundledHash !== undefined) continue;
-    if (entry.state !== "ok" && entry.state !== "missing") continue;
-    counts.set(entry.skill, (counts.get(entry.skill) ?? 0) + 1);
-  }
-  if (counts.size === 0) return [];
+async function askToRemoveRetired(preview: UpdateReport): Promise<{ skill: string; dir: string }[]> {
+  const candidates = preview.retired.filter((copy) => copy.action === "reported");
+  if (candidates.length === 0) return [];
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const agreed: string[] = [];
+  const agreed: { skill: string; dir: string }[] = [];
   try {
-    for (const [skill, count] of counts) {
-      const where = count === 1 ? "1 location" : `${count} locations`;
+    for (const copy of candidates) {
       let answer = "";
       try {
         answer = await rl.question(
-          `${skill} is retired and replaced by ${RETIRED_SKILLS[skill]}. Remove its copy from ${where}? [y/N] `,
+          `Remove the retired skill ${copy.skill} from ${dirLabel(copy.dir)}? ` +
+            `It is used by ${agentCount(copy.agents)}: ${copy.agents.join(", ")}. ` +
+            `It was replaced by ${copy.replacement}. [y/N] `,
         );
       } catch {
         answer = "";
       }
-      if (/^y(es)?$/i.test(answer.trim())) agreed.push(skill);
+      if (/^y(es)?$/i.test(answer.trim())) agreed.push({ skill: copy.skill, dir: copy.dir });
     }
   } finally {
     rl.close();
@@ -442,15 +436,14 @@ async function askToRemoveRetired(scope: Scope, agents: AgentId[] | undefined): 
   return agreed;
 }
 
-/** One retired copy as a bullet, saying what happened and what replaced it. */
-function retiredLine(copy: RetiredCopy, dryRun: boolean): string {
-  const what = `\`${copy.skill}\` (${copy.agent}) at \`${copy.path}\``;
-  if (copy.action === "removed") return markdownBullet(`${what}: removed; replaced by ${copy.replacement}.`);
-  if (copy.action === "planned") return markdownBullet(`${what}: would remove; replaced by ${copy.replacement}.`);
-  return markdownBullet(
-    `${what}: retired and replaced by ${copy.replacement}${dryRun ? "" : "; left in place"}. ` +
-      `To remove it, run \`${copy.command}\` at a terminal.`,
-  );
+/** One retired copy as a bullet, with the follow-up line its action needs. */
+function retiredLines(copy: RetiredCopy): string[] {
+  const lines = [
+    markdownBullet(`${copy.skill} in ${dirLabel(copy.dir)} (used by ${copy.agents.join(", ")}): ${copy.action}`),
+  ];
+  if (copy.action === "reported") lines.push("  Run `seams skills update` at a terminal to remove it.");
+  else if (copy.note !== undefined) lines.push(`  ${squashWhitespace(copy.note)}`);
+  return lines;
 }
 
 async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
@@ -465,9 +458,9 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
   const scope = scopeResult;
   const dryRun = values["dry-run"] === true;
 
-  const agents = values.agent === undefined ? undefined : (values.agent as AgentId[]);
+  const agents = values.agent as string[] | undefined;
 
-  // Removing a retired skill's copies is the person's call: ask only at a
+  // Removing a retired skill's folder is the person's call: ask only at a
   // terminal with no agent signal, never in a dry run, with --json, or when
   // an agent or a script runs update. Otherwise the copies stay and the
   // report says how to remove them.
@@ -478,101 +471,95 @@ async function runUpdate(ctx: CommandContext, args: string[]): Promise<number> {
 
   let report;
   try {
-    const removeRetired = interactive ? await askToRemoveRetired(scope, agents) : [];
+    // A dry run finds the retired copies the real run would only report, so
+    // the question and the write share one account of what is retired.
+    const removeRetired = interactive
+      ? await askToRemoveRetired(await updateSkills({ scope, agents, dryRun: true }))
+      : [];
     report = await updateSkills({ scope, agents, dryRun, removeRetired });
   } catch (error) {
-    if (error instanceof UnsupportedAgentError) return usageError(error.message);
+    if (error instanceof UnknownAgentError) return usageError(error.message);
     process.stderr.write(`seams: ${error instanceof Error ? error.message : String(error)}\n`);
     return 1;
   }
+
+  const incomplete = report.targets.some((target) => target.action === "failed") ||
+    report.retired.some((copy) => copy.action === "failed" || copy.action === "kept") ||
+    report.kept.length > 0;
 
   if (ctx.json) {
     printJson(
       jsonEnvelope("skills update", {
         scope: report.scope,
-        agents: report.agents,
         dryRun: report.dryRun,
         source: report.source,
-        metaPath: report.metaPath,
         warnings: report.warnings,
         targets: report.targets,
         kept: report.kept,
         retired: report.retired,
-        entries: report.entries,
-        metaUpdated: report.metaUpdated,
+        absent: report.absent,
+        removedTrackingFile: report.removedTrackingFile,
       }),
     );
-    if (report.dryRun) return 0;
-    const incomplete = report.targets.some((target) => target.action === "skipped" || target.action === "failed");
-    return incomplete || report.kept.length > 0 ? 1 : 0;
+    return report.dryRun || !incomplete ? 0 : 1;
   }
 
-  if (report.targets.length > 0) {
-    // The target list is truly rectangular (skill, agent, action, path), so
-    // it is a Markdown table; the blank line keeps it its own block.
-    printText(markdownTable(
-      ["Skill", "Agent", "Action", "Path"],
-      report.targets.map((target) => {
-        const detail = target.detail === undefined ? "" : ` (${target.detail})`;
-        const action = report.dryRun
-          ? target.action === "skipped"
-            ? `would skip (${target.reason})${detail}`
-            : target.reason === "adoptable"
-              ? "would adopt (identical copy)"
-              : target.reason === "required"
-                ? "would add (required shared skill)"
-                : `would update (${target.reason})`
-          : target.action === "updated"
-            ? target.reason === "required"
-              ? "added (required shared skill)"
-              : `updated (${target.reason})`
-            : target.action === "adopted"
-              ? target.reason === "required"
-                ? "adopted (required shared skill, identical copy)"
-                : "adopted (identical copy, no files written)"
-              : `${target.action} (${target.reason})${detail}`;
-        return [target.skill, target.agent, action, target.path];
-      }),
-    ).join("\n"));
-    printText("");
+  // Each part prints only when it has something to say, in this order.
+  const color = colorEnabled(ctx.agent);
+  const parts: string[][] = [];
+  const written = report.targets.filter((target) => target.action !== "failed");
+  if (written.length > 0) {
+    parts.push([
+      report.dryRun ? "Would update:" : "Updated:",
+      ...written.map((target) => markdownBullet(`${target.skill} in ${dirLabel(target.dir)} (${target.reason})`)),
+    ]);
+  }
+  const failed = report.targets.filter((target) => target.action === "failed");
+  if (failed.length > 0) {
+    parts.push([
+      "Failed:",
+      ...failed.map((target) =>
+        markdownBullet(
+          `${target.skill} in ${dirLabel(target.dir)} (${target.reason}): ${squashWhitespace(target.detail ?? "")}`,
+        )
+      ),
+    ]);
   }
   if (report.retired.length > 0) {
-    printText("Retired skills:");
-    for (const copy of report.retired) printText(retiredLine(copy, report.dryRun));
-    printText("");
+    parts.push(["Retired skills:", ...report.retired.flatMap(retiredLines)]);
   }
+  if (report.absent.length > 0) {
+    parts.push([
+      "Not installed here:",
+      ...report.absent.map((item) =>
+        markdownBullet(
+          `${item.skill} is not installed in ${dirLabel(item.dir)}; add it with \`${item.command}\``,
+        )
+      ),
+    ]);
+  }
+  if (report.kept.length > 0) {
+    parts.push(["Left alone:", ...report.kept.map((entry) => keptLine(entry, color))]);
+  }
+  if (report.removedTrackingFile !== null) {
+    const { path: file, planned } = report.removedTrackingFile;
+    parts.push([
+      `${planned ? "Would delete" : "Deleted"} ${displayPath(file)}; seams no longer keeps a tracking file.`,
+    ]);
+  }
+  if (parts.length === 0) printText("Nothing to update from the running package.");
+  parts.forEach((part, index) => {
+    // A blank line keeps each part its own block instead of a lazy
+    // continuation of the previous list.
+    if (index > 0) printText("");
+    for (const line of part) printText(line);
+  });
   if (report.dryRun) {
-    if (report.targets.length === 0 && report.retired.length === 0) {
-      printText("Nothing to update from the running package.");
-    }
+    printText("");
     printText("Dry run: nothing written.");
     return 0;
   }
-  if (report.kept.length > 0) {
-    const color = colorEnabled(ctx.agent);
-    printText("Left for manual reconciliation:");
-    for (const entry of report.kept) {
-      printText(keptLine(entry, color));
-      if (entry.note !== undefined) {
-        printText(`    ${colorText(color, 36, "note:")} ${squashWhitespace(entry.note)}`);
-      }
-    }
-    // The summary follows the list, so a blank line keeps it its own
-    // paragraph instead of a lazy continuation of the last bullet.
-    printText("");
-  }
-  const counts = { updated: 0, adopted: 0, skipped: 0, failed: 0 };
-  for (const target of report.targets) {
-    if (target.action === "updated") counts.updated += 1;
-    else if (target.action === "adopted") counts.adopted += 1;
-    else if (target.action === "skipped") counts.skipped += 1;
-    else if (target.action === "failed") counts.failed += 1;
-  }
-  printText(
-    `Updated ${counts.updated}, adopted ${counts.adopted}, skipped ${counts.skipped}, failed ${counts.failed}` +
-      `${report.kept.length > 0 ? `, kept ${report.kept.length} for manual reconciliation` : ""}.`,
-  );
-  return counts.skipped > 0 || counts.failed > 0 || report.kept.length > 0 ? 1 : 0;
+  return incomplete ? 1 : 0;
 }
 
 function subcommandMap(): Record<string, Subcommand> {
@@ -581,7 +568,7 @@ function subcommandMap(): Record<string, Subcommand> {
     get: { summary: "print a bundled skill and its references and assets", run: runGet },
     install: { summary: "install the complete collection, selected groups, or explicit skills for agent(s)", run: runInstall },
     check: { summary: "classify every installed skill copy against the running package", run: runCheck },
-    update: { summary: "refresh recorded copies, add missing shared foundation skills, and offer to remove retired skills", run: runUpdate },
+    update: { summary: "refresh outdated copies, add missing foundation skills, and offer to remove retired skills", run: runUpdate },
   };
 }
 

@@ -51,7 +51,7 @@ When the installed version has no `doctor`, validate the file against the schema
 Without the CLI, check the file by hand against the example above: the field names, `schemaVersion`, and paths that are relative, with no leading slash, no drive letter, no backslash, and no `..` segment.
 
 Reading the manifest never rewrites `schemaVersion` or `seamsVersion`.
-Only an intentional initialization or migration writes those fields.
+Only an intentional initialization or migration writes those fields, and `seamsVersion` moves to a newer release only through `seams upgrade record`, after the operator confirms an upgrade.
 
 ## Record it in AGENTS.md
 

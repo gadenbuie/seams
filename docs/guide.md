@@ -536,13 +536,39 @@ npx @grrrck/seams skills install --skill seams-review --skill seams-track
 ```
 
 Use `seams skills list` to see every bundled skill's group and invocation.
-An install adds the selected skills, but never removes an unselected or previously installed skill. `seams skills update` refreshes outdated and missing recorded copies and adopts byte-identical unmanaged copies.
-It leaves modified, unmanaged, and divergent copies for you to reconcile.
-When an existing installation lacks a shared foundation skill other than `seams-adopt`, update installs it at absent destinations the installation already uses, or adopts a byte-identical copy.
-It does not add an unselected documentation or workflow group.
-When a copy belongs to a skill seams retired, update says what replaced it.
-At a terminal, it asks whether to remove the copy, and it removes only a copy you haven't changed.
-When an agent or a script runs update, it removes nothing and prints the command that removes the copy.
+Every `seams skills` command that takes a skill name accepts it with or without the `seams-` prefix.
+An install adds the selected skills, but never removes an unselected or previously installed skill.
+
+The skills install for any agent the [`skills` library](https://github.com/vercel-labs/skills) supports.
+Pass `--agent <name>` for one of them, or let seams install for the agents it detects.
+The CLI looks for installed skills in every folder that library knows, in the project or, with `--scope global`, in your home folder, and it keeps no file of its own to track them.
+Each bundled skill carries a hash of its own content in its frontmatter, a short code that changes when any file in the skill changes.
+The CLI compares an installed copy with that hash, with the skill the package ships now, and with the skills earlier releases shipped.
+A copy is in one of these states:
+
+| State       | What it means                                                                           |
+| :---------- | :-------------------------------------------------------------------------------------- |
+| `ok`        | It matches the skill in the package.                                                    |
+| `outdated`  | It is an unchanged copy from an earlier release.                                        |
+| `modified`  | Its content no longer matches its own hash, so someone edited it.                       |
+| `retired`   | seams no longer ships the skill, and the report names the skill that replaced it.       |
+| `unmanaged` | seams cannot account for it, for example a copy installed from GitHub between releases. |
+
+`seams skills check` lists every copy with its state, the folder it is in, and the agents that read that folder.
+The command `seams doctor` reports the same states.
+
+`seams skills update` refreshes outdated copies, and it changes only copies seams can show are unchanged since it wrote them.
+It leaves modified and unmanaged copies for you to reconcile and lists them.
+When a folder that holds seams skills lacks a shared foundation skill other than `seams-adopt`, `skills update` installs it there, unless that would replace a copy of it seams can't show is unchanged in the shared `.agents/skills` folder, and then it names the skill like any other it didn't install.
+When a folder lacks another skill of a group that is installed there, `skills update` names the skill and the command that installs it, and it never brings back a skill you deleted.
+Earlier releases kept a file named `seams-skills.json`. `skills update` deletes it if it finds one and says so, because seams wrote it and it holds none of your work.
+
+When a copy belongs to a skill seams retired, `skills update` says what replaced it.
+Agents that share a folder share the copy, so removing it removes it for all of them, and every question names the folder and the agents that read it.
+At a terminal, `skills update` asks whether to remove each retired copy.
+It removes a copy only when you agree, and never one you have changed.
+When an agent or a script runs `skills update`, it removes nothing and prints the command that removes the copy.
+An agent can remove a retired copy after you agree.
 
 Without the CLI, copy or link the folders for your selected mode from [the skill table](#the-skills) into your agent harness's skill directory.
 Keep the folders together so references to sibling skills still resolve, then run `seams-adopt`.
@@ -603,6 +629,24 @@ For each home you exclude, add its folder to `.gitignore` with a short comment t
 After the final adoption report, the skill offers a guided tour of the setup and its actual hand-off.
 You read each file, say what you expect it to do, and check your understanding.
 The tour moves one stop at a time, and you can skip a stop or end it whenever you like.
+
+## Upgrading a project to a new release
+
+When a project that already uses seams moves to a newer release, run `seams upgrade` and give its output to your agent, the way `seams init` hands a new project to the agent.
+The command changes no file.
+It prints the steps for the move, and with `--json` it prints the state the steps come from: the release the manifest records, the release you are running, the state of each installed skill copy, and the changelog sections in between.
+
+The steps cover what needs your judgment.
+The agent first explains the conceptual changes in the changelog, such as a new meaning for a term or a retired skill.
+It then runs `seams skills update` for the mechanical part, and it asks you before it deletes or replaces anything: a modified copy, a retired copy, or a copy seams can't account for.
+It suggests a run of `/seams-review` to look for places where the new skill text disagrees with the project's documents, and it runs the review only if you agree.
+It ends with `seams doctor` and `seams check`.
+
+The changelog is `cli/CHANGELOG.md` in the repository and ships in the package.
+Each release's section starts with migration notes: what a project that uses seams has to check or change, with conceptual changes first.
+The command `seams upgrade` prints the sections after the release the manifest records, up to the release you run.
+
+When you confirm that the upgrade is complete, the agent records the release in the manifest, so the next `seams upgrade` starts after it.
 
 ## Where the ideas come from
 

@@ -28,10 +28,9 @@ import {
   scopeLine,
 } from "../src/commands/doctor.ts";
 import { installSkills } from "../src/skills/install.ts";
-import { fixtureDir } from "./helpers.ts";
+import { fixtureDir, stampedFixture } from "./helpers.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
-const FIXTURE_V1 = path.join(import.meta.dirname, "fixtures", "skills-v1");
 
 /** One isolated environment: a temporary home and a temporary project. */
 interface TestEnv {
@@ -141,14 +140,19 @@ function writeManifest(cwd: string): void {
   );
 }
 
-/** Install the version 1 fixture skills for pi, in copy mode. */
+/** Install the version 1 fixture skills for pi, in copy mode, stamped.
+ *
+ * The copies carry the stamps a real install writes (the bundle stamps its
+ * skills at package time), so the doctor's disk-only scan recognizes them:
+ * a version 1 copy is outdated against the running package.
+ */
 async function installFixtureV1(cwd: string): Promise<void> {
   const report = await installSkills({
     cwd,
     scope: "project",
     mode: "copy",
     agents: ["pi"],
-    sourceDir: FIXTURE_V1,
+    sourceDir: stampedFixture("skills-v1"),
   });
   assert.equal(report.targets.length, 2);
   for (const target of report.targets) assert.equal(target.action, "install");
@@ -209,11 +213,11 @@ describe("seams doctor", () => {
     );
     assert.deepEqual(json.areas[4].lines[0], {
       status: "ok",
-      message: "no seams skills are recorded or present in the project scope",
+      message: "no seams skills are present in the project scope",
     });
     assert.deepEqual(json.areas[4].lines[1], {
       status: "ok",
-      message: "no seams skills are recorded or present in the global scope",
+      message: "no seams skills are present in the global scope",
     });
     assert.equal(json.errors, 0);
     assert.equal(json.warnings, 0);
@@ -243,12 +247,12 @@ describe("seams doctor", () => {
     ]);
     assert.match(out[4], /^\[ok\] git is available \(git version/);
     assert.deepEqual(out.slice(5, 7), [
-      "[ok] no seams skills are recorded or present in the project scope",
-      "[ok] no seams skills are recorded or present in the global scope",
+      "[ok] no seams skills are present in the project scope",
+      "[ok] no seams skills are present in the global scope",
     ]);
     assert.match(result.stdout, /\n\n\[ok\] AGENTS\.md points at the manifest/);
     assert.match(result.stdout, /\n\n\[ok\] node /);
-    assert.match(result.stdout, /\n\n\[ok\] no seams skills are recorded or present in the project scope/);
+    assert.match(result.stdout, /\n\n\[ok\] no seams skills are present in the project scope/);
   });
 
   it("reports an invalid manifest as errors and the homes as unknown, exiting 1", () => {
@@ -492,7 +496,7 @@ describe("seams doctor", () => {
     assert.deepEqual(project?.counts, { outdated: 2 });
     assert.match(project?.hint ?? "", /seams skills update --scope project/);
     const global = skills.lines.find((line) =>
-      line.message === "no seams skills are recorded or present in the global scope");
+      line.message === "no seams skills are present in the global scope");
     assert.equal(global?.status, "ok");
     assert.equal(json.warnings, 1);
     assert.equal(json.errors, 0);
@@ -515,31 +519,6 @@ describe("seams doctor", () => {
     assert.equal(asJson.status, 0);
     assert.deepEqual(snapshot(cwd), beforeProject);
     assert.deepEqual(snapshot(env.home), beforeHome);
-  });
-
-  it("reports a scope that cannot be checked as an error, exiting 1", () => {
-    const env = makeEnv();
-    const cwd = fixtureProject(env, "check-good");
-    // Project metadata that cannot be parsed stops the project scope's
-    // check; the global scope is unaffected.
-    mkdirSync(path.join(cwd, ".agents"), { recursive: true });
-    writeFileSync(path.join(cwd, ".agents", "seams-skills.json"), "{ not json");
-
-    const { status, json } = runDoctor(cwd, env);
-    assert.equal(status, 1);
-    const skills = json.areas[4];
-    assert.equal(skills.status, "error");
-    const project = skills.lines.find((line) =>
-      line.message.startsWith("the project scope could not be checked:"),
-    );
-    assert.equal(project?.status, "error");
-    assert.match(project?.message ?? "", /seams-skills\.json/);
-    assert.match(
-      project?.hint ?? "",
-      /seams skills install --scope project/,
-    );
-    assert.equal(skills.lines[1].status, "ok");
-    assert.equal(json.errors, 1);
   });
 
   it("rejects arguments the command does not take", () => {
@@ -588,7 +567,7 @@ describe("seams doctor runtime lines", () => {
 });
 
 describe("seams doctor scope lines", () => {
-  type State = "ok" | "modified" | "missing" | "unmanaged" | "adoptable" | "outdated" | "divergent";
+  type State = "ok" | "outdated" | "modified" | "retired" | "unmanaged";
 
   /** A minimal entry, for summary-only assertions. */
   function entry(state: State): { state: State } {
@@ -598,7 +577,7 @@ describe("seams doctor scope lines", () => {
   it("summarizes all-ok copies and empty scopes", () => {
     assert.deepEqual(scopeLine("project", []), {
       status: "ok",
-      message: "no seams skills are recorded or present in the project scope",
+      message: "no seams skills are present in the project scope",
     });
     assert.deepEqual(scopeLine("global", [entry("ok"), entry("ok")]), {
       status: "ok",
@@ -607,51 +586,54 @@ describe("seams doctor scope lines", () => {
     });
   });
 
-  it("hints at update for outdated and missing copies", () => {
-    const line = scopeLine("project", [entry("ok"), entry("outdated"), entry("missing")]);
+  it("hints at update for outdated and retired copies", () => {
+    const line = scopeLine("project", [entry("ok"), entry("outdated"), entry("retired")]);
     assert.equal(line.status, "warning");
-    assert.deepEqual(line.counts, { missing: 1, ok: 1, outdated: 1 });
+    assert.deepEqual(line.counts, { ok: 1, outdated: 1, retired: 1 });
     assert.equal(
       line.hint,
-      "run `seams skills update --scope project` to refresh the outdated and missing copies",
+      "run `seams skills update --scope project` to refresh the outdated copies and handle the retired ones",
     );
   });
 
-  it("counts adoptable copies separately and never as manual reconciliation", () => {
-    const line = scopeLine("project", [entry("ok"), entry("adoptable")]);
+  it("names each retired skill once with the skill that replaced it", () => {
+    const retired = (skill: string, replacement: string) => ({ state: "retired" as const, skill, replacement });
+    const line = scopeLine("project", [
+      retired("seams-shape", "seams-plan and seams-route"),
+      retired("seams-shape", "seams-plan and seams-route"),
+      retired("seams-document", "seams-quickstart"),
+    ]);
+    assert.deepEqual(line.counts, { retired: 3 });
+    assert.equal(
+      line.hint,
+      "run `seams skills update --scope project` to refresh the outdated copies and handle the retired ones: " +
+        "seams-shape (replaced by seams-plan and seams-route), seams-document (replaced by seams-quickstart)",
+    );
+  });
+
+  it("keeps the manual-reconciliation hint for modified and unmanaged copies", () => {
+    const line = scopeLine("global", [entry("modified"), entry("unmanaged")]);
     assert.equal(line.status, "warning");
-    assert.deepEqual(line.counts, { adoptable: 1, ok: 1 });
+    assert.deepEqual(line.counts, { modified: 1, unmanaged: 1 });
     assert.equal(
       line.hint,
-      "run `seams skills update --scope project` to adopt the identical ones",
+      "the modified or unmanaged copies need manual reconciliation (`seams skills check --scope global` shows where)",
     );
   });
 
-  it("extends the update hint when outdated and adoptable copies appear together", () => {
-    const line = scopeLine("project", [entry("outdated"), entry("adoptable")]);
-    assert.deepEqual(line.counts, { adoptable: 1, outdated: 1 });
+  it("joins both hints when every kind of finding appears", () => {
+    const line = scopeLine("global", [
+      entry("outdated"),
+      entry("retired"),
+      entry("modified"),
+      entry("unmanaged"),
+    ]);
+    assert.deepEqual(line.counts, { modified: 1, outdated: 1, retired: 1, unmanaged: 1 });
     assert.equal(
       line.hint,
-      "run `seams skills update --scope project` to refresh the outdated and missing copies and adopt the identical ones",
+      "run `seams skills update --scope global` to refresh the outdated copies and handle the retired ones; " +
+        "the modified or unmanaged copies need manual reconciliation (`seams skills check --scope global` shows where)",
     );
-  });
-
-  it("keeps the manual-reconciliation hint for differing copies next to adoption", () => {
-    const line = scopeLine("global", [entry("adoptable"), entry("modified"), entry("missing")]);
-    assert.deepEqual(line.counts, { adoptable: 1, modified: 1, missing: 1 });
-    assert.equal(
-      line.hint,
-      "run `seams skills update --scope global` to refresh the outdated and missing copies and adopt the identical ones; " +
-        "the modified, unmanaged, or divergent copies need manual reconciliation (`seams skills check --scope global` shows both versions)",
-    );
-  });
-
-  it("hints at manual reconciliation for modified, unmanaged, and divergent copies", () => {
-    const line = scopeLine("global", [entry("modified"), entry("unmanaged"), entry("divergent")]);
-    assert.equal(line.status, "warning");
-    assert.deepEqual(line.counts, { divergent: 1, modified: 1, unmanaged: 1 });
-    assert.match(line.hint ?? "", /manual reconciliation/);
-    assert.match(line.hint ?? "", /seams skills check --scope global/);
   });
 });
 

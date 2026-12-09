@@ -322,11 +322,12 @@ describe("seams init (agent mode)", () => {
       "the other bundled skills are installed",
     );
     // Agent mode never scaffolds canon, writes the project manifest, or
-    // migrates documents: only the skill installation and its records exist.
+    // migrates documents: only the skill installation exists, with no lock
+    // file (none existed) and no tracking file.
     assert.ok(!existsSync(path.join(env.project, ".agents", "seams.json")), "no manifest");
     assert.ok(!existsSync(path.join(env.project, "docs", "design")), "no canon");
     assert.ok(!existsSync(path.join(env.project, "AGENTS.md")), "no AGENTS.md");
-    assert.deepEqual(readdirSync(env.project).sort(), [".agents", "skills-lock.json"]);
+    assert.deepEqual(readdirSync(env.project).sort(), [".agents"]);
   });
 
   it("installs nothing and writes no files by default, even with a detected harness", () => {
@@ -519,10 +520,7 @@ describe("seams init (agent mode)", () => {
     );
     assert.match(report.instructions, /Next step: run `seams skills get seams-adopt` now/);
     assert.doesNotMatch(report.instructions, /Project installs deliberately leave out `seams-adopt`/);
-    const meta = JSON.parse(
-      readFileSync(path.join(env.home, ".agents", "seams-skills.json"), "utf8"),
-    );
-    assert.equal(meta.scope, "global");
+    assert.ok(!existsSync(path.join(env.home, ".agents", "seams-skills.json")), "no seams-skills.json");
     assert.deepEqual(readdirSync(env.project).sort(), []);
     // Nothing changed in the operator's real home.
     assert.deepEqual({ agents: realHomeListing(".agents"), claude: realHomeListing(".claude") }, before);
@@ -619,9 +617,7 @@ describe("seams init (agent mode)", () => {
     assert.ok(!installed.includes("seams-adopt"), "seams-adopt is never installed at project scope");
     assert.ok(!installed.includes("seams-route"), "seams-route is not in the docs closure");
     assert.ok(installed.includes("seams-plan"), "the planning skill installs");
-    // The metadata records the selected group.
-    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.deepEqual(meta.groups, ["docs"]);
+    assert.ok(!existsSync(path.join(env.project, ".agents", "seams-skills.json")), "no seams-skills.json");
   });
 
   it("the instructions name the selected mode and its adoption path", () => {
@@ -764,6 +760,18 @@ describe("seams init (human mode)", () => {
     assert.match(dialog.output(), /default: all\)/);
   });
 
+  it("lists the detected agents instead of saying all when they are not every harness", async () => {
+    const dialog = scriptedDialog(["project", ""], { detected: ["cursor", "gemini-cli", "opencode"] });
+    await dialog.promise;
+    assert.match(dialog.output(), /default: cursor, gemini-cli, opencode\)/);
+  });
+
+  it("says all when the detected agents are the three default harnesses", async () => {
+    const dialog = scriptedDialog(["project", ""], { detected: ["pi", "claude-code", "codex"] });
+    await dialog.promise;
+    assert.match(dialog.output(), /default: all\)/);
+  });
+
   it("re-asks after an invalid scope answer", async () => {
     const dialog = scriptedDialog(["nowhere", "global", "pi"]);
     const choices = await dialog.promise;
@@ -771,11 +779,20 @@ describe("seams init (human mode)", () => {
     assert.match(dialog.output(), /Choose project, global, or skip\./);
   });
 
-  it("re-asks after an unknown agent name", async () => {
-    const dialog = scriptedDialog(["global", "cursor", "claude-code"]);
+  it("re-asks after an agent name the library does not know", async () => {
+    const dialog = scriptedDialog(["global", "cursorr", "claude-code"]);
     const choices = await dialog.promise;
     assert.deepEqual(choices, { scope: "global", agents: ["claude-code"] });
-    assert.match(dialog.output(), /Unknown agent: cursor \(supported: claude-code, codex, pi\)/);
+    assert.match(
+      dialog.output(),
+      /Unsupported agent: cursorr\. Use an agent name that the skills library supports, e\.g\., claude-code, codex, pi\./,
+    );
+  });
+
+  it("accepts an agent the library supports beyond the default three", async () => {
+    const dialog = scriptedDialog(["global", "windsurf"]);
+    const choices = await dialog.promise;
+    assert.deepEqual(choices, { scope: "global", agents: ["windsurf"] });
   });
 
   it("skips the scope prompt when --scope was given", async () => {
@@ -805,7 +822,6 @@ describe("seams init (human mode)", () => {
       detected: false,
       dryRun: false,
       source: "",
-      metaPath: "",
       warnings: [],
       targets: [],
     }, "complete");
