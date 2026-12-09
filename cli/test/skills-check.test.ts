@@ -1628,8 +1628,10 @@ describe("seams skills check and update (commands)", () => {
     assert.equal(result.status, 0);
     // Both agents recorded the same destination, so one line names them both.
     assert.match(result.stdout, /^seams-orient\n  \[ok\] codex,pi$/m);
-    // The bundled source is stated once, at the bottom, as a sentence.
-    assert.match(result.stdout, /\n\nThe running package bundles its skills from .*skills\/\.\n\nChecked 2 copies: 2 ok\./);
+    // The bundled source is stated once, at the bottom, as a sentence. From
+    // source the package bundles a stamped temporary copy of the repository
+    // skills, so the path is not pinned here.
+    assert.match(result.stdout, /\n\nThe running package bundles its skills from .+\.\n\nChecked 2 copies: 2 ok\./);
   });
 
   it("exits 0 when every copy is ok, 1 on any finding, and repairs with update", () => {
