@@ -358,8 +358,10 @@ export async function promptForChoices(
     const valid = DEFAULT_AGENTS.join(", ");
     const defaultAgents =
       given.detected && given.detected.length > 0 ? given.detected : [...DEFAULT_AGENTS];
-    const defaultLabel =
-      defaultAgents.length === DEFAULT_AGENTS.length ? "all" : defaultAgents.join(", ");
+    const isAllAgents =
+      defaultAgents.length === DEFAULT_AGENTS.length &&
+      DEFAULT_AGENTS.every((id) => defaultAgents.includes(id));
+    const defaultLabel = isAllAgents ? "all" : defaultAgents.join(", ");
     let agents: AgentId[];
     for (;;) {
       const answer = await ask(
