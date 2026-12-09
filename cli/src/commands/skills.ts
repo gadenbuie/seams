@@ -30,7 +30,7 @@ import { updateSkills } from "../skills/check.ts";
 import type { RetiredCopy, UpdateReport } from "../skills/check.ts";
 import { UnknownAgentError, scanSkills } from "../skills/scan.ts";
 import type { ScanEntry } from "../skills/scan.ts";
-import { UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
+import { DEFAULT_AGENTS, UnsupportedAgentError, installSkills, installationStatuses } from "../skills/install.ts";
 import type { AgentId, InstallMode, Scope } from "../skills/install.ts";
 import { skillGroupFlags } from "../skills/skillGroups.ts";
 import {
@@ -251,7 +251,7 @@ async function runInstall(ctx: CommandContext, args: string[]): Promise<number> 
 
   if (report.agents.length === 0) {
     process.stderr.write(
-      "No supported agents detected; pass --agent to choose one (claude-code, codex, pi).\n",
+      `No supported agents detected; pass --agent to choose one (${DEFAULT_AGENTS.join(", ")}).\n`,
     );
     return 1;
   }

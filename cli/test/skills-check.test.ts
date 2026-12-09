@@ -43,6 +43,7 @@ import type { SkillRelease } from "../src/skills/history.ts";
 import { scanSkills } from "../src/skills/scan.ts";
 import { stampedFixture } from "./helpers.ts";
 import { installSkills, library, lstatSafe, skillDestination } from "../src/skills/install.ts";
+import { writeLegacyRecord } from "./helpers.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
 const FIXTURE_V1 = path.join(import.meta.dirname, "fixtures", "skills-v1");
@@ -138,6 +139,7 @@ async function installFixture(cwd: string, fixture: string): Promise<void> {
   });
   assert.equal(report.targets.length, 2);
   for (const target of report.targets) assert.equal(target.action, "install");
+  writeLegacyRecord(cwd, report);
 }
 
 describe("skills check classification", () => {
@@ -199,13 +201,14 @@ describe("skills check classification", () => {
 
     const linked = tempProject();
     try {
-      await installSkills({
+      const linkedReport = await installSkills({
         cwd: linked,
         scope: "project",
         mode: "symlink",
         agents: ["claude-code", "pi"],
         sourceDir: FIXTURE_V1,
       });
+      writeLegacyRecord(linked, linkedReport);
       // Claude's link is gone but the canonical copy is fine: only claude's
       // destination is missing.
       rmSync(path.join(linked, ".claude", "skills", "seams-orient"));
@@ -394,8 +397,20 @@ describe("seams skills check and update (commands)", () => {
     assert.equal(result.status, 1);
     assert.match(result.stdout, /^seams-orient\n  \[modified\] \.agents\/skills\/ \(/m);
     // Update never touches the modified copy, and the same update adds the
-    // foundation skills the explicit-skill installation lacks, then deletes
-    // the old tracking file the install above still wrote.
+    // foundation skills the explicit-skill installation lacks. The install
+    // above no longer writes a tracking file; write one the way an installed
+    // 0.2.x left it, so the update still shows the deletion the migration
+    // notes describe.
+    writeFileSync(
+      path.join(env.project, ".agents", "seams-skills.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        package: "@grrrck/seams",
+        packageVersion: "0.2.0",
+        scope: "project",
+        skills: {},
+      }) + "\n",
+    );
     result = run(env, ["skills", "update"]);
     assert.equal(result.status, 1);
     assert.ok(readFileSync(installed, "utf8").includes("hand edit"));
@@ -438,6 +453,18 @@ describe("seams skills check and update (commands)", () => {
     const installed = path.join(env.home, ".agents", "skills", "seams-orient");
     rmSync(installed, { recursive: true });
     assert.equal(run(env, ["skills", "check", ...args]).status, 0);
+    // The install above no longer writes a tracking file; write one the way
+    // an installed 0.2.x left it, so the dry run only plans its deletion.
+    writeFileSync(
+      path.join(env.home, ".agents", "seams-skills.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        package: "@grrrck/seams",
+        packageVersion: "0.2.0",
+        scope: "global",
+        skills: {},
+      }) + "\n",
+    );
     const dry = runJson(env, ["--json", "skills", "update", ...args, "--dry-run"]);
     assert.equal(dry.dryRun, true);
     assert.deepEqual(
@@ -451,7 +478,6 @@ describe("seams skills check and update (commands)", () => {
         ["seams-review", "required", "planned"],
       ],
     );
-    // The install above still wrote the old tracking file; the dry run only plans its deletion.
     assert.deepEqual(dry.removedTrackingFile, {
       path: path.join(env.home, ".agents", "seams-skills.json"),
       planned: true,

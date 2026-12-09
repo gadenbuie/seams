@@ -119,7 +119,7 @@ function realHomeListing(dir: string): string[] | null {
 }
 
 describe("seams install", () => {
-  it("installs every bundled skill for a chosen agent and records seams metadata", () => {
+  it("installs every bundled skill for a chosen agent and writes no tracking file", () => {
     const env = makeEnv();
     const report = runJson(env, ["--json", "install", "--agent", "pi"]);
 
@@ -131,10 +131,8 @@ describe("seams install", () => {
     assert.equal(report.targets.length, SKILL_COUNT);
     assert.ok(report.targets.every((target: { action: string }) => target.action === "install"));
 
-    const meta = JSON.parse(
-      readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"),
-    );
-    assert.equal(Object.keys(meta.skills).length, SKILL_COUNT);
+    assert.ok(!existsSync(path.join(env.project, ".agents", "seams-skills.json")), "no seams-skills.json");
+    assert.ok(!existsSync(path.join(env.project, "skills-lock.json")), "no lock file in a fresh project");
     assert.ok(
       existsSync(path.join(env.project, ".agents", "skills", "seams-adopt", "SKILL.md")),
       "the skill copy exists",
@@ -166,7 +164,7 @@ describe("seams install", () => {
     // (no agents option targets every supported agent, about 78) does not.
     assert.deepEqual(
       readdirSync(env.project).sort(),
-      [".agents", ".claude", "skills-lock.json"],
+      [".agents", ".claude"],
     );
   });
 
@@ -184,10 +182,13 @@ describe("seams install", () => {
       existsSync(path.join(env.home, ".agents", "skills", "seams-adopt", "SKILL.md")),
       "the global copy exists in the temporary home",
     );
-    const meta = JSON.parse(
-      readFileSync(path.join(env.home, ".agents", "seams-skills.json"), "utf8"),
+    // XDG_STATE_HOME is set and holds no global lock, so the install creates
+    // none, and seams writes no tracking file.
+    assert.ok(
+      !existsSync(path.join(env.home, ".local", "state", "skills", ".skill-lock.json")),
+      "no global lock is created when none exists",
     );
-    assert.equal(meta.scope, "global");
+    assert.ok(!existsSync(path.join(env.home, ".agents", "seams-skills.json")), "no seams-skills.json");
     // Nothing changed in the operator's real home.
     assert.deepEqual({ agents: realHomeListing(".agents"), claude: realHomeListing(".claude") }, before);
   });
@@ -223,11 +224,11 @@ describe("seams install", () => {
     assert.deepEqual(readdirSync(env.project).sort(), []);
   });
 
-  it("exits 2 for an agent outside the supported allowlist and writes nothing", () => {
+  it("exits 2 for an agent the library does not know and writes nothing", () => {
     const env = makeEnv();
-    const result = run(env, ["install", "--agent", "cursor"]);
+    const result = run(env, ["install", "--agent", "cursorr"]);
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /Unsupported agent: cursor/);
+    assert.match(result.stderr, /Unsupported agent: cursorr/);
     assert.match(result.stderr, /Usage: seams install/);
     assert.deepEqual(readdirSync(env.project).sort(), []);
   });
@@ -248,7 +249,6 @@ describe("installReportLines (text)", () => {
     detected: true,
     dryRun: false,
     source: "/bundled",
-    metaPath: "/project/.agents/seams-skills.json",
     warnings: [],
     targets: [
       {

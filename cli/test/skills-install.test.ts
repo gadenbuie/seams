@@ -23,14 +23,14 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
-import { checkSkills } from "../src/skills/check.ts";
 import { bundledSkillsDir, listBundledSkills } from "../src/skills/bundled.ts";
-import { skillFolderHash } from "../src/skills/hash.ts";
+import { skillContentHash, skillFolderHash } from "../src/skills/hash.ts";
 import { installSkills } from "../src/skills/install.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
@@ -132,21 +132,16 @@ describe("seams skills install", () => {
       [["seams-orient", "pi", "install"]],
     );
 
-    // The library keeps its own lock file.
-    assert.ok(existsSync(path.join(env.project, "skills-lock.json")));
+    // With no lock file already present, install creates none (proposal 0016:
+    // the library's lock is used only when it exists).
+    assert.ok(!existsSync(path.join(env.project, "skills-lock.json")), "no lock file in a fresh project");
 
-    // Seams metadata is written next to the canonical install target.
-    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
-    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
-    assert.equal(meta.schemaVersion, 1);
-    assert.equal(meta.package, "@grrrck/seams");
-    assert.equal(meta.scope, "project");
-    const record = meta.skills["seams-orient"];
-    assert.equal(record.hash, skillFolderHash(installed));
-    assert.equal(record.version, "2.0");
-    assert.deepEqual(record.agents, ["pi"]);
-    assert.equal(record.mode, "copy");
-    assert.ok(!Number.isNaN(Date.parse(record.installedAt)));
+    // And no tracking file: the report's hash matches the installed copy's
+    // content hash, the value its stamp carries.
+    assert.ok(!existsSync(path.join(env.project, ".agents", "seams-skills.json")), "no seams-skills.json");
+    const skillMd = readFileSync(path.join(installed, "SKILL.md"), "utf8");
+    assert.match(skillMd, /^  seams-hash: [0-9a-f]{64}$/m, "the installed SKILL.md carries its stamp");
+    assert.equal(report.targets[0].hash, skillContentHash(installed));
   });
 
   it("installs into the global scope and changes nothing outside the temporary home", () => {
@@ -159,18 +154,47 @@ describe("seams skills install", () => {
 
     assert.equal(report.scope, "global");
     assert.ok(existsSync(path.join(env.home, ".agents", "skills", "seams-orient", "SKILL.md")));
-    // The library's global lock follows XDG_STATE_HOME into the temporary home.
+    // XDG_STATE_HOME is set and holds no global lock, so the install creates
+    // none: the library's lock is used only when it already exists.
     assert.ok(
-      existsSync(path.join(env.home, ".local", "state", "skills", ".skill-lock.json")),
-      "the library lock stays inside the temporary home",
+      !existsSync(path.join(env.home, ".local", "state", "skills", ".skill-lock.json")),
+      "no global lock is created when none exists",
     );
-    const meta = JSON.parse(readFileSync(path.join(env.home, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(meta.scope, "global");
-    assert.deepEqual(meta.skills["seams-orient"].agents, ["pi"]);
-    assert.equal(meta.skills["seams-orient"].hash, report.targets[0].hash);
+    assert.ok(!existsSync(path.join(env.home, ".agents", "seams-skills.json")), "no seams-skills.json");
 
     // Nothing changed in the operator's real home.
     assert.deepEqual({ agents: realHomeListing(".agents"), claude: realHomeListing(".claude") }, before);
+  });
+
+  it("updates an existing skills-lock.json with the skills it installs", async () => {
+    const env = makeEnv();
+    // Create a real lock file first, the way an earlier library install
+    // would have, so this install has one to keep current.
+    const lib = await import("skills");
+    const source = await lib.resolveSource(bundledSkillsDir());
+    await lib.installSkills(source, {
+      cwd: env.project,
+      scope: "project",
+      mode: "copy",
+      agents: ["pi"],
+      skills: ["seams-adopt"],
+      telemetry: false,
+      lockfile: true,
+    });
+    assert.ok(existsSync(path.join(env.project, "skills-lock.json")), "the library wrote its lock");
+
+    // Remove the copy so the CLI install reinstalls it, and install another
+    // skill beside it: the lock must name both afterwards.
+    rmSync(path.join(env.project, ".agents", "skills", "seams-adopt"), { recursive: true });
+    const report = runJson(env, [
+      "--json", "skills", "install", "--agent", "pi", "--skill", "seams-adopt", "--skill", "seams-orient",
+    ]);
+    assert.ok(report.targets.every((t: { action: string }) => t.action === "install"));
+
+    const lock = JSON.parse(readFileSync(path.join(env.project, "skills-lock.json"), "utf8"));
+    const lockSkills = Object.keys(lock.skills ?? {});
+    assert.ok(lockSkills.includes("seams-adopt"), "the reinstalled skill is in the lock");
+    assert.ok(lockSkills.includes("seams-orient"), "the newly installed skill is in the lock");
   });
 
   it("detects agents when none is given and targets only the detected set", () => {
@@ -187,7 +211,7 @@ describe("seams skills install", () => {
     // (no agents option targets every supported agent, about 78) does not.
     assert.deepEqual(
       readdirSync(env.project).sort(),
-      [".agents", ".claude", "skills-lock.json"],
+      [".agents", ".claude"],
     );
 
     // Every bundled skill is installed for every detected agent.
@@ -195,9 +219,7 @@ describe("seams skills install", () => {
     for (const target of report.targets) {
       assert.equal(target.action, "install");
     }
-    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(Object.keys(meta.skills).length, SKILL_COUNT);
-    assert.deepEqual(meta.skills["seams-work"].agents, ["claude-code", "codex", "pi"]);
+    assert.ok(!existsSync(path.join(env.project, ".agents", "seams-skills.json")), "no seams-skills.json");
   });
 
   it("dry run prints what would be written and writes nothing", () => {
@@ -219,15 +241,15 @@ describe("seams skills install", () => {
     const env = makeEnv();
     markers(env, { pi: true });
     runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
-    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
-    const before = readFileSync(metaPath, "utf8");
+    const installed = path.join(env.project, ".agents", "skills", "seams-orient", "SKILL.md");
+    const before = statSync(installed).mtimeMs;
 
     const report = runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
     assert.deepEqual(
       report.targets.map((t: { action: string }) => t.action),
       ["unchanged"],
     );
-    assert.equal(readFileSync(metaPath, "utf8"), before);
+    assert.equal(statSync(installed).mtimeMs, before, "the ok copy was not rewritten");
   });
 
   it("preserves a modified copy and never passes it to the library", () => {
@@ -247,9 +269,6 @@ describe("seams skills install", () => {
     );
     // The hand edit survives: the library never saw the copy.
     assert.ok(readFileSync(installed, "utf8").includes("hand edit"));
-    // The record still describes the copy as seams installed it.
-    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(meta.skills["seams-orient"].hash, skillFolderHash(path.join(bundledSkillsDir(), "seams-orient")));
   });
 
   it("installs symlinks with the canonical copy in .agents/skills", () => {
@@ -265,10 +284,7 @@ describe("seams skills install", () => {
     assert.ok(lstatSync(link).isSymbolicLink(), "claude-code gets a symlink");
     assert.equal(report.targets[0].path, link);
 
-    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(meta.skills["seams-orient"].mode, "symlink");
-    // The canonical copy hashes the same as the bundled source folder.
-    assert.equal(meta.skills["seams-orient"].hash, skillFolderHash(path.join(bundledSkillsDir(), "seams-orient")));
+    assert.ok(!existsSync(path.join(env.project, ".agents", "seams-skills.json")), "no seams-skills.json");
   });
 
   // Windows does not enforce read-only directory modes.
@@ -288,10 +304,9 @@ describe("seams skills install", () => {
       assert.equal(actions.get("pi"), "install");
       assert.equal(actions.get("claude-code"), "failed");
 
-      // The other target is installed and recorded; the failed one is not.
+      // The other target is installed; the failed one is not.
       assert.ok(existsSync(path.join(env.project, ".agents", "skills", "seams-orient", "SKILL.md")));
-      const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-      assert.deepEqual(meta.skills["seams-orient"].agents, ["pi"]);
+      assert.ok(!existsSync(path.join(env.project, ".claude", "skills", "seams-orient")), "the failed target wrote nothing");
     } finally {
       chmodSync(claudeSkills, 0o755);
     }
@@ -306,12 +321,40 @@ describe("seams skills install", () => {
     assert.deepEqual(readdirSync(env.project).sort(), []);
   });
 
-  it("exits 2 for an agent outside the supported allowlist and writes nothing", () => {
+  it("exits 2 for an agent the library does not know and writes nothing", () => {
     const env = makeEnv();
-    const result = run(env, ["skills", "install", "--agent", "cursor"]);
+    const result = run(env, ["skills", "install", "--agent", "cursorr"]);
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /Unsupported agent: cursor/);
+    assert.match(result.stderr, /Unsupported agent: cursorr/);
+    assert.match(result.stderr, /the skills library supports/);
     assert.deepEqual(readdirSync(env.project).sort(), []);
+  });
+
+  it("installs for any agent the library supports, e.g., cursor", () => {
+    const env = makeEnv();
+    const report = runJson(env, [
+      "--json", "skills", "install", "--agent", "cursor", "--skill", "seams-orient",
+    ]);
+    assert.deepEqual(report.agents, ["cursor"]);
+    // cursor is a universal agent: its project skills directory is the
+    // canonical .agents/skills, and the copy is there.
+    assert.ok(existsSync(path.join(env.project, ".agents", "skills", "seams-orient", "SKILL.md")));
+    assert.deepEqual(
+      report.targets.map((t: { agent: string; action: string }) => [t.agent, t.action]),
+      [["cursor", "install"]],
+    );
+  });
+
+  it("installs into a non-universal agent's own folder, e.g., windsurf", () => {
+    const env = makeEnv();
+    const report = runJson(env, [
+      "--json", "skills", "install", "--agent", "windsurf", "--skill", "seams-orient",
+    ]);
+    assert.ok(
+      existsSync(path.join(env.project, ".windsurf", "skills", "seams-orient", "SKILL.md")),
+      "the copy is in windsurf's own skills folder",
+    );
+    assert.ok(!existsSync(path.join(env.project, ".agents", "skills")), "the canonical folder is not created for one agent");
   });
 
   it("exits 1 with the valid names without the prefix for an unknown skill", () => {
@@ -381,24 +424,6 @@ describe("seams skills install", () => {
     assert.ok(readFileSync(path.join(linkPath, "SKILL.md"), "utf8").includes("hand edit"));
     // No canonical copy was created either: the run stopped before writing.
     assert.ok(!existsSync(path.join(env.project, ".agents", "skills", "seams-orient")));
-  });
-
-  it("stops before any write when a skill's recorded mode differs", () => {
-    const env = makeEnv();
-    runJson(env, ["--json", "skills", "install", "--symlink", "--agent", "claude-code", "--skill", "seams-orient"]);
-    const before = readdirSync(path.join(env.project, ".agents", "skills", "seams-orient")).sort();
-
-    const result = run(env, ["skills", "install", "--agent", "claude-code", "--skill", "seams-orient"]);
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /recorded symlink, requested copy/);
-    assert.match(result.stderr, /seams-orient/);
-    // Nothing changed: same files, same metadata.
-    assert.deepEqual(
-      readdirSync(path.join(env.project, ".agents", "skills", "seams-orient")).sort(),
-      before,
-    );
-    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(meta.skills["seams-orient"].mode, "symlink");
   });
 
   it("exits 2 for usage errors", () => {
@@ -542,38 +567,10 @@ describe("group selection", () => {
 
     const installed = path.join(env.project, ".agents", "skills");
     assert.deepEqual(readdirSync(installed).sort(), allBundledSkills);
-    // The record grows with the installation: the workflow skills remain on
-    // disk, so the record keeps both groups.
-    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.deepEqual(meta.groups, ["docs", "workflow"]);
-  });
-
-  it("an explicit-skill install adds to the recorded selection instead of erasing it", () => {
-    const env = makeEnv();
-    runJson(env, ["--json", "skills", "install", "--agent", "pi"]);
-    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
-    const meta = JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8"));
-    assert.deepEqual(meta.groups, ["docs", "workflow"], "the recorded selection survives a repair");
-  });
-
-  it("a group install unions with the groups already recorded, in the stable order", () => {
-    const metaGroups = (order: string[]): string[] => {
-      const env = makeEnv();
-      for (const flag of order) {
-        runJson(env, ["--json", "skills", "install", "--agent", "pi", `--${flag}`]);
-      }
-      return JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8")).groups;
-    };
-    assert.deepEqual(metaGroups(["docs", "workflow"]), ["docs", "workflow"]);
-    assert.deepEqual(
-      metaGroups(["workflow", "docs"]),
-      ["docs", "workflow"],
-      "equivalent selections record the same metadata in whatever order the installs happened",
-    );
   });
 
   // Windows does not enforce read-only directory modes.
-  it("a run that records nothing leaves no metadata file in a fresh project", { skip: process.platform === "win32" }, () => {
+  it("a run that writes nothing leaves no tracking file in a fresh project", { skip: process.platform === "win32" }, () => {
     const env = makeEnv();
     markers(env, { claude: true, pi: true });
     // Both destinations exist but are read-only, so every write fails.
@@ -589,115 +586,11 @@ describe("group selection", () => {
       const report = JSON.parse(result.stdout);
       assert.ok(report.targets.length > 0);
       assert.ok(report.targets.every((t: { action: string }) => t.action === "failed"));
-      assert.ok(!existsSync(path.join(env.project, ".agents", "seams-skills.json")), "no metadata without records");
+      assert.ok(!existsSync(path.join(env.project, ".agents", "seams-skills.json")), "no tracking file without a write");
     } finally {
       chmodSync(claudeSkills, 0o755);
       chmodSync(canonical, 0o755);
     }
-  });
-
-  it("the metadata distinguishes full, docs-only, workflow-only, and explicit-only selections", () => {
-    const metaGroups = (args: string[]): string[] => {
-      const env = makeEnv();
-      runJson(env, ["--json", "skills", "install", "--agent", "pi", ...args]);
-      return JSON.parse(readFileSync(path.join(env.project, ".agents", "seams-skills.json"), "utf8")).groups;
-    };
-    assert.deepEqual(metaGroups([]), ["docs", "workflow"], "a full install records both");
-    assert.deepEqual(metaGroups(["--docs"]), ["docs"]);
-    assert.deepEqual(metaGroups(["--workflow"]), ["workflow"]);
-    assert.deepEqual(metaGroups(["--skill", "seams-orient"]), [], "an explicit-only install records an empty list");
-  });
-
-  it("a pre-group installation (no groups field) still reads and records on the next install", () => {
-    const env = makeEnv();
-    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
-    mkdirSync(path.dirname(metaPath), { recursive: true });
-    writeFileSync(
-      metaPath,
-      JSON.stringify({
-        schemaVersion: 1,
-        package: "@grrrck/seams",
-        packageVersion: "0.0.0",
-        scope: "project",
-        skills: {},
-      }),
-    );
-    runJson(env, ["--json", "skills", "install", "--agent", "pi"]);
-    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
-    assert.deepEqual(meta.groups, ["docs", "workflow"], "the full selection is recorded");
-    assert.ok(meta.skills["seams-orient"], "the skill records are there too");
-  });
-
-  it("a recorded group this CLI does not know rides along instead of failing the install", () => {
-    const env = makeEnv();
-    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
-    mkdirSync(path.dirname(metaPath), { recursive: true });
-    writeFileSync(
-      metaPath,
-      JSON.stringify({
-        schemaVersion: 1,
-        package: "@grrrck/seams",
-        packageVersion: "0.0.0",
-        scope: "project",
-        groups: ["docs", "extra"],
-        skills: {},
-      }),
-    );
-
-    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--workflow"]);
-
-    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
-    assert.deepEqual(
-      meta.groups,
-      ["docs", "workflow", "extra"],
-      "the known groups merge in the stable order and the unknown name survives",
-    );
-    assert.ok(meta.skills["seams-work"], "the install recorded its skills");
-  });
-
-  it("a pre-group full installation stays full when a later group install records its selection", () => {
-    const env = makeEnv();
-    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
-    runJson(env, ["--json", "skills", "install", "--agent", "pi"]);
-    // Strip the recorded selection the way a pre-group CLI wrote the file:
-    // every skill record stays, `groups` is absent.
-    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
-    delete meta.groups;
-    writeFileSync(metaPath, JSON.stringify(meta));
-
-    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--docs"]);
-
-    const updated = JSON.parse(readFileSync(metaPath, "utf8"));
-    assert.deepEqual(
-      updated.groups,
-      ["docs", "workflow"],
-      "a legacy full installation is not narrowed to the new group",
-    );
-    assert.deepEqual(
-      readdirSync(path.join(env.project, ".agents", "skills")).sort(),
-      allBundledSkills,
-      "the workflow skills remain installed",
-    );
-  });
-
-  it("a pre-group installation keeps its absence for an explicit-skill-only install", () => {
-    const env = makeEnv();
-    const metaPath = path.join(env.project, ".agents", "seams-skills.json");
-    mkdirSync(path.dirname(metaPath), { recursive: true });
-    writeFileSync(
-      metaPath,
-      JSON.stringify({
-        schemaVersion: 1,
-        package: "@grrrck/seams",
-        packageVersion: "0.0.0",
-        scope: "project",
-        skills: {},
-      }),
-    );
-    runJson(env, ["--json", "skills", "install", "--agent", "pi", "--skill", "seams-orient"]);
-    const meta = JSON.parse(readFileSync(metaPath, "utf8"));
-    assert.equal(meta.groups, undefined, "absence is not narrowed into an empty list");
-    assert.ok(meta.skills["seams-orient"], "the skill record is there");
   });
 });
 
@@ -831,11 +724,10 @@ describe("install layer internals", () => {
     }
   });
 
-  it("does not adopt an identical copy while the record holds an older hash", async () => {
-    // The record holds one hash per skill: pi's copy is recorded at v1 while
-    // claude's stray matches the v2 bundle. Recording claude at the v2 hash
-    // would relabel pi's copy as modified and take away its repair path, so
-    // the identical copy stays adoptable for `skills update` instead.
+  it("a stray byte-identical copy is unchanged and another agent's older copy is left alone", async () => {
+    // With no record to adopt into, the disk alone decides: a copy that
+    // matches the bundle is already installed and is not rewritten, and an
+    // older copy installed for another agent is not this install's to touch.
     const project = mkdtempSync(path.join(tmpdir(), "seams-adopt-"));
     try {
       await installSkills({
@@ -846,6 +738,8 @@ describe("install layer internals", () => {
         skills: ["seams-orient"],
         sourceDir: FIXTURE_V1,
       });
+      const piCopy = path.join(project, ".agents", "skills", "seams-orient", "SKILL.md");
+      const piBefore = statSync(piCopy).mtimeMs;
       const stray = path.join(project, ".claude", "skills", "seams-orient");
       mkdirSync(path.dirname(stray), { recursive: true });
       cpSync(path.join(FIXTURE_V2, "seams-orient"), stray, { recursive: true });
@@ -858,32 +752,11 @@ describe("install layer internals", () => {
         skills: ["seams-orient"],
         sourceDir: FIXTURE_V2,
       });
-      // The preflight calls the byte-identical copy unchanged, but the
-      // record keeps pi's hash and claude is not recorded. The declined
-      // target says so, so the install output matches the metadata.
       assert.deepEqual(
-        report.targets.map((t) => [t.agent, t.action, t.reason]),
-        [[
-          "claude-code",
-          "unchanged",
-          "identical copy not recorded: the recorded copy of this skill is at an older version; run seams skills update",
-        ]],
+        report.targets.map((t) => [t.agent, t.action]),
+        [["claude-code", "unchanged"]],
       );
-      const meta = JSON.parse(
-        readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"),
-      );
-      assert.equal(
-        meta.skills["seams-orient"].hash,
-        skillFolderHash(path.join(FIXTURE_V1, "seams-orient")),
-      );
-      assert.deepEqual(meta.skills["seams-orient"].agents, ["pi"]);
-      // Check still sees pi's copy as outdated (repairable, not modified) and
-      // claude's copy as adoptable, never as manual reconciliation.
-      const check = await checkSkills({ cwd: project, scope: "project", sourceDir: FIXTURE_V2 });
-      assert.deepEqual(
-        check.entries.map((e) => [e.agent, e.state]),
-        [["claude-code", "adoptable"], ["pi", "outdated"]],
-      );
+      assert.equal(statSync(piCopy).mtimeMs, piBefore, "pi's older copy is untouched");
     } finally {
       rmSync(project, { recursive: true, force: true });
     }
@@ -893,8 +766,8 @@ describe("install layer internals", () => {
     const project = mkdtempSync(path.join(tmpdir(), "seams-reject-"));
     try {
       await assert.rejects(
-        installSkills({ cwd: project, scope: "project", mode: "copy", agents: ["cursor"] }),
-        /Unsupported agent: cursor/,
+        installSkills({ cwd: project, scope: "project", mode: "copy", agents: ["cursorr"] }),
+        /Unsupported agent: cursorr/,
       );
       await assert.rejects(
         installSkills({ cwd: project, scope: "project", mode: "copy", agents: ["pi"], skills: ["nope"] }),

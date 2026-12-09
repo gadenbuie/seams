@@ -60,11 +60,9 @@ import { bundledSkillsDir, shortSkillName, skillGroupsIn } from "./bundled.ts";
 import { skillFolderHash } from "./hash.ts";
 import {
   agentSkillsDir,
-  isSupportedAgent,
   library,
   lstatSafe,
   skillDestination,
-  SUPPORTED_AGENTS,
   UnsupportedAgentError,
   versionOf,
 } from "./install.ts";
@@ -78,6 +76,17 @@ import type { SkillRelease } from "./history.ts";
 
 type SkillsLibrary = Awaited<ReturnType<typeof library>>;
 type SkillSource = Awaited<ReturnType<SkillsLibrary["resolveSource"]>>;
+
+/**
+ * Legacy: the record-based classifier below keeps the pre-0016 three-agent
+ * allowlist until seams#q43a deletes it. install.ts no longer has one; any
+ * agent the skills library supports is accepted there.
+ */
+const SUPPORTED_AGENTS = ["claude-code", "codex", "pi"] as const;
+
+function isSupportedAgent(id: string): boolean {
+  return (SUPPORTED_AGENTS as readonly string[]).includes(id);
+}
 
 /** How one (skill, agent) destination compares with the record and the bundle. */
 export type CheckState =

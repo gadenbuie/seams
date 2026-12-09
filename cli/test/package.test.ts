@@ -528,9 +528,10 @@ describe("the installed tarball", () => {
       INIT_SKILL_FOLDERS,
       "the project install must select every bundled skill except seams-adopt",
     );
-    const meta = JSON.parse(readFileSync(path.join(project, ".agents", "seams-skills.json"), "utf8"));
-    assert.equal(Object.keys(meta.skills).length, INIT_SKILL_COUNT);
-    assert.equal(meta.packageVersion, PACKAGE_VERSION);
+    assert.ok(
+      !existsSync(path.join(project, ".agents", "seams-skills.json")),
+      "no tracking file: the copies and their stamps are the record",
+    );
 
     const skill = runSeams(project, ["skills", "get", "seams-adopt"]);
     assert.equal(skill.status, 0, skill.stderr);
@@ -650,7 +651,10 @@ describe("the installed tarball", () => {
       !existsSync(path.join(humanProject, ".agents", "skills", "seams-adopt")),
       "seams-adopt must not be installed at project scope",
     );
-    assert.ok(existsSync(path.join(humanProject, ".agents", "seams-skills.json")), "no skills metadata was written");
+    assert.ok(
+      !existsSync(path.join(humanProject, ".agents", "seams-skills.json")),
+      "no skills tracking file was written",
+    );
   });
 
   it("init in human mode skips installation on a blank answer and writes nothing", { skip: ptySkip }, async () => {
@@ -675,7 +679,10 @@ describe("the installed tarball", () => {
     assert.equal(status, 0, `init under the pty failed. ${diagnostic}`);
     assert.match(text, /\(default: project\)/);
     assert.match(text, new RegExp(`Installed ${INIT_SKILL_COUNT}, unchanged 0, skipped 0, failed 0\\.`));
-    assert.ok(existsSync(path.join(humanProject, ".agents", "seams-skills.json")), "no skills metadata was written");
+    assert.ok(
+      !existsSync(path.join(humanProject, ".agents", "seams-skills.json")),
+      "no skills tracking file was written",
+    );
   });
 });
 
@@ -689,6 +696,20 @@ describe("skills update across two package versions", () => {
     markers({ pi: true });
     const init = runSeams(project, ["init", "--agent", "--install-skills", "--scope", "project"], { cli: installedCli(project) });
     assert.equal(init.status, 0, init.stderr);
+    // The packed "previous release" runs this working tree's code, which no
+    // longer writes a tracking file; write one the way an installed 0.2.x
+    // left it, so the update still shows the deletion the migration notes
+    // describe.
+    writeFileSync(
+      path.join(project, ".agents", "seams-skills.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        package: "@grrrck/seams",
+        packageVersion: "0.2.0",
+        scope: "project",
+        skills: {},
+      }) + "\n",
+    );
   });
 
   it("packs a bumped copy of the package with one changed bundled skill", () => {

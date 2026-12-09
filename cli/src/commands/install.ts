@@ -15,7 +15,7 @@
  */
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { installSkills, UnsupportedAgentError } from "../skills/install.ts";
+import { DEFAULT_AGENTS, installSkills, UnsupportedAgentError } from "../skills/install.ts";
 import type { AgentId, InstallReport, Scope } from "../skills/install.ts";
 import { skillGroupFlags } from "../skills/skillGroups.ts";
 import { jsonEnvelope, markdownBullet, markdownTable, printJson, printText } from "../output.ts";
@@ -89,10 +89,7 @@ export function installReportLines(report: InstallReport): string[] {
 export function installExitCode(report: InstallReport): number {
   if (report.dryRun) return 0;
   const incomplete = report.targets.some(
-    (target) =>
-      target.action === "skipped" ||
-      target.action === "skipped (modified)" ||
-      target.action === "failed",
+    (target) => target.action.startsWith("skipped") || target.action === "failed",
   );
   return incomplete ? 1 : 0;
 }
@@ -106,7 +103,6 @@ export function installPayload(report: InstallReport): Record<string, unknown> {
     detected: report.detected,
     dryRun: report.dryRun,
     source: report.source,
-    metaPath: report.metaPath,
     warnings: report.warnings,
     targets: report.targets,
   };
@@ -184,7 +180,7 @@ export const installCommand: Command = {
 
     if (report.agents.length === 0) {
       process.stderr.write(
-        "No supported agents detected; pass --agent to choose one (claude-code, codex, pi).\n",
+        `No supported agents detected; pass --agent to choose one (${DEFAULT_AGENTS.join(", ")}).\n`,
       );
       return 1;
     }
