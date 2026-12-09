@@ -8,13 +8,16 @@
  * skills/seams-plan/assets/plan.md) live inside the skills copy, so they come
  * along with it.
  *
- * Wired into `npm run build` and `npm pack` (through `prepack`). An explicit
- * target directory replaces the default for tests:
+ * Wired into `npm run build` and `npm pack` (through `prepack`). After
+ * copying, each skill's SKILL.md is stamped with its `metadata.seams-hash`
+ * content hash, so the copies in the package are the ones later commands can
+ * verify. An explicit target directory replaces the default for tests:
  *
  *   node scripts/bundle-skills.mjs [target]
  */
-import { cpSync, existsSync, rmSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
+import { stampSkill } from "../src/skills/hash.ts";
 
 const packageDir = path.resolve(import.meta.dirname, "..");
 const sourceDir = path.resolve(packageDir, "..", "skills");
@@ -30,4 +33,15 @@ if (!existsSync(sourceDir)) {
 
 rmSync(targetDir, { recursive: true, force: true });
 cpSync(sourceDir, targetDir, { recursive: true });
+
+for (const entry of readdirSync(targetDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  if (!entry.isDirectory() || !existsSync(path.join(targetDir, entry.name, "SKILL.md"))) continue;
+  try {
+    stampSkill(path.join(targetDir, entry.name));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}
+
 console.log(`bundle-skills: copied ${sourceDir} -> ${targetDir}`);

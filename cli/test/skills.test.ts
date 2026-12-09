@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
@@ -16,6 +16,7 @@ import {
 } from "../src/skills/bundled.ts";
 import { formatBundledSkill } from "../src/commands/skills.ts";
 import { bundledSkillsDir } from "../src/skills/bundled.ts";
+import { readSkillStamp, skillContentHash } from "../src/skills/hash.ts";
 import { packageRoot } from "../src/config.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "src", "cli.ts");
@@ -48,14 +49,23 @@ describe("bundled skills directory", () => {
     }
   });
 
-  it("reads the repository skills when running from source, even after a build", () => {
+  it("returns a stamped copy of the repository skills from source, not the repository itself", () => {
     // A source checkout runs from src/ (src/config.ts, src/cli.ts). There the
-    // repository's skills directory is the source of truth; the gitignored
-    // cli/skills copy left by an earlier build would be stale.
-    assert.equal(
-      bundledSkillsDir(),
-      path.resolve(packageRoot(), "..", "skills"),
-    );
+    // repository's skills directory is the source of truth, but its skills
+    // never carry a stamp: stamps are written at bundle time. Source runs
+    // therefore read a stamped temporary copy, cached for the process.
+    const repoSkills = path.resolve(packageRoot(), "..", "skills");
+    const dir = bundledSkillsDir();
+    assert.notEqual(dir, repoSkills);
+    assert.equal(bundledSkillsDir(), dir, "two calls return the same path");
+    for (const name of SKILL_NAMES) {
+      const skillDir = path.join(dir, name);
+      assert.equal(readSkillStamp(skillDir), skillContentHash(skillDir), `${name} stamp`);
+    }
+    // The repository skills themselves stay unstamped.
+    for (const name of SKILL_NAMES) {
+      assert.equal(readSkillStamp(path.join(repoSkills, name)), undefined, `${name} unstamped`);
+    }
   });
 });
 
@@ -364,11 +374,34 @@ describe("bundle-skills script", () => {
     rmSync(target, { recursive: true, force: true });
   });
 
+  /**
+   * Run a copy of the script from a fake package at `root`, where the
+   * repository skills directory is `root/skills`. The copy imports the stamp
+   * functions through a symlink to the real `cli/src`, so the module graph and
+   * its dependencies resolve as they do in the real package.
+   */
+  function runScriptFromFakePackage(root: string) {
+    const fakePackage = path.join(root, "cli");
+    mkdirSync(path.join(fakePackage, "scripts"), { recursive: true });
+    copyFileSync(SCRIPT, path.join(fakePackage, "scripts", "bundle-skills.mjs"));
+    symlinkSync(path.resolve(import.meta.dirname, "..", "src"), path.join(fakePackage, "src"), "dir");
+    return spawnSync(process.execPath, [path.join(fakePackage, "scripts", "bundle-skills.mjs")], {
+      encoding: "utf8",
+    });
+  }
+
   it("copies the repository skills into the target", () => {
     const result = spawnSync(process.execPath, [SCRIPT, target], { encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     for (const name of SKILL_NAMES) {
       assert.ok(existsSync(path.join(target, name, "SKILL.md")), name);
+    }
+  });
+
+  it("stamps every bundled copy with its content hash", () => {
+    for (const name of SKILL_NAMES) {
+      const skillDir = path.join(target, name);
+      assert.equal(readSkillStamp(skillDir), skillContentHash(skillDir), `${name} stamp`);
     }
   });
 
@@ -386,16 +419,26 @@ describe("bundle-skills script", () => {
     const empty = mkdtempSync(path.join(tmpdir(), "seams-nosource-"));
     try {
       // Run a copy of the script from a directory with no ../skills sibling.
-      const fakePackage = path.join(empty, "cli", "scripts");
-      mkdirSync(fakePackage, { recursive: true });
-      copyFileSync(SCRIPT, path.join(fakePackage, "bundle-skills.mjs"));
-      const result = spawnSync(
-        process.execPath,
-        [path.join(fakePackage, "bundle-skills.mjs")],
-        { encoding: "utf8" },
-      );
+      const result = runScriptFromFakePackage(empty);
       assert.equal(result.status, 1);
       assert.match(result.stderr, /no skills directory/);
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
+  it("fails when a source skill's metadata block is not last in the frontmatter", () => {
+    const empty = mkdtempSync(path.join(tmpdir(), "seams-badmeta-"));
+    try {
+      const bad = path.join(empty, "skills", "seams-bad");
+      mkdirSync(bad, { recursive: true });
+      writeFileSync(path.join(bad, "SKILL.md"), "---\nname: seams-bad\n---\n\n# Bad\n");
+      const result = runScriptFromFakePackage(empty);
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(
+        result.stderr,
+        /seams-bad: the metadata block must be the last part of the frontmatter to stamp seams-hash/,
+      );
     } finally {
       rmSync(empty, { recursive: true, force: true });
     }
