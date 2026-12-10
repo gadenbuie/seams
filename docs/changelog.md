@@ -11,8 +11,6 @@ A release opens with migration notes when a person or their agent has to update 
 
 ::: changelog
 
-== Unreleased
-
 == v0.4.0
 
 ### Migration notes

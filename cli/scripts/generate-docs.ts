@@ -91,7 +91,7 @@ names.forEach((name, index) => {
  * Every `## <version>` heading of the changelog becomes a `==` timeline
  * entry, released versions gaining the `v` prefix. The section bodies pass
  * through unchanged, so the page stays as readable as the source outside
- * docmd. Everything before the first heading, the title and the editorial
+ * docmd. An `Unreleased` section with no content is left out. Everything before the first heading, the title and the editorial
  * note, stays behind; the docs page introduces itself instead.
  *
  * The frontmatter sets `toc: 'false'` so the page leaves out the "On This
@@ -128,11 +128,12 @@ function changelogPage(): string {
     "::: changelog",
   ];
   for (const entry of entries) {
-    // An empty section, like a fresh Unreleased, ends with a blank line; do
-    // not stack a second one before the next entry's label.
+    const body = entry.body.join("\n").replace(/^\n+|\n+$/g, "");
+    // An Unreleased section with nothing in it stays off the page.
+    if (entry.label === "Unreleased" && body === "") continue;
+    // Keep one blank line between an entry's body and the next label.
     if (lines[lines.length - 1] !== "") lines.push("");
     lines.push(`== ${entry.label}`, "");
-    const body = entry.body.join("\n").replace(/^\n+|\n+$/g, "");
     if (body !== "") lines.push(body);
   }
   lines.push("", ":::");
