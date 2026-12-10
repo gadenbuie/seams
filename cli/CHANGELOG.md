@@ -16,6 +16,10 @@ The Changes list that follows has no such filter: it just records what shipped.
 
 ## Unreleased
 
+### Changes
+
+- Changed: `seams-review` now looks for Markdown that agents or tools left outside the documentation homes, e.g., in the repository root or a coding tool's own folder, and checks that it is accounted for in the design index.
+
 ## 0.4.0
 
 ### Migration notes

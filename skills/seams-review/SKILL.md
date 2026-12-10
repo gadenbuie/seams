@@ -28,7 +28,7 @@ The most serious kind is memory guiding work as if it were canon, because it cha
 
 Check the kinds in this order, from the most to the least influence on future work:
 
-1. **Memory and canon:** an overview, a draft, or an `AGENTS.md` line steers work as if it were canon.
+1. **Memory and canon:** an overview, a draft, a stray Markdown file, or an `AGENTS.md` line steers work as if it were canon.
 1. **Accepted scope and reality:** landed work does more, less, or something different from what the proposal and its read-back selected.
    The intent side catches it in the code.
    The record side catches it in the documents, e.g., a proposal's set-aside option now described in an overview.

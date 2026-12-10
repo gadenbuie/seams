@@ -24,6 +24,14 @@ Work through the kinds of drift in order, and stop when the findings are enough 
   Check that such a contract agrees with canon and the code, and that intentional contract changes updated the overview with the work.
   A design overview that explains an accepted rule must link to its owning canon or proposal.
 - Draft proposals or old plans that documents or commits treat as accepted.
+- Markdown files that agents or tools left outside the documentation homes. `seams reconcile` doesn't look for them, so look in the familiar places: the repository root, `.agents/`, the folders other coding tools keep their memory and instructions in, e.g., `.claude/` or `.cursor/`, and the folders of files added since the recorded revision (`git diff --name-status --diff-filter=AR`).
+  Use your judgment instead of listing every Markdown file, and ignore user documentation, installed skills, test fixtures, generated pages, and files another tool owns.
+  Look for a file that holds design contracts, decisions, plans, or lasting background, because it can become a second source of truth.
+  Such a file belongs in a home, with the design index and links updated in the same change.
+  A tool's memory file, e.g., an agent instruction file, should point to canon instead of restating it.
+  Skip files the design index names as tool inputs or memory kept outside the homes on purpose.
+  When the operator confirms that a file belongs outside the homes, add a line to the design index that names it and says why, so later reviews don't flag it again.
+  Ask the operator before moving anything.
 - Accepted proposals whose approved canon changes are missing from canon.
   Those changes belong in canon at acceptance, so treat the missing canon as incomplete acceptance rather than pending implementation work.
   Report the missing text and ask the operator to confirm before applying it exactly as accepted.
