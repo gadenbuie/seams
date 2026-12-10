@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Source for the site's Open Graph card image (assets/og-image.png).
+     Rendered by render.R in this directory with the paparazzi package.
+     The palette and type match assets/css/home.css and docs/index.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+    :root {
+        /* The dark theme values from assets/css/home.css. */
+        --paper: #1a1516;
+        --ink: #ece5dc;
+        --muted: #a89b93;
+        --border: #372e2b;
+        --border-strong: #61534d;
+        --accent: #e5794e;
+        --stitch: #6f8a70;
+        --surface: #241c1d;
+        --display: "Fraunces", Georgia, serif;
+        --body: "Inter", sans-serif;
+        --mono: "JetBrains Mono", monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body { width: 1200px; height: 630px; overflow: hidden; }
+
+    body {
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--body);
+        display: flex;
+        flex-direction: column;
+        padding: 84px 96px 72px;
+    }
+
+    /* A stitched frame inset from the edge, like a quilt patch. */
+    .frame {
+        position: absolute;
+        inset: 26px;
+        border: 2px dashed var(--border-strong);
+        border-radius: 14px;
+        pointer-events: none;
+    }
+
+    main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .wordmark {
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 168px;
+        line-height: 0.95;
+        letter-spacing: -0.03em;
+        width: fit-content;
+    }
+
+    .stitch {
+        display: block;
+        width: 100%;
+        height: 16px;
+        margin: 20px 0 0 6px;
+    }
+
+    .stitch path {
+        stroke: var(--accent);
+        fill: none;
+        stroke-linecap: round;
+        stroke-width: 4;
+        stroke-dasharray: 10 7;
+    }
+
+    .lede {
+        margin-top: 36px;
+        max-width: 46em;
+        font-size: 31px;
+        line-height: 1.5;
+        color: var(--ink);
+        text-wrap: balance;
+    }
+
+    .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+    }
+
+    .install {
+        display: inline-flex;
+        align-items: center;
+        height: 54px;
+        padding: 0 26px;
+        background: var(--surface);
+        outline: 1px solid var(--border);
+        border-radius: 10px;
+        font-family: var(--mono);
+        font-size: 19px;
+        color: var(--ink);
+        white-space: nowrap;
+    }
+
+    .install .prompt {
+        color: var(--accent);
+        margin-right: 10px;
+    }
+
+    .site {
+        font-family: var(--mono);
+        font-size: 17px;
+        color: var(--muted);
+        white-space: nowrap;
+    }
+</style>
+</head>
+<body>
+<div class="frame"></div>
+<main>
+    <h1 class="wordmark">seams<svg class="stitch" viewBox="0 0 220 12" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M-216 6 H 220"/></svg></h1>
+    <p class="lede">A set of conventions and agent skills for building software with coding agents.</p>
+</main>
+<div class="row">
+    <div class="site">pkg.garrickadenbuie.com/seams</div>
+    <div class="install"><span class="prompt">$</span>npx @grrrck/seams init</div>
+</div>
+</body>
+</html>

@@ -152,7 +152,8 @@
       "assistant": false
     },
     "seo": {
-      "defaultDescription": "seams is a set of conventions and agent skills for building software with coding agents."
+      "defaultDescription": "seams is a set of conventions and agent skills for building software with coding agents.",
+      "image": "/assets/og-image.png"
     }
   },
   "favicon": "/assets/favicon.svg"
