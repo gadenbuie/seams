@@ -10,10 +10,12 @@ out <- normalizePath(file.path(here, "..", "..", "assets", "og-image.png"), must
 
 page <- pz_open(
   file.path(here, "og-image.html"),
-  width = 1200,
-  height = 630,
   wait = "load"
 )
+
+# Open Graph images are expected at exactly 1200x630, so size the device
+# at one device pixel per CSS pixel instead of the default 2x.
+pz_device(page, width = 1200, height = 630, scale = 1)
 
 # Let the web fonts finish before the shot.
 pz_wait_for_js(page, "document.fonts.status === 'loaded'", timeout = 10)
