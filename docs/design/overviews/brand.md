@@ -42,7 +42,7 @@ Check them against both backgrounds when changing the palette.
 | `--home-accent-strong` | `#8f300a` | `#f2946e` | Hover and pressed state of the accent.               |
 | `--home-stitch`        | `#9ebc9f` | `#6f8a70` | Sage thread in diagrams and the return stitch.       |
 | `--home-plum`          | `#66225c` | `#c993b8` | Quotations and informational callouts.               |
-| `--home-night`         | `#321728` | `#321728` | The tangled conversation and setup command.          |
+| `--home-night`         | `#321728` | `#321728` | The tangled conversation and setup prompt.           |
 | `--home-linen`         | `#fbf1d9` | `#fbf1d9` | Light lettering on dark fabric.                      |
 | `--home-thread`        | `#f6ad80` | `#f6ad80` | Stitching and emphasis on the dark panel.            |
 
@@ -67,7 +67,7 @@ Three families, each with one job, loaded from Google Fonts at the top of `home.
   The home page opens with a large question.
   The wordmark sits on a label sewn onto the project folder.
 - **Inter** (400, 500, 600) sets the body, the buttons, and the interface.
-- **JetBrains Mono** (400, 500) sets code and the setup command.
+- **JetBrains Mono** (400, 500) sets code, including the command inside the setup prompt.
 
 Small labels use sentence case.
 The site does not use eyebrows or section kickers above its headings.

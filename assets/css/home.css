@@ -595,6 +595,7 @@ body.no-sidebar .page-navigation { display: none; }
 .home-start p { max-width: 44ch; }
 .home-start h2 { font-size: clamp(2.4rem, 4vw, 3.75rem); }
 .home-start #start-a-project { font-size: 1.025rem; }
+
 .home-copy {
     display: flex;
     flex-wrap: wrap;
@@ -606,10 +607,28 @@ body.no-sidebar .page-navigation { display: none; }
     color: var(--home-linen);
 }
 
-.home-copy code {
-    font: 500 clamp(0.94rem, 1.32vw, 1.09rem)/1.5 var(--home-mono);
-    color: inherit;
+.home-prompt-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font: 500 1.18rem/1.25 var(--home-display);
+}
+
+.home-prompt-label svg { color: var(--home-thread); }
+
+.home-copy p {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0.2rem 0 0;
+    padding-top: 0.85rem;
+    border-top: 1px dashed color-mix(in srgb, var(--home-linen) 35%, transparent);
+    max-width: none;
     user-select: all;
+}
+
+.home-copy code {
+    font: 500 0.94em/1.5 var(--home-mono);
+    color: var(--home-thread);
     padding: 0;
     background: none;
     white-space: normal;
@@ -707,6 +726,8 @@ body.no-sidebar .page-navigation { display: none; }
 
 @media (max-width: 23rem) {
     .home-hero .home-actions { gap: 0.85rem; font-size: 0.92rem; }
+    .home-prompt-label { font-size: 1rem; gap: 0.35rem; }
+    .home-copy button { padding-inline: 0.4rem; font-size: 0.83rem; }
     .home .home-button-primary { padding-inline: 0.9rem; gap: 0.65rem; }
 }
 

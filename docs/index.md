@@ -19,6 +19,7 @@ description: Keep the decisions you make with coding agents in the project, wher
 <h2 id="didnt-we-just-decide-that">“Didn’t we <em>just</em> decide that?”</h2>
 <p>You spend an hour planning a change with your agent. You say “okay, go!” The first question back is one you thought you’d settled. Later, in the diff, you find a decision you wish the agent had asked you about.</p>
 <p>A plan can record every choice you made and still leave you as the only person who knows how to make the next one.</p>
+<p><strong>seams</strong> helps agents tell which decisions you’ve already made and which ones still need you.</p>
 </div>
 </div>
 </section>
@@ -77,8 +78,12 @@ description: Keep the decisions you make with coding agents in the project, wher
 <div class="home-actions"><a class="home-button-primary" href="guide.md">Try it without installing</a><a href="guide/setup.md">Choose a setup</a></div>
 </div>
 <div id="start-a-project">
-<div class="home-copy"><code>npx @grrrck/seams init</code><button type="button" hidden>Copy command</button></div>
-<p>Run this in your project and give the output to your agent. It proposes <a href="guide/decisions.md#where-the-records-live">where to keep decisions</a> before changing files.</p>
+<div class="home-copy" role="group" aria-labelledby="prompt-label">
+<span id="prompt-label" class="home-prompt-label"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5h-7l-5 4v-4.4A5 5 0 0 1 2 13V8a5 5 0 0 1 5-5Z"/><path d="M8 10.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.4"/></svg>Ask your agent</span>
+<p>Run <code>npx @grrrck/seams init</code> to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything.</p>
+<button type="button" hidden>Copy prompt</button>
+</div>
+<p>Your agent proposes <a href="guide/decisions.md#where-the-records-live">where to keep decisions</a> before changing files.</p>
 <a href="guide/skills.md">Browse the skills</a>
 </div>
 </div>

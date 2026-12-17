@@ -19,6 +19,8 @@ Later, in the diff, you find a decision you wish the agent had asked you about.
 
 A plan can record every choice you made and still leave you as the only person who knows how to make the next one.
 
+seams helps agents tell which decisions you’ve already made and which ones still need you.
+
 ## Your project already remembers
 
 A teammate taking over tomorrow would look in a few familiar places.
@@ -77,12 +79,13 @@ What you learn can guide the next design.
 Use seams for planning, implementation, or both.
 Keep your coding agent and tracker.
 
-```sh
-npx @grrrck/seams init
+**Ask your agent**
+
+```text
+Run npx @grrrck/seams init to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything.
 ```
 
-Run this in your project and give the output to your agent.
-It proposes [where to keep decisions](docs/guide/decisions.md#where-the-records-live) before changing files.
+Your agent proposes [where to keep decisions](docs/guide/decisions.md#where-the-records-live) before changing files.
 
 [Try it without installing](docs/guide.md) · [Choose a setup](docs/guide/setup.md) · [Browse the skills](docs/guide/skills.md) · [CLI](docs/cli.md) · [Supporting ideas](docs/supporting-ideas.md)
 
