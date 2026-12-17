@@ -1,91 +1,62 @@
 # seams
 
-Decide what your coding agents build without reviewing every detail of how they’ll build it.
+You want your best model’s help designing an API.
+Do you need it to update every call site?
 
-seams gives you conventions for your project and skills you install in your coding agent.
-You agree on a proposal, your agent turns it into a plan, and you check what it understood before it starts work.
-You keep your tracker and review tools.
+With seams, you spend your time on design.
+Markdown conventions and agent skills turn your decisions into tasks a faster, cheaper model can handle and a reviewer can check.
 
 [Try it on one feature](docs/guide.md) · [Set up seams](docs/guide/setup.md)
 
-## If I say “looks good,” what have I agreed to?
+## When I say “okay, go!” what have I agreed to?
 
-A colleague sent me a plan they’d worked out with several models.
-It made a good case for adding extensions.
-Here are two of its 497 lines.
+**Design.** You’re designing a chat export API.
+Should an extension have access to the whole conversation?
+With a strong model, you work out a proposal: give one built-in extension just the final reply.
+Keep the API private while you try it.
 
-> **96** `turn.text`: the last assistant message's text without known tags; test with a tool call
->
-> **424** Long-term goal: a simple core, with as much as possible built as extensions.
+**Plan.** Before creating tasks, the planning agent checks with you:
 
-## There’s a seam at the semicolon.
+> I’ll build one extension that saves the final reply in a chat as plain text.
+> If it needs earlier messages, I’ll stop and ask.
 
-Everything before it tells extension authors what they can count on.
-Everything after it tells an implementer how to check it.
-I want a say in the API.
-I’m happy to leave the test to the agent.
+**Implement.** A cheaper model can take this task from your tracker:
 
-And line 424? I might want to try one extension without making extensions the default for future work.
+> Save the final reply.
+> Test with two replies and a tool call.
+> Only the last reply should appear in the file.
 
-That’s where the name comes from.
-At each **seam**, where a proposal becomes a plan or a plan becomes code, you decide what carries over.
+If review keeps finding problems, the routing agent can move work to a stronger model.
 
-If I want line 424 to guide future work, I can accept it as a project principle.
-Otherwise the next agent has no reason to treat an old plan as a rule.
+**Review.** An independent review finds the code matches the proposal.
+The tests pass.
+You open the saved reply and can’t tell what question it answers.
+Good thing you tried it before publishing the API.
 
-Here’s how you could split those two lines:
+## Why seams?
 
-- **Proposal:** Should extensions get the final reply with the tags removed?
-- **Plan:** Test the text an extension receives when the assistant calls a tool before replying.
-- **Project principle:** Prefer extensions to adding features to the core.
-  Only adopt this if you want it to guide future work.
+Another agent starts a second extension.
+Was “only the final reply” a shortcut for the first one, or a privacy rule for *every* extension?
 
-## What the agent gives back
-
-Suppose you agree on what `turn.text` means but leave the bigger question open.
-Before creating work items, the planning agent gives you a short **read-back**:
-
-> You’ll be able to try one extension that saves the final reply to a file.
-> I’ll leave existing features in the core and won’t publish an API.
-> If the extension needs access to earlier messages, I’ll stop and ask.
-
-That’s a good time to say, “Wait, I do want other people to write extensions.”
-
-The `seams-propose` skill helps you weigh the options.
-Once you accept a direction, `seams-plan` asks you to check the read-back, then writes the work items in your tracker.
-
-A fresh agent can pick up an item without the chat.
-It can choose where a helper lives.
-If it needs a decision you haven’t made about what an extension can see, it records the question and pauses that part of the work.
-You try the extension before anyone builds a dozen more.
+That’s a seam between one feature and the whole project.
+Keep the shortcut in the proposal.
+Put a privacy rule in the project’s invariants.
+Now each agent knows what you decided without having to ask again.
 
 [Follow the example](docs/guide/work.md) · [See what a fresh agent reads](docs/guide/decisions.md)
 
-## Try it on one feature
+## Keep your workflow
 
-Give your agent a plan you’re about to review and ask:
-
-> Separate the decisions I need to make from the implementation plan.
-> Tell me what I’ll be able to try first, what you’ll leave alone, and when you’ll stop and ask.
-> Don’t start work yet.
-
-The [guide](docs/guide.md) shows how to use the answer.
-For a clear bug fix, just ask for the fix.
-
-## Set up seams
-
-Run this in your project and give the output to your agent:
+Use seams to plan work for your existing process, or give agents ready tasks from your own tracker.
 
 ```sh
 npx @grrrck/seams init
 ```
 
-The command prints setup instructions and offers to install the skills at a terminal.
-Your agent reads the project and asks before changing its files.
-You can keep your own implementation process with `--docs` or bring ready work to `--workflow`.
-The default includes both.
+Give the output to your coding agent.
+It asks before changing project files.
 
-[Setup with or without the CLI](docs/guide/setup.md) · [Skills](docs/guide/skills.md) · [Supporting ideas](docs/supporting-ideas.md)
+[Choose a setup](docs/guide/setup.md) · [Browse the skills](docs/guide/skills.md) · [CLI](docs/cli.md) · [Supporting ideas](docs/supporting-ideas.md)
 
 ## Work on seams itself
 

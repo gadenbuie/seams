@@ -344,22 +344,23 @@ body.toc-disabled .main-content {
     }
 }
 
-/* The reader and the example sit side by side until the excerpts
-   would get narrower than a few words per line. */
+/* The opening and the example share the same reading columns. */
 .home {
     color: var(--home-ink);
     font: 1rem/1.65 var(--home-body);
     overflow-wrap: anywhere;
 }
 
-.home section {
+.home-hero, .home-example, .home section {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 2.5rem clamp(3rem, 6vw, 6rem);
-    padding: clamp(2.25rem, 5vw, 4.5rem) 0;
-    border-bottom: 1px dashed var(--home-border-strong);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 1.5rem clamp(2rem, 5vw, 5rem);
+    padding: clamp(2rem, 4vw, 3.5rem) 0;
     scroll-margin-top: calc(var(--menubar-h) + 1rem);
 }
+
+.home-hero, .home-start { align-items: center; }
+.home section { border-top: 1px dashed var(--home-border-strong); }
 
 .home h2 {
     margin: 0;
@@ -392,18 +393,17 @@ body.toc-disabled .main-content {
 
 .home a:focus-visible,
 .home button:focus-visible,
-.home-plan input:focus-visible + label {
+.home-flow input:focus-visible + label {
     outline: 2px solid var(--home-accent);
     outline-offset: 3px;
 }
 
 .home .home-lede {
-    margin-top: 1.6rem;
-    font: 500 clamp(1.45rem, 2.2vw, 1.85rem)/1.32 var(--home-display);
+    font: 500 clamp(1.5rem, 2.5vw, 2rem)/1.2 var(--home-display);
     text-wrap: balance;
 }
 
-.home-actions, .home nav {
+.home-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 1rem 1.6rem;
@@ -438,22 +438,61 @@ body.toc-disabled .main-content {
     opacity: 0.7;
 }
 
-/* The two readings share one sheet. Native radio controls keep both
-   readings available to the keyboard and work without scripting. */
-.home-plan {
+/* One seam runs between the two areas of responsibility. The labels
+   stay in HTML so they can wrap independently of the drawing. */
+.home-flow {
     position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     min-inline-size: 0;
     padding: 0;
-    margin: 1.6rem 0 0.75rem;
+    margin: 0;
     border: 0;
-    background: var(--home-surface);
-    box-shadow: 0 2px 6px color-mix(in srgb, var(--home-ink) 10%, transparent),
-        4px 6px var(--home-surface), 4px 7px var(--home-border-strong),
-        8px 12px var(--home-surface), 8px 13px var(--home-border-strong);
-    font-size: 0;
 }
 
-.home-plan input, .home-plan legend {
+.home-division {
+    position: relative;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 6rem;
+    align-items: center;
+    text-align: center;
+    font: 600 clamp(0.9rem, 1.6vw, 1.1rem)/1.3 var(--home-body);
+    color: var(--home-accent-strong);
+}
+
+.home-division span {
+    position: relative;
+    z-index: 1;
+    padding: 1.4rem 15%;
+    text-wrap: balance;
+    transform: translateY(-8%);
+}
+
+.home-division span + span {
+    color: var(--home-plum);
+    transform: translateY(8%);
+}
+
+.home-division svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.home-intent { fill: color-mix(in srgb, var(--home-accent) 12%, var(--home-paper)); }
+.home-work { fill: color-mix(in srgb, var(--home-plum) 13%, var(--home-paper)); }
+.home-handoff {
+    fill: none;
+    stroke: var(--home-muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 7 5;
+}
+
+.home-flow input, .home-flow legend {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -461,78 +500,41 @@ body.toc-disabled .main-content {
     overflow: hidden;
 }
 
-.home-plan label {
-    display: inline-block;
-    width: 50%;
-    box-sizing: border-box;
-    text-align: center;
-    padding: 0.78rem 0.25rem;
+.home-flow label {
+    padding: 0.85rem 0;
     cursor: pointer;
+    text-align: center;
     color: var(--home-muted);
-    background: color-mix(in srgb, var(--home-border) 40%, var(--home-surface));
-    font: 600 0.94rem/1.4 var(--home-body);
+    font: 600 clamp(0.92rem, 2vw, 1.42rem)/1.3 var(--home-display);
+    border-bottom: 1px solid var(--home-border-strong);
 }
 
-.home-plan label:hover { color: var(--home-ink); }
-
-.home-plan input:checked + label {
-    color: var(--home-accent);
+.home-flow label:hover { color: var(--home-ink); background: var(--home-surface); }
+.home-flow input:checked + label {
+    color: var(--home-ink);
     background: var(--home-surface);
-    box-shadow: inset 0 3px var(--home-accent);
+    border-bottom: 3px solid currentColor;
 }
 
-.home-lines {
-    padding: 0.35rem 1.4rem;
-    font: 0.965rem/1.55 var(--home-body);
+.home-example {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    visibility: hidden;
 }
 
-#original:checked ~ .home-lines:last-child,
-#split:checked + label + .home-lines { display: none; }
+#stage-design:checked ~ #design-example,
+#stage-plan:checked ~ #plan-example,
+#stage-implement:checked ~ #implement-example,
+#stage-review:checked ~ #review-example { visibility: visible; }
 
-.home-lines p {
-    display: grid;
-    grid-template-columns: 3ch 1fr;
-    gap: 1.25rem;
-    margin: 0;
-    padding: 1rem 0;
-}
-
-.home-lines p + p { border-top: 1px dashed var(--home-border-strong); }
-
-.home-lines p > :first-child {
-    color: var(--home-muted);
-    font: 0.875rem/1.75 var(--home-mono);
-    text-align: right;
-}
-
-.home-lines samp { font: 0.94rem/1.7 var(--home-mono); }
-.home-lines strong { color: var(--home-plum); }
-
-.home-lines mark {
-    color: var(--home-accent-strong);
-    background: color-mix(in srgb, var(--home-accent) 16%, var(--home-surface));
-    padding: 0 0.16em;
-    font-size: 1.3em;
-    line-height: 1;
-    font-weight: 600;
-}
-
-.home .home-join h2 {
-    font-size: clamp(2.45rem, 4.6vw, 3.7rem);
-    line-height: 1.04;
-}
-
-.home-return blockquote {
-    margin: 1.35rem 0;
-    padding: 1.2rem 0;
+.home-example blockquote {
     background: none;
-    color: var(--home-plum);
-    font: italic 500 1.32rem/1.45 var(--home-display);
+    padding: 0;
+    margin: 0.75rem 0 0;
     border: 0;
-    border-block: 2px dashed var(--home-stitch);
+    color: var(--home-plum);
+    font: italic 500 1.28rem/1.42 var(--home-display);
 }
-
-.home-return > div:last-child { align-self: center; }
 
 .home-copy {
     display: flex;
@@ -567,20 +569,23 @@ body.toc-disabled .main-content {
 .home-copy button:hover { border-color: currentColor; }
 
 @media (max-width: 56rem) {
-    .home section {
+    .home { max-width: 40rem; margin: auto; }
+    .home-hero, .home-example, .home section {
         grid-template-columns: minmax(0, 1fr);
-        max-width: 40rem;
-        margin: auto;
+        gap: 1rem;
     }
-    .home nav { max-width: 40rem; margin-inline: auto; }
-    .home .home-join, .home .home-return { gap: 1rem; }
+    .home-flow { grid-template-columns: 1fr 0.8fr 1.45fr 1fr; }
+    .home-flow label { font-family: var(--home-body); }
+    .home-example { grid-template-rows: auto 1fr; }
 }
 
 @media (max-width: 40rem) {
     .content-area { padding: 0 1.1rem 2.5rem !important; }
-    .home-lines { padding-inline: 0.85rem; }
-    .home-lines p { gap: 0.75rem; }
-    .home-plan { margin-right: 0.5rem; }
+    .home-flow label { font-size: clamp(0.78rem, 3.6vw, 0.92rem); }
+    .home-division span { padding-inline: 8%; }
+    .home .home-wordmark { font-size: 4rem; }
+    .home-actions { gap: 0.75rem 1rem; font-size: 0.9rem; }
+    .home .home-button-primary { padding-inline: 0.9rem; }
 }
 
 /* ---------------------------------------------------------------------------

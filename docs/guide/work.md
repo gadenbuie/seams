@@ -79,9 +79,48 @@ Here’s an excerpt from a possible work item:
 > Verify that the existing export still includes the whole conversation.
 > Update the export help with both choices.
 
-Notice where the two halves of [line 96](../index.md) ended up.
-You decided what an extension receives in the proposal.
-The work item tells an agent how to test that decision.
+### Why separate the proposal from the plan?
+
+A colleague once sent me a thoughtful plan they’d worked out with several models.
+On line 96 of 497, a single checkbox said:
+
+> `turn.text`: the last assistant message's text without known tags; test with a tool call
+
+There’s a seam at the semicolon.
+Everything before it tells extension authors what they can count on.
+Everything after it tells an implementer how to check it.
+I want a say in the API.
+I’m happy to leave the test to the agent.
+
+Line 424 raised a different question:
+
+> Long-term goal: a simple core, with as much as possible built as extensions.
+
+I could want one extension without wanting that to be the rule for the whole project.
+That’s why [standing decisions live apart from individual plans](decisions.md).
+
+## Choose where to spend your tokens
+
+A strong model can help you reason through what an extension should be allowed to read.
+Once you’ve settled that, how many more times do you want to pay a model to think it through?
+
+The planner recommends a model tier for each task.
+The routing agent matches those tiers to models your tools support.
+For example:
+
+- **Low:** Given sample conversations and the expected files, implement the text exporter and test that the files match.
+- **Medium:** Find where the app handles a failed export and fit the new exporter into that path.
+  The behavior is settled, but the agent has to work out how the existing code handles it.
+- **High:** Review a plan for opening the API to other developers.
+  Which parts of the conversation would each design expose?
+
+The point of a more detailed task is to leave less for the next agent to infer.
+If the planner can settle a question once for several tasks, a cheaper model may be enough for each one.
+For a single obvious fix, writing a plan could cost more than doing the work.
+
+Review is part of that cost too.
+If the cheaper model’s changes keep coming back for fixes, the routing agent can move more work to a stronger model.
+Even if you only use one model, the scope and checks still tell a fresh session what you meant.
 
 ## Let agents do the work
 
@@ -89,6 +128,10 @@ One agent can take a ready item with `seams-work`.
 For several items, give `/seams-route` the parent item’s tracker reference.
 The routing agent assigns independent work to agents in separate working copies, gets each change reviewed, and brings the changes together one at a time on an integration branch.
 You decide when to merge the result.
+
+Suppose you later decide to add several similar exporters.
+Have one agent finish the first and get it reviewed before other agents copy the pattern.
+Independent tasks can then run in parallel without repeating the first mistake across every format.
 
 The tracker holds progress, decisions, open questions, and evidence for each item.
 A new agent can resume from the tracker, repository files, and commits.

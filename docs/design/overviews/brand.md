@@ -32,19 +32,19 @@ Every other rule in the file reads the tokens, so a new palette is a matter of r
 | Token                  | Light     | Dark      | Meaning                                              |
 | :--------------------- | :-------- | :-------- | :--------------------------------------------------- |
 | `--home-paper`         | `#fafaf9` | `#1a1516` | The canvas. A warm off-white, and a warm near-black. |
-| `--home-surface`       | `#ffffff` | `#241c1d` | The plan excerpt, article cards, and the menubar.    |
+| `--home-surface`       | `#ffffff` | `#241c1d` | The selected stage, article cards, and the menubar.  |
 | `--home-ink`           | `#2a1a24` | `#ece5dc` | Text. A dark plum-brown, never pure black.           |
 | `--home-muted`         | `#6d5e66` | `#a89b93` | Secondary text.                                      |
 | `--home-border`        | `#e7ddd2` | `#372e2b` | Hairlines and quiet seams.                           |
 | `--home-border-strong` | `#cfc0b1` | `#4e423d` | Borders around examples and between sections.        |
 | `--home-accent`        | `#b7410e` | `#e5794e` | Rust. A decision only the operator can make.         |
 | `--home-accent-strong` | `#8f300a` | `#f2946e` | Hover and pressed state of the accent.               |
-| `--home-stitch`        | `#9ebc9f` | `#6f8a70` | Sage thread. Diagrams and the read-back.             |
+| `--home-stitch`        | `#9ebc9f` | `#6f8a70` | Sage thread in Mermaid diagrams.                     |
 | `--home-plum`          | `#66225c` | `#c993b8` | The agent’s reply and informational callouts.        |
 
 The accent carries one meaning.
 Rust marks the operator’s part in the work.
-On the home page it draws attention to the question about approval, the semicolon that divides a decision from a test, and the invitation to try a feature.
+On the home page it marks the work you do with a strong model, the question about approval, and the invitation to try a feature.
 
 Dark mode is a re-lit version of the same palette, not an inversion.
 The paper stays warm, the accent and plum lighten so they keep their contrast, and sage deepens.
@@ -62,7 +62,7 @@ Three families, each with one job, loaded from Google Fonts at the top of `home.
   Headings use weight 600 and a slight negative letter spacing of `-0.01em`.
   The wordmark runs at `clamp(4.2rem, 11vw, 7.5rem)` with `-0.03em`.
 - **Inter** (400, 500, 600) sets the body, the buttons, and the interface.
-- **JetBrains Mono** (400, 500) sets code, the setup command, the original plan excerpts, and their line numbers.
+- **JetBrains Mono** (400, 500) sets code and the setup command.
 
 Small labels use sentence case.
 The site does not use eyebrows or section kickers above its headings.
@@ -76,7 +76,7 @@ It appears in a small set of places, and each one means "a join":
   The path runs 216 units before the word and the box clips it, so fresh stitches enter from the left as the pattern slides right.
 - **On the main action.** An inset seam appears on hover and keyboard focus.
 - **Between sections.** The home page draws dashed borders between sections in place of rules under headings.
-  Sage stitches set the example read-back apart from the surrounding text.
+- **In the work diagram.** A curved seam separates the work you do with a strong model from the work you give to other agents.
 - **In the favicon and the titlebar mark.** The lowercase Fraunces `s`, tilted a few degrees counter clockwise, on a dark square hemmed in a gradient stitch that runs from light to deep rust.
   The stitching stops short of the bottom right corner, like a seam left open to be finished.
   The titlebar copy of the mark reverses its palette in each theme, and `home-layout.js` inlines it.
@@ -86,10 +86,10 @@ If it needs emphasis, use the accent, and only when a person has to act.
 
 ## Other surfaces
 
-- **The plan excerpt** presents two readings of the same lines on a stack of paper.
-  The original uses monospace.
-  The second view keeps the line numbers so readers can see where the decisions and the test went.
-  Native radio buttons in `docs/index.md` switch views through CSS without a script.
+- **The work diagram** shows how responsibility shifts from design through review.
+  Rust marks your part and plum marks the work agents take on.
+  The curve illustrates the change in emphasis, not a measured cost or time allocation.
+  Native radio buttons in `docs/index.md` let readers follow one example through four stages without a script.
 - **Mermaid diagrams** are recolored by CSS overrides on the rendered SVG, because the renderer paints its own rainbow by node.
   Nodes sit in a soft sage wash with sage strokes, and the edges run in a sage stitch color.
   The overrides use `!important` because the renderer's own scoped rules would otherwise win.
@@ -112,12 +112,12 @@ The only animation that repeats forever is the one the reader asks for by hoveri
 
 The home page scopes its layout rules under `body.no-sidebar`, which `home-layout.js` sets on load and on docmd's client-side navigation.
 That script also hides the sidebar, the page header, the table of contents, and the breadcrumbs on the home page, because the menubar already carries the site name and the page has its own call to action.
-At 56rem the home page becomes a single column, and at 40rem the margins around the plan narrow.
+At 56rem the home page text becomes a single column while the four stages stay together in one row.
 The menubar sits on `--home-surface`, one step above the paper, in both themes.
 At 768px and below, the five navigation links move to a second row so the search and theme controls stay in reach.
 
 The home page sets the opening sentence and the example read-back in Fraunces.
-The heading about the semicolon is larger than the other section headings because it explains the name.
+The selected stage uses a solid underline so the choice remains clear without color.
 
 ## Cautions
 
