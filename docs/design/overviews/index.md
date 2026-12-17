@@ -42,7 +42,7 @@ Only the operator can judge whether that design is what they want.
 Canon records the accepted direction, and proposals, plans, and work items record the execution history.
 Overviews explain the current system to maintainers, while user documentation explains how to use the software.
 Code, tests, and runtime evidence establish reality.
-The [guide](../../guide.md#canon-memory-and-reality) explains the wider information model, including why memory has many homes and needs deliberate maintenance.
+The [guide](../../guide/decisions.md#canon-memory-and-reality) explains the wider information model, including why memory has many homes and needs deliberate maintenance.
 
 ## Create an overview when the design is hard to recover
 
@@ -202,7 +202,7 @@ It owns that moment only; it is not a general documentation or memory skill, and
 The common agent procedure is owned by the `seams-quickstart` skill and lives in [`seams-quickstart/references/documentation.md`](../../../skills/seams-quickstart/references/documentation.md), and the other skills point to it rather than maintaining separate versions.
 
 The three groups separate documentation and planning from the implementation workflow while keeping the foundation shared.
-The [guide](../../guide.md#the-boundary-between-documentation-and-implementation) owns the adoption choices and process hand-offs.
+The [guide](../../guide/setup.md) owns the adoption choices and process hand-offs.
 This table records how each skill supports overview maintenance within that structure.
 
 | Group                      | Skill                                                           | Support for design overviews                                                                                                                                                                                                                                                            |

@@ -24,28 +24,6 @@
     --home-stitch: #9ebc9f;
     --home-plum: #66225c;
 
-    /* The repo tree reads as a terminal window whose content sits on
-       white: the title bar carries the tint, the body stays clean, and
-       the caption sits between them. Dark mode keeps the same hierarchy
-       one step deeper. */
-    --home-terminal-bg: #ffffff;
-    --home-terminal-border: #d8c8ba;
-    --home-terminal-bar: #f0e8dd;
-    --home-terminal-caption-bg: #f8f4ee;
-    --home-terminal-text: #43303a;
-    --home-terminal-muted: #6d5e66;
-    --home-terminal-caption: #5d4e57;
-    --home-terminal-accent: #8f300a;
-    --home-terminal-dot-rust: #b7410e;
-    --home-terminal-dot-sage: #6f8a70;
-    --home-terminal-dot-plum: #66225c;
-    --home-terminal-shadow: rgba(42, 26, 36, 0.18);
-
-    /* The quilt patches label themselves in a very dark shade of their
-       own fabric; dark mode flips to a light shade of the same hue. */
-    --home-patch-rust: #5f2a12;
-    --home-patch-sage: #3c4c3d;
-    --home-patch-plum: #3a1a34;
     --home-display: "Fraunces", "Iowan Old Style", Georgia, serif;
     --home-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --home-mono: "JetBrains Mono", SFMono-Regular, Consolas, Menlo, monospace;
@@ -95,19 +73,6 @@
     --home-stitch: #6f8a70;
     --home-plum: #c993b8;
 
-    --home-terminal-bg: #241c1d;
-    --home-terminal-border: #3d2d33;
-    --home-terminal-bar: #1a1315;
-    --home-terminal-caption-bg: #1f1819;
-    --home-terminal-text: #ece2d9;
-    --home-terminal-muted: #a8979f;
-    --home-terminal-caption: #d3c6c3;
-    --home-terminal-accent: #e5794e;
-    --home-terminal-shadow: rgba(0, 0, 0, 0.55);
-
-    --home-patch-rust: #f0a583;
-    --home-patch-sage: #9db8a0;
-    --home-patch-plum: #cfa0c4;
     --bg-color: var(--home-paper);
     --header-bg: rgba(26, 21, 22, 0.85);
     --header-border: var(--home-border);
@@ -226,6 +191,46 @@ html[data-theme="dark"] {
     stop-color: var(--mark-stitch-to);
 }
 
+/* docmd makes this bar sticky on phones but reserves the fixed bar’s
+   space and keeps both sets of links on a single, overflowing line. */
+@media (max-width: 768px) {
+    body.has-menubar-top {
+        padding-top: 0;
+        --menubar-h: 5rem;
+    }
+
+    .menubar-inner {
+        display: grid;
+        grid-template-columns: repeat(5, auto);
+        grid-template-rows: 1fr 1fr;
+        gap: 0;
+        padding-inline: 0.5rem;
+    }
+
+    .menubar-left, .menubar-right { display: contents; }
+    .menubar-brand { grid-column: 1 / 3; justify-self: start; }
+    .menubar-brand-text { display: inline; }
+    .menubar-options {
+        grid-area: 1 / 3 / 2 / -1;
+        justify-self: end;
+        border: 0;
+        margin: 0;
+        padding: 0;
+    }
+    .menubar-link {
+        grid-row: 2;
+        justify-content: center;
+        padding: 0.6rem 0.2rem;
+    }
+    .home #start-a-project, .home section, .content-area a[id] {
+        scroll-margin-top: 6rem;
+    }
+    .content-area pre code:is(.language-text, .language-sh) {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+}
+
 /* Hide the sidebar on the home page. */
 body.no-sidebar .sidebar {
     display: none;
@@ -261,88 +266,11 @@ body.toc-disabled .main-content {
     max-width: 46rem;
 }
 
-/* ---------------------------------------------------------------------------
-   Shared pieces
-   --------------------------------------------------------------------------- */
-
-.home {
-    color: var(--home-ink);
-    font-size: 1rem;
-    line-height: 1.6;
-}
-
-/* docmd underlines headings; the home page uses its own hairlines. */
-.home h2 {
-    border-bottom: none;
-    padding-bottom: 0;
-}
-
 /* docmd prints the contents heading in uppercase; the site keeps its
    labels in sentence case. */
 .toc-sidebar .toc-title {
     text-transform: none;
     letter-spacing: normal;
-}
-
-/* A seam between sections: quiet, dashed, and aligned with the text column. */
-.home .home-section {
-    border-top: 1px dashed var(--home-border);
-    padding-top: 3.5rem;
-    margin-top: 3.5rem;
-}
-
-.home-section-head {
-    max-width: 46rem;
-}
-
-.home-section-head h2 {
-    font-family: var(--home-display);
-    font-size: clamp(1.55rem, 3vw, 2.1rem);
-    font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
-    margin: 0 0 1.1rem;
-    color: var(--home-ink);
-}
-
-.home-section-intro {
-    color: var(--home-muted);
-    font-size: 1.02rem;
-    margin: 0;
-}
-
-.home-footnote {
-    color: var(--home-muted);
-    font-size: 0.86rem;
-    max-width: 46rem;
-    margin: 1.4rem 0 0;
-}
-
-.home code {
-    font-family: var(--home-mono);
-    font-size: 0.86em;
-    background: var(--code-bg);
-    border-radius: 5px;
-    padding: 0.1em 0.4em;
-}
-
-/* ---------------------------------------------------------------------------
-   Hero
-   --------------------------------------------------------------------------- */
-
-.home-hero {
-    padding: clamp(3.5rem, 9vh, 6rem) 0 4rem;
-}
-
-.home-hero-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-    gap: 3.5rem;
-    align-items: start;
-}
-
-.home-hero-text .home-notline {
-    display: block;
 }
 
 .home-wordmark {
@@ -416,1036 +344,243 @@ body.toc-disabled .main-content {
     }
 }
 
-.home-lede {
-    font-size: clamp(1.1rem, 2vw, 1.3rem);
-    line-height: 1.55;
-    max-width: 40rem;
+/* The reader and the example sit side by side until the excerpts
+   would get narrower than a few words per line. */
+.home {
     color: var(--home-ink);
-    margin: 1.6rem 0 0;
+    font: 1rem/1.65 var(--home-body);
+    overflow-wrap: anywhere;
+}
+
+.home section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 2.5rem clamp(3rem, 6vw, 6rem);
+    padding: clamp(2.25rem, 5vw, 4.5rem) 0;
+    border-bottom: 1px dashed var(--home-border-strong);
+    scroll-margin-top: calc(var(--menubar-h) + 1rem);
+}
+
+.home h2 {
+    margin: 0;
+    padding: 0;
+    color: var(--home-ink);
+    font: 600 clamp(1.8rem, 3vw, 2.35rem)/1.14 var(--home-display);
     text-wrap: balance;
+}
+
+.home h2 em {
+    color: var(--home-accent);
+    font-weight: 500;
+}
+
+.home p {
+    font-size: inherit;
+    line-height: inherit;
+    margin: 1rem 0 0;
     text-wrap: pretty;
 }
 
-.home-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 2rem;
-}
-
-/* Both hero buttons share one box, so they read as a pair. Each carries
-   a seam inset from its edge, like stitching on a patch. The seam fades
-   in on hover or keyboard focus, and while the button is pressed its
-   stitches run along the edge. The install button keeps no border of
-   its own; its seam is its edge. home-layout.js injects the seam SVG. */
-.home-button-primary {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    height: 2.75rem;
-    padding: 0 1.25rem;
-    background: var(--home-accent);
-    color: #fdfbf4;
-    font-weight: 600;
-    font-size: 0.95rem;
-    text-decoration: none;
-    border: 1px solid transparent;
-    border-radius: 8px;
-}
-
-.home-button-primary:hover {
-    background: var(--home-accent-strong);
-    color: #ffffff;
-}
-
-html[data-theme="dark"] .home-button-primary,
-html[data-theme="dark"] .home-button-primary:hover {
-    color: #171717;
-}
-
-.home-seam {
-    position: absolute;
-    inset: 5px;
-    width: calc(100% - 10px);
-    height: calc(100% - 10px);
-    overflow: visible;
-    pointer-events: none;
-}
-
-.home-seam rect {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1;
-    stroke-dasharray: 4 3;
-    opacity: 0;
-    transition: opacity 180ms ease-out;
-}
-
-.home-button-primary:hover .home-seam rect,
-.home-button-primary:focus-visible .home-seam rect,
-.home-install:hover .home-seam rect,
-.home-install:focus-visible .home-seam rect {
-    opacity: 0.65;
-}
-
-.home-button-primary:active .home-seam rect,
-.home-install:active .home-seam rect {
-    opacity: 0.9;
-}
-
-/* The stitches run while the button is pressed, like a seam being sewn. */
-@media (prefers-reduced-motion: no-preference) {
-    .home-button-primary:active .home-seam rect,
-    .home-install:active .home-seam rect {
-        animation: home-seam-run 600ms linear infinite;
-    }
-}
-
-@keyframes home-seam-run {
-    to { stroke-dashoffset: -14; }
-}
-
-.home-install {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    height: 2.75rem;
-    gap: 0.7rem;
-    font: inherit;
-    background: var(--home-surface);
-    color: var(--home-ink);
-    border: none;
-    appearance: none;
-    /* A hairline outside the box, so the borderless button keeps an
-       edge against the paper without doubling with its seam. */
-    outline: 1px solid var(--home-border);
-    border-radius: 8px;
-    padding: 0 1.25rem;
-    cursor: pointer;
-}
-
-.home-install:hover {
-    background: color-mix(in srgb, var(--home-ink) 3%, var(--home-surface));
-}
-
-.home-install code {
-    background: none;
-    padding: 0;
-    font-size: 0.88rem;
-}
-
-.home-install-hint {
-    font-family: var(--home-mono);
-    font-size: 0.7rem;
-    color: var(--home-muted);
-}
-
-.home-install-hint.is-copied {
-    color: var(--home-accent);
-}
-
-/* The two tiny marks below the buttons: the repository and the package.
-   They get their own quiet row so the buttons stay alone on theirs.
-   Both marks ship filled, in the muted role, and darken on hover, like
-   the links they replaced. */
-.home-ext-row {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    margin: 0.5rem 0 0 -0.375rem;
-}
-
-.home-ext {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.375rem;
-    color: var(--home-muted);
-    border-radius: 8px;
-}
-
-.home-ext:hover {
-    color: var(--home-ink);
-}
-
-.home-ext-icon {
-    width: 1rem;
-    height: 1rem;
-}
-
-.home-notline {
-    color: var(--home-muted);
-    font-size: 0.92rem;
-    max-width: 44rem;
-    margin: 2.2rem 0 0;
-    padding-top: 1.1rem;
-    border-top: 1px dashed var(--home-stitch);
-    display: inline-block;
-}
-
-/* ---------------------------------------------------------------------------
-   The annotated repo tree
-   --------------------------------------------------------------------------- */
-
-.home-tree {
-    margin: 0.6rem 0 0;
-    background: var(--home-terminal-bg);
-    border: 1px solid var(--home-terminal-border);
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 16px 32px -20px var(--home-terminal-shadow);
-}
-
-.home-tree-title {
-    position: relative;
-    font-family: var(--home-mono);
-    font-size: 0.78rem;
-    color: var(--home-terminal-muted);
-    margin: 0;
-    padding: 0.65rem 1.2rem;
-    background: var(--home-terminal-bar);
-    border-bottom: 1px solid var(--home-terminal-border);
-    text-align: center;
-}
-
-/* The window buttons are three dots drawn from the palette: the accent,
-   the stitch green, and the plum. One element carries all three through
-   its box shadows, so the markup stays untouched. */
-.home-tree-title::before {
-    content: "";
-    position: absolute;
-    left: 1.2rem;
-    top: 50%;
-    width: 9px;
-    height: 9px;
-    margin-top: -4.5px;
-    border-radius: 50%;
-    background: var(--home-terminal-dot-rust);
-    box-shadow: 15px 0 0 var(--home-terminal-dot-sage), 30px 0 0 var(--home-terminal-dot-plum);
-}
-
-.home-tree-title code {
-    background: none;
-    padding: 0;
-}
-
-.home-tree-body {
-    padding: 1.1rem 1.2rem 1.2rem;
-    font-family: var(--home-mono);
-    font-size: 0.82rem;
-    color: var(--home-terminal-text);
-}
-
-.home-tree-line {
-    display: flex;
-    align-items: baseline;
-    gap: 0.25rem;
-    margin: 0;
-    line-height: 2.05;
-    white-space: pre;
-    transition: opacity 0.25s ease-out;
-}
-
-/* Pointing at the tree dims the other lines and brings the hovered
-   line up to the page's own ink, notes included. */
-.home-tree-body:hover .home-tree-line:not(:hover) {
-    opacity: 0.4;
-}
-
-.home-tree-line:hover,
-.home-tree-line:hover i,
-.home-tree-line:hover .home-tree-branch,
-.home-tree-line:hover .home-tree-note {
-    color: var(--home-ink);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .home-tree-line {
-        transition: none;
-    }
-}
-
-.home-tree-branch {
-    color: var(--home-terminal-muted);
-}
-
-.home-tree-line i {
-    font-style: normal;
-    font-weight: 500;
-    color: var(--home-terminal-text);
-}
-
-.home-tree-note {
-    font-family: var(--home-body);
-    font-size: 0.8rem;
-    color: var(--home-terminal-muted);
-    margin-left: auto;
-    padding-left: 1.5rem;
-    white-space: normal;
-    text-align: right;
-}
-
-.home-tree-canon .home-tree-note,
-.home-tree-canon .home-tree-note b {
-    color: var(--home-terminal-accent);
-}
-
-/* The caption reads as a comment on the file it describes. docmd's own
-   figcaption rule is more specific, so the selector matches its weight. */
-main .home-tree-caption {
-    font-family: var(--home-mono);
-    font-style: normal;
-    font-size: 0.78rem;
-    line-height: 1.65;
-    color: var(--home-terminal-caption);
-    background: var(--home-terminal-caption-bg);
-    padding: 0.9rem 1.2rem;
-    border-top: 1px solid var(--home-terminal-border);
-    text-wrap: balance;
-}
-
-/* Selection inside the terminal follows the window, not the page. */
-.home-tree ::selection {
-    background: color-mix(in srgb, var(--home-terminal-accent) 35%, transparent);
-}
-
-/* ---------------------------------------------------------------------------
-   The model: canon, memory, reality
-   --------------------------------------------------------------------------- */
-
-.home-perm {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 2rem;
-    max-width: 56rem;
-}
-
-.home-perm thead th {
-    font-family: var(--home-mono);
-    font-size: 0.68rem;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: var(--home-muted);
-    text-align: left;
-    padding: 0.6rem 1rem 0.6rem 0;
-    border-bottom: 1px dashed var(--home-border-strong);
-}
-
-.home-perm td {
-    padding: 0.9rem 1rem 0.9rem 0;
-    border-bottom: 1px dashed var(--home-border);
-    font-size: 0.92rem;
-    vertical-align: middle;
-}
-
-.home-perm-kind {
-    font-family: var(--home-display);
-    font-size: 1.15rem;
-    font-weight: 600;
-    text-align: left;
-    vertical-align: middle;
-    padding: 0.9rem 1rem 0.9rem 0;
-    border-bottom: 1px solid var(--home-border);
-    color: var(--home-ink);
-    background: none;
-}
-
-.home-perm-where {
-    font-family: var(--home-mono);
-    font-size: 0.78rem;
-    color: var(--home-muted);
-    white-space: nowrap;
-}
-
-/* docmd tints hovered table rows; this table reads as a record of what
-   each kind of information is, not a list of links, so the hover stays
-   off. */
-.home .home-perm tr:hover td {
-    background: none;
-}
-
-/* ---------------------------------------------------------------------------
-   Proof: a real record from this repository
-   --------------------------------------------------------------------------- */
-
-.home-excerpt {
-    margin: 2.5rem 0 0;
-    max-width: 44rem;
-    border: 1px dashed var(--home-border-strong);
-    border-radius: 10px;
-    background: var(--home-surface);
-    /* No overflow clipping here: it would become the containing block
-       for the sticky hide bar and keep it from reaching the viewport
-       edge. The corners it would clip are rounded explicitly below. */
-}
-
-.home-excerpt-path {
-    font-family: var(--home-mono);
-    font-size: 0.78rem;
-    color: var(--home-muted);
-    margin: 0;
-    padding: 0.75rem 1.3rem;
-    border-bottom: 1px dashed var(--home-border);
-}
-
-.home-excerpt-path code {
-    background: none;
-    padding: 0;
-}
-
-.home-excerpt-body {
-    padding: 1.2rem 1.3rem 1.4rem;
-}
-
-.home-excerpt-frontmatter {
-    margin: 0;
-    font-family: var(--home-mono);
-    font-size: 0.8rem;
-    line-height: 1.7;
-    color: var(--home-muted);
-    background: none;
-    border: none;
-    padding: 0;
-    overflow-x: auto;
-}
-
-.home-excerpt-frontmatter code {
-    background: none;
-    padding: 0;
-    color: inherit;
-    font-size: inherit;
-}
-
-.home-excerpt-caption {
-    border-radius: 0 0 9px 9px;
-    font-size: 0.86rem;
-    color: var(--home-muted);
-    padding: 0.9rem 1.3rem;
-    border-top: 1px dashed var(--home-stitch);
-}
-
-/* The full proposal opens in two states. Collapsed, the summary shows
-   in the preview and its last lines fade out before the motivation
-   section begins; one button reveals the whole document. While it is
-   open, a sticky bar holds the bottom of the card at the viewport edge,
-   so closing never needs a scroll back. The collapsed state lives on
-   the card, since the bar and the actions sit outside the reveal
-   itself. The preview height is measured by home-layout.js. */
-.home-excerpt[data-collapsed] .home-excerpt-doc {
-    overflow: hidden;
-    max-height: var(--home-preview-h, 15rem);
-    -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 4.5rem), transparent);
-    mask-image: linear-gradient(to bottom, black calc(100% - 4.5rem), transparent);
-}
-
-.home-excerpt[data-collapsed] .home-excerpt-hidebar {
-    display: none;
-}
-
-.home-excerpt:not([data-collapsed]) .home-excerpt-actions {
-    display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .home-excerpt:not([data-collapsed]) .home-excerpt-rest {
-        animation: home-reveal 0.4s ease-out;
-    }
-}
-
-@keyframes home-reveal {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-.home-excerpt-toggle,
-.home-excerpt-hide {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-family: var(--home-mono);
-    font-size: 0.8rem;
-    color: var(--home-accent);
-    background: none;
-    border: none;
-    padding: 0.3rem 0.5rem;
-    cursor: pointer;
-}
-
-.home-excerpt-toggle:hover,
-.home-excerpt-hide:hover {
-    color: var(--home-accent-strong);
-}
-
-.home-excerpt-toggle:focus-visible,
-.home-excerpt-hide:focus-visible {
-    outline: 2px solid var(--home-accent);
-    outline-offset: 3px;
-    border-radius: 4px;
-}
-
-.home-excerpt-toggle::after,
-.home-excerpt-hide::after {
-    content: "";
-    width: 7px;
-    height: 7px;
-    margin-top: -3px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-}
-
-.home-excerpt-toggle::after {
-    transform: rotate(45deg);
-}
-
-.home-excerpt-hide::after {
-    transform: rotate(225deg);
-}
-
-.home-excerpt-actions {
-    display: flex;
-    justify-content: center;
-    margin-top: 0.4rem;
-}
-
-.home-excerpt-hidebar {
-    position: sticky;
-    bottom: 0;
-    display: flex;
-    justify-content: center;
-    margin: 0.4rem -1.3rem -1.4rem;
-    padding: 0.55rem 1.3rem;
-    background: var(--home-surface);
-    border-top: 1px dashed var(--home-border);
-}
-
-.home-excerpt-doc {
-    position: relative;
-    margin-top: 1.4rem;
-    padding-top: 1.5rem;
-    border-top: 1px dashed var(--home-border);
-    font-size: 0.94rem;
-}
-
-.home-excerpt-doc h3,
-.home-excerpt-doc h4 {
-    font-family: var(--home-display);
-    font-weight: 600;
-    border-bottom: none;
-    padding-bottom: 0;
-    color: var(--home-ink);
-}
-
-.home-excerpt-doc h3 {
-    font-size: 1.15rem;
-    margin: 2rem 0 0.7rem;
-}
-
-.home-excerpt-doc h4 {
-    font-size: 1rem;
-    margin: 1.6rem 0 0.5rem;
-}
-
-.home-excerpt-doc > :first-child {
+.home p:first-child {
     margin-top: 0;
 }
 
-.home-excerpt-doc p {
-    margin: 0 0 0.9rem;
+.home a {
+    text-underline-offset: 0.2em;
+    text-decoration: underline;
 }
 
-.home-excerpt-doc ul,
-.home-excerpt-doc ol {
-    margin: 0 0 0.9rem;
-    padding-left: 1.4rem;
+.home a:focus-visible,
+.home button:focus-visible,
+.home-plan input:focus-visible + label {
+    outline: 2px solid var(--home-accent);
+    outline-offset: 3px;
 }
 
-.home-excerpt-doc li {
-    margin: 0 0 0.35rem;
+.home .home-lede {
+    margin-top: 1.6rem;
+    font: 500 clamp(1.45rem, 2.2vw, 1.85rem)/1.32 var(--home-display);
+    text-wrap: balance;
 }
 
-/* ---------------------------------------------------------------------------
-   How work moves
-   --------------------------------------------------------------------------- */
-
-.home-loop {
-    list-style: none;
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 0;
-    margin: 2.5rem 0 0;
-    padding: 0;
-    position: relative;
-}
-
-/* The thread the stages hang on. The operator's thread runs in the accent,
-   like the steps the operator owns. The top puts the line's center on the
-   circle centers, half its 2.5px stroke above the circle midline. */
-.home-loop::before {
-    content: "";
-    position: absolute;
-    top: calc(1.2rem - 1.25px);
-    left: 1.2rem;
-    right: 1.2rem;
-    border-top: 2.5px dashed var(--home-accent);
-}
-
-.home-loop-step {
-    position: relative;
-    padding: 0 1.4rem 0 0;
-    min-width: 0;
-}
-
-.home-loop-num {
-    position: relative;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.4rem;
-    height: 2.4rem;
-    margin-bottom: 1rem;
-    font-family: var(--home-mono);
-    font-size: 0.85rem;
-    color: var(--home-muted);
-    background: var(--home-paper);
-    border: 2px solid var(--home-border-strong);
-    border-radius: 50%;
-}
-
-/* The steps the operator owns sit in the accent color; the agent-driven
-   steps keep the quiet look, with a fainter circle and a softened
-   heading, so who decides each step reads at a glance. */
-.home-loop-step:nth-of-type(1) .home-loop-num,
-.home-loop-step:nth-of-type(2) .home-loop-num,
-.home-loop-step:nth-of-type(5) .home-loop-num {
-    border-color: var(--home-accent);
-    color: var(--home-accent);
-}
-
-.home-loop-step:nth-of-type(3) .home-loop-num,
-.home-loop-step:nth-of-type(4) .home-loop-num {
-    border-color: var(--home-border);
-}
-
-.home-loop-step:nth-of-type(3) .home-loop-what,
-.home-loop-step:nth-of-type(4) .home-loop-what {
-    color: color-mix(in srgb, var(--home-ink) 76%, var(--home-paper));
-}
-
-/* The thread between the stages runs as the same conveyor stitch as
-   the wordmark's, drawn by home-layout.js, and moves toward stage
-   five. Each stitch holds for three quarters of its slice, then slides
-   a full stitch (twelve units, a seven dash and a five gap) over the
-   last quarter, so the pause between stitches is the long part.
-   Eighteen moves cover 216px, eighteen whole periods, so the loop
-   restarts on the stitch it ended on. The dashed border underneath
-   stays for narrow screens, where the thread runs vertical and the
-   line does not animate. */
-.home-loop-thread {
-    position: absolute;
-    top: calc(1.2rem - 1.25px);
-    left: 1.2rem;
-    height: 2.5px;
-    /* An svg is a replaced element: left and right alone leave it at
-       its intrinsic 300px, so the width states the span outright. */
-    width: calc(100% - 2.4rem);
-}
-
-.home-loop-thread path,
-.home-loop-thread-v path {
-    stroke: var(--home-accent);
-}
-
-@keyframes home-loop-thread-run {
-    0%, 4.167% { transform: translateX(0); }
-    5.556%, 9.723% { transform: translateX(12px); }
-    11.111%, 15.278% { transform: translateX(24px); }
-    16.667%, 20.834% { transform: translateX(36px); }
-    22.222%, 26.389% { transform: translateX(48px); }
-    27.778%, 31.945% { transform: translateX(60px); }
-    33.333%, 37.5% { transform: translateX(72px); }
-    38.889%, 43.056% { transform: translateX(84px); }
-    44.444%, 48.611% { transform: translateX(96px); }
-    50%, 54.167% { transform: translateX(108px); }
-    55.556%, 59.723% { transform: translateX(120px); }
-    61.111%, 65.278% { transform: translateX(132px); }
-    66.667%, 70.834% { transform: translateX(144px); }
-    72.222%, 76.389% { transform: translateX(156px); }
-    77.778%, 81.945% { transform: translateX(168px); }
-    83.333%, 87.5% { transform: translateX(180px); }
-    88.889%, 93.056% { transform: translateX(192px); }
-    94.444%, 98.611% { transform: translateX(204px); }
-    100% { transform: translateX(216px); }
-}
-
-@keyframes home-loop-thread-drop {
-    0%, 4.167% { transform: translateY(0); }
-    5.556%, 9.723% { transform: translateY(12px); }
-    11.111%, 15.278% { transform: translateY(24px); }
-    16.667%, 20.834% { transform: translateY(36px); }
-    22.222%, 26.389% { transform: translateY(48px); }
-    27.778%, 31.945% { transform: translateY(60px); }
-    33.333%, 37.5% { transform: translateY(72px); }
-    38.889%, 43.056% { transform: translateY(84px); }
-    44.444%, 48.611% { transform: translateY(96px); }
-    50%, 54.167% { transform: translateY(108px); }
-    55.556%, 59.723% { transform: translateY(120px); }
-    61.111%, 65.278% { transform: translateY(132px); }
-    66.667%, 70.834% { transform: translateY(144px); }
-    72.222%, 76.389% { transform: translateY(156px); }
-    77.778%, 81.945% { transform: translateY(168px); }
-    83.333%, 87.5% { transform: translateY(180px); }
-    88.889%, 93.056% { transform: translateY(192px); }
-    94.444%, 98.611% { transform: translateY(204px); }
-    100% { transform: translateY(216px); }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .home-loop-thread path {
-        animation: home-loop-thread-run 10.8s ease-out 1;
-    }
-
-    .home-loop-thread-v path {
-        animation: home-loop-thread-drop 10.8s ease-out 1;
-    }
-
-    .home-loop:hover .home-loop-thread path,
-    .home-loop:hover .home-loop-thread-v path {
-        animation-iteration-count: infinite;
-    }
-}
-
-.home-loop.thread-animated::before {
-    display: none;
-}
-
-/* The vertical twin waits on wide screens, where the stages lie along
-   a row and only the horizontal thread runs. */
-.home-loop .home-loop-thread-v {
-    display: none;
-}
-
-.home-loop-who {
-    display: block;
-    font-family: var(--home-mono);
-    font-size: 0.66rem;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--home-muted);
-    margin-bottom: 0.35rem;
-}
-
-.home-loop-step:nth-of-type(1) .home-loop-who,
-.home-loop-step:nth-of-type(2) .home-loop-who,
-.home-loop-step:nth-of-type(5) .home-loop-who {
-    color: var(--home-accent);
-}
-
-.home-loop-what {
-    display: block;
-    font-weight: 600;
-    font-size: 1.05rem;
-    line-height: 1.3;
-}
-
-.home-loop-how {
-    display: block;
-    font-size: 0.86rem;
-    color: var(--home-muted);
-    margin-top: 0.3rem;
-}
-
-.home-loop-record {
-    display: block;
-    position: relative;
-    margin-top: 0.9rem;
-    font-size: 0.78rem;
-    color: var(--home-ink);
-    background: var(--home-surface);
-    border: 1px dashed color-mix(in srgb, var(--home-accent) 40%, transparent);
-    border-radius: 7px;
-    padding: 0.6rem 0.6rem 0.45rem;
-}
-
-/* The label sits on the top border like a fieldset legend, its own
-   background knocking the dash out where it crosses. The gradient
-   splits at the border line so the top half matches the paper behind
-   the box and the bottom half the box's surface. */
-.home-loop-record-label {
-    position: absolute;
-    top: 0;
-    left: 0.55rem;
-    transform: translateY(-50%);
-    font-family: var(--home-mono);
-    font-size: 0.6rem;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    line-height: 1;
-    color: var(--home-muted);
-    background: linear-gradient(to bottom, var(--home-paper) 50%, var(--home-surface) 50%);
-    padding: 0 0.4rem;
-}
-
-/* The return path runs under the whole row of stages, from the fifth
-   back to the first. On narrow screens the stages stack vertically, so
-   the wide curve steps aside for the glyph the text already carries. */
-.home-loop-return {
-    font-size: 0.88rem;
-    color: var(--home-muted);
-    margin: 1.6rem 0 0;
-    text-align: center;
-}
-
-.home-loop-return svg {
-    display: block;
-    width: 100%;
-    height: 38px;
-    margin: 0 0 0.2rem;
-}
-
-.home-loop-return path {
-    stroke: var(--home-border-strong);
-}
-
-/* ---------------------------------------------------------------------------
-   Start here
-   --------------------------------------------------------------------------- */
-
-.home-paths {
-    list-style: none;
-    margin: 2rem 0 0;
-    padding: 0;
-    max-width: 46rem;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
-    gap: 1rem;
-}
-
-/* Each path is a patch in a small quilt: squares cut from the palette's
-   fabrics, each carrying an inset stitch, hung slightly off square like
-   hand-sewn work. Hover straightens the patch and lifts it off the
-   paper. */
-.home-path {
-    position: relative;
+.home-actions, .home nav {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.55rem;
-    padding: 1.05rem 1.15rem;
-    border: 1px solid var(--home-border-strong);
+    flex-wrap: wrap;
+    gap: 1rem 1.6rem;
+    margin-top: 1.8rem;
+    align-items: center;
+    font-weight: 500;
+}
+
+.home .home-button-primary {
+    position: relative;
+    padding: 0.65rem 1.25rem;
+    background: var(--home-accent);
+    color: var(--home-paper);
+    text-decoration: none;
     border-radius: 8px;
-    transition: transform 0.3s ease-out, box-shadow 0.3s ease-out;
 }
 
-.home-path:nth-child(odd) {
-    transform: rotate(0.5deg);
+.home .home-button-primary:hover {
+    background: var(--home-accent-strong);
 }
 
-.home-path:nth-child(even) {
-    transform: rotate(-0.45deg);
-}
-
-.home-path:nth-child(1) {
-    background: color-mix(in srgb, var(--home-accent) 6%, var(--home-surface));
-}
-
-.home-path:nth-child(2) {
-    background: color-mix(in srgb, var(--home-stitch) 10%, var(--home-surface));
-}
-
-.home-path:nth-child(3) {
-    background: color-mix(in srgb, var(--home-plum) 6%, var(--home-surface));
-}
-
-.home-path:nth-child(4) {
-    background: color-mix(in srgb, var(--home-accent) 3%, var(--home-surface));
-}
-
-.home-path:nth-child(5) {
-    background: color-mix(in srgb, var(--home-stitch) 5%, var(--home-surface));
-}
-
-.home-path::after {
+.home-button-primary::after {
     content: "";
     position: absolute;
     inset: 5px;
-    border: 1.5px dashed color-mix(in srgb, var(--home-ink) 22%, transparent);
-    border-radius: 4px;
-    pointer-events: none;
+    border: 1px dashed currentColor;
+    border-radius: 3px;
+    opacity: 0;
 }
 
-.home-path:hover {
-    transform: rotate(0deg);
-    box-shadow: 0 10px 22px -14px var(--home-terminal-shadow);
+.home-button-primary:is(:hover, :focus-visible)::after {
+    opacity: 0.7;
 }
 
-.home-path-want {
-    font-family: var(--home-mono);
-    font-size: 0.8rem;
-    color: var(--home-patch-rust);
-}
-
-.home-path:nth-child(2) .home-path-want,
-.home-path:nth-child(5) .home-path-want {
-    color: var(--home-patch-sage);
-}
-
-.home-path:nth-child(3) .home-path-want {
-    color: var(--home-patch-plum);
-}
-
-.home-path-links {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
-}
-
-.home-path-link {
-    font-family: var(--home-display);
-    font-size: 1.12rem;
-    font-weight: 500;
-    color: var(--home-accent);
-    text-decoration: none;
-}
-
-.home-path-link:hover {
-    color: var(--home-accent-strong);
-    text-decoration: underline;
-}
-
-.home-path-link::after {
-    content: "\2192";
-    margin-left: 0.35rem;
-    color: var(--home-muted);
-    font-family: var(--home-body);
-    font-size: 0.85em;
-    display: inline-block;
-    transition: transform 0.25s ease-out;
-}
-
-.home-path-link:hover::after {
-    transform: translateX(3px);
-}
-
-.home-path > .home-path-link::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 8px;
-}
-
-.home-path:has(> .home-path-link:hover) > .home-path-link {
-    color: var(--home-accent-strong);
-    text-decoration: underline;
-}
-
-.home-path:has(> .home-path-link:hover) > .home-path-link::after {
-    transform: translateX(3px);
-}
-
-.home-path > .home-path-link:focus-visible {
-    outline: none;
-}
-
-.home-path > .home-path-link:focus-visible::before {
-    outline: 2px solid var(--home-accent);
-    outline-offset: 2px;
-}
-
-/* ---------------------------------------------------------------------------
-   Start a project
-   --------------------------------------------------------------------------- */
-
-/* The section rule above gives every section its seam divider and 3.5rem
-   of air. This section is its own card, so it takes the card's own even
-   padding instead of the section air that would pile up inside it. */
-.home .home-install-strip {
+/* The two readings share one sheet. Native radio controls keep both
+   readings available to the keyboard and work without scripting. */
+.home-plan {
+    position: relative;
+    min-inline-size: 0;
+    padding: 0;
+    margin: 1.6rem 0 0.75rem;
+    border: 0;
     background: var(--home-surface);
-    border: 1px dashed var(--home-border-strong);
-    border-radius: 12px;
-    padding: 2rem 2.2rem;
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--home-ink) 10%, transparent),
+        4px 6px var(--home-surface), 4px 7px var(--home-border-strong),
+        8px 12px var(--home-surface), 8px 13px var(--home-border-strong);
+    font-size: 0;
 }
 
-.home-install-text h2 {
-    font-family: var(--home-display);
-    font-size: 1.6rem;
-    font-weight: 600;
-    margin: 0 0 0.8rem;
-}
-
-.home-install-text p {
-    margin: 0;
-    max-width: 44rem;
-}
-
-/* The prompt is a control, not a card: a copyable line of text with its
-   copy button attached to the same edge. */
-.home-install-prompt {
-    display: flex;
-    align-items: stretch;
-    max-width: 44rem;
-    margin: 1.2rem 0 1.1rem;
-    background: var(--code-bg);
-    border: 1px solid var(--home-border);
-    border-radius: 10px;
+.home-plan input, .home-plan legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
     overflow: hidden;
 }
 
-.home-install-cmd {
-    flex: 1;
-    display: block;
-    font-family: var(--home-mono);
-    font-size: 0.88rem;
-    padding: 0.8rem 1.1rem;
-    margin: 0 !important;
+.home-plan label {
+    display: inline-block;
+    width: 50%;
+    box-sizing: border-box;
+    text-align: center;
+    padding: 0.78rem 0.25rem;
+    cursor: pointer;
+    color: var(--home-muted);
+    background: color-mix(in srgb, var(--home-border) 40%, var(--home-surface));
+    font: 600 0.94rem/1.4 var(--home-body);
 }
 
-.home-install-cmd code {
-    background: none;
-    padding: 0;
-    font-size: inherit;
+.home-plan label:hover { color: var(--home-ink); }
+
+.home-plan input:checked + label {
     color: var(--home-accent);
+    background: var(--home-surface);
+    box-shadow: inset 0 3px var(--home-accent);
 }
+
+.home-lines {
+    padding: 0.35rem 1.4rem;
+    font: 0.965rem/1.55 var(--home-body);
+}
+
+#original:checked ~ .home-lines:last-child,
+#split:checked + label + .home-lines { display: none; }
+
+.home-lines p {
+    display: grid;
+    grid-template-columns: 3ch 1fr;
+    gap: 1.25rem;
+    margin: 0;
+    padding: 1rem 0;
+}
+
+.home-lines p + p { border-top: 1px dashed var(--home-border-strong); }
+
+.home-lines p > :first-child {
+    color: var(--home-muted);
+    font: 0.875rem/1.75 var(--home-mono);
+    text-align: right;
+}
+
+.home-lines samp { font: 0.94rem/1.7 var(--home-mono); }
+.home-lines strong { color: var(--home-plum); }
+
+.home-lines mark {
+    color: var(--home-accent-strong);
+    background: color-mix(in srgb, var(--home-accent) 16%, var(--home-surface));
+    padding: 0 0.16em;
+    font-size: 1.3em;
+    line-height: 1;
+    font-weight: 600;
+}
+
+.home .home-join h2 {
+    font-size: clamp(2.45rem, 4.6vw, 3.7rem);
+    line-height: 1.04;
+}
+
+.home-return blockquote {
+    margin: 1.35rem 0;
+    padding: 1.2rem 0;
+    background: none;
+    color: var(--home-plum);
+    font: italic 500 1.32rem/1.45 var(--home-display);
+    border: 0;
+    border-block: 2px dashed var(--home-stitch);
+}
+
+.home-return > div:last-child { align-self: center; }
 
 .home-copy {
-    flex: none;
-    display: inline-flex;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    font-family: var(--home-mono);
-    font-size: 0.78rem;
-    color: var(--home-muted);
+    gap: 1rem;
+    margin: 1.2rem 0;
+    padding: 1.2rem;
+    background: var(--home-surface);
+    border: 1px dashed var(--home-border-strong);
+}
+
+.home-copy code {
+    user-select: all;
+    padding: 0;
     background: none;
-    border: none;
-    border-left: 1px dashed var(--home-border);
-    padding: 0 1rem;
+    font-size: 0.94rem;
+    white-space: normal;
+}
+
+.home-copy button {
+    margin-inline-start: auto;
+    padding: 0.5rem 0.7rem;
+    font: 500 0.9rem/1.4 var(--home-body);
+    background: var(--home-paper);
+    color: var(--home-accent);
+    border: 1px solid var(--home-border-strong);
+    border-radius: 5px;
     cursor: pointer;
 }
 
-.home-copy:hover {
-    color: var(--home-accent);
-    background: color-mix(in srgb, var(--home-accent) 5%, transparent);
+.home-copy button:hover { border-color: currentColor; }
+
+@media (max-width: 56rem) {
+    .home section {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 40rem;
+        margin: auto;
+    }
+    .home nav { max-width: 40rem; margin-inline: auto; }
+    .home .home-join, .home .home-return { gap: 1rem; }
 }
 
-.home-copy .home-install-hint.is-copied {
-    color: var(--home-stitch);
-}
-
-.home-install-note {
-    margin-top: 0.8rem !important;
-    font-size: 0.88rem;
-    color: var(--home-muted);
+@media (max-width: 40rem) {
+    .content-area { padding: 0 1.1rem 2.5rem !important; }
+    .home-lines { padding-inline: 0.85rem; }
+    .home-lines p { gap: 0.75rem; }
+    .home-plan { margin-right: 0.5rem; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1491,7 +626,7 @@ main .home-tree-caption {
     border-bottom: 1px dashed var(--border-color-codeblock);
 }
 
-.content-area pre:not(.home-excerpt-frontmatter),
+.content-area pre,
 .docmd-code-block-wrapper,
 .docmd-code-block {
     border: 1px dashed var(--border-color-codeblock);
@@ -1655,189 +790,4 @@ main .home-tree-caption {
 
 :root[data-theme="dark"] .mermaid svg .border line {
     stroke: color-mix(in srgb, var(--home-stitch) 70%, var(--home-ink)) !important;
-}
-
-/* ---------------------------------------------------------------------------
-   Narrow screens
-   --------------------------------------------------------------------------- */
-
-@media (max-width: 60rem) {
-    .home-hero-grid {
-        grid-template-columns: 1fr;
-        gap: 2.2rem;
-    }
-
-    .home-loop {
-        grid-template-columns: 1fr;
-        margin-left: 1.15rem;
-    }
-
-    /* The animated threads split by direction: the stages lie along a
-       row on wide screens and stack on narrow ones, so the horizontal
-       thread steps aside for the vertical twin, which flows downward
-       from the first circle toward the fifth. */
-    .home-loop.thread-animated::before {
-        display: none;
-    }
-
-    .home-loop .home-loop-thread {
-        display: none;
-    }
-
-    .home-loop .home-loop-thread-v {
-        display: block;
-        position: absolute;
-        top: calc(1.2rem - 1.25px);
-        left: calc(1.2rem - 1.25px);
-        width: 2.5px;
-        /* One replaced height, stated outright: the loop minus the
-           circle midline at the top and the 1.15rem breathing room at
-           the bottom. */
-        height: calc(100% - 2.35rem + 1.25px);
-    }
-
-    .home-loop::before {
-        top: calc(1.2rem - 1.25px);
-        bottom: 1.15rem;
-        left: calc(1.2rem - 1.25px);
-        right: auto;
-        border-top: none;
-        border-left: 2.5px dashed var(--home-accent);
-    }
-
-    .home-loop-step {
-        padding: 0 0 2.2rem 0;
-    }
-
-    .home-loop-step:last-child {
-        padding-bottom: 0.2rem;
-    }
-
-    /* The circles sit centered on the thread: the line's center runs
-       1.2rem into the loop, and a 2.4rem circle whose left edge is the
-       loop's own edge centers on exactly that. */
-    .home-loop-num {
-        position: absolute;
-        left: 0;
-        top: 0;
-        margin-bottom: 0;
-    }
-
-    .home-loop-what,
-    .home-loop-how,
-    .home-loop-who,
-    .home-loop-record {
-        margin-left: 3rem;
-    }
-
-    .home-perm,
-    .home-perm tbody,
-    .home-perm tr,
-    .home-perm td,
-    .home-perm th {
-        display: block;
-    }
-
-    .home-perm thead {
-        display: none;
-    }
-
-    .home-perm th {
-        background: none;
-        border-bottom: none;
-    }
-
-    .home-perm tr {
-        padding: 0.9rem 0;
-        border-bottom: 1px solid var(--home-border);
-    }
-
-    .home-perm td {
-        padding: 0.2rem 0;
-    }
-
-    .home-perm-where {
-        white-space: normal;
-    }
-
-    .home-paths {
-        grid-template-columns: 1fr;
-    }
-
-    .home-loop-return svg {
-        height: 26px;
-    }
-
-    .home-tree-title::before {
-        display: none;
-    }
-
-    .home-install-prompt {
-        flex-direction: column;
-    }
-
-    .home-copy {
-        justify-content: center;
-        border-left: none;
-        border-top: 1px dashed var(--home-border);
-        padding: 0.6rem;
-    }
-}
-
-@media (max-width: 40rem) {
-    .content-area {
-        padding: 0 1.1rem 2.5rem !important;
-    }
-
-    .home-hero {
-        padding-top: 2.5rem;
-    }
-
-    .home-actions {
-        gap: 0.7rem;
-    }
-
-    .home-install {
-        width: 100%;
-        justify-content: space-between;
-    }
-
-    .home-tree-body {
-        font-size: 0.74rem;
-    }
-
-    .home-excerpt-doc {
-        font-size: 0.92rem;
-    }
-
-    .home-tree-line {
-        white-space: normal;
-    }
-
-    .home-tree-note {
-        display: block;
-        margin-left: 0;
-        padding-left: 0;
-        text-align: left;
-    }
-
-    .home-excerpt-body {
-        padding: 1rem 1rem 1.1rem;
-    }
-
-    .home-excerpt-hidebar {
-        margin: 0.4rem -1rem -1.1rem;
-    }
-
-    .home-excerpt-frontmatter {
-        font-size: 0.72rem;
-    }
-}
-
-/* Keyboard focus stays visible on the paper. */
-.home a:focus-visible,
-.home button:focus-visible {
-    outline: 2px solid var(--home-accent);
-    outline-offset: 3px;
-    border-radius: 4px;
 }

@@ -88,8 +88,16 @@
     },
     {
       "title": "Guide",
-      "path": "/guide/",
-      "icon": "book-open"
+      "icon": "book-open",
+      "collapsible": true,
+      "children": [
+        { "title": "Try one feature", "path": "/guide/" },
+        { "title": "From proposal to review", "path": "/guide/work/" },
+        { "title": "What a fresh agent reads", "path": "/guide/decisions/" },
+        { "title": "Set up seams", "path": "/guide/setup/" },
+        { "title": "Skills", "path": "/guide/skills/" },
+        { "title": "Maintain a project", "path": "/guide/maintenance/" }
+      ]
     },
     {
       "title": "Design",

@@ -14,52 +14,6 @@
         }, tree);
     };
 
-    // The proposal card opens in two states: the summary shows in the
-    // preview, and one button reveals the whole document while a sticky
-    // bar holds a close control at the bottom of the card. Closing also
-    // walks the reader back to the card, since the collapsed text no
-    // longer fills the screen.
-    var wireExcerpt = function () {
-        var more = document.querySelector('.home-excerpt-more');
-        if (!more || more.dataset.wired) return;
-        more.dataset.wired = '1';
-        var rest = more.querySelector('.home-excerpt-rest');
-        var toggle = more.querySelector('.home-excerpt-toggle');
-        var card = more.closest('.home-excerpt');
-        var hide = card.querySelector('.home-excerpt-hidebar button');
-        // The preview ends exactly where the motivation section begins,
-        // so the fade covers the summary's last lines and the next
-        // heading never peeks through.
-        var sizePreview = function () {
-            card.style.setProperty('--home-preview-h', rest.offsetTop + 'px');
-        };
-        var setCollapse = function (collapsed) {
-            if (collapsed) {
-                card.setAttribute('data-collapsed', '');
-            } else {
-                card.removeAttribute('data-collapsed');
-            }
-            toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-            rest.inert = collapsed;
-            rest.setAttribute('aria-hidden', collapsed ? 'true' : 'false');
-        };
-        toggle.addEventListener('click', function () { setCollapse(false); });
-        hide.addEventListener('click', function () {
-            setCollapse(true);
-            if (card) {
-                var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                card.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
-            }
-        });
-        sizePreview();
-        // Webfonts change how the summary wraps; re-measure when they land.
-        if (document.fonts && document.fonts.ready) {
-            document.fonts.ready.then(sizePreview);
-        }
-        window.addEventListener('resize', sizePreview);
-        setCollapse(true);
-    };
-
     var apply = function () {
         var slug = String(read('page.slug') || '');
         var base = String(read('site.base') || '/');
@@ -69,12 +23,7 @@
         applyTitlebarMark();
         fixTocTitle();
         fixMdLinks();
-        if (isHome) {
-            wireCopyButtons();
-            wireSeams();
-            wireLoopThread();
-            wireExcerpt();
-        }
+        if (isHome) wireCopyButtons();
     };
 
     // docmd ships the contents heading as "On This Page"; the site keeps
@@ -120,54 +69,9 @@
         });
     };
 
-    // The hero buttons carry an inset seam, a dashed stroke on a rect
-    // inset 5px from the edge. CSS fades it in on hover and runs the
-    // stitches while the button is pressed; see the hero buttons section
-    // of home.css. The rect uses width and height of 100% so one shape
-    // fits both buttons at their rendered sizes. The 3px corner radius
-    // follows the nested radius rule: the 8px outer radius minus the
-    // 5px inset.
-    var seamSvg = '<svg class="home-seam" aria-hidden="true" focusable="false">' +
-        '<rect x="0" y="0" width="100%" height="100%" rx="3"/></svg>';
-
-    var wireSeams = function () {
-        document.querySelectorAll('.home-button-primary, .home-install').forEach(function (btn) {
-            if (btn.querySelector('.home-seam')) return;
-            btn.insertAdjacentHTML('beforeend', seamSvg);
-        });
-    };
-
-    // The stages thread is the same conveyor stitch as the wordmark's,
-    // drawn as an SVG line that home.css positions along the row and
-    // animates. The dashed border on .home-loop::before stays as the
-    // no-JS and narrow-screen thread; injecting the SVG adds a class
-    // that hides it where the animated thread replaces it. The path runs
-    // 216px past the left end so stitches enter from there as the line
-    // advances toward stage five.
-    var threadSvg = '<svg class="home-loop-thread" aria-hidden="true" focusable="false">' +
-        '<path d="M-216 1.25 H 1400" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="7 5"/></svg>';
-
-    // The narrow-screen twin runs downward instead, so stitches enter at
-    // the top and feed toward stage five. It spans the loop's full
-    // height with a long path that the svg clips, since the height is
-    // whatever the five stages add up to.
-    var threadSvgV = '<svg class="home-loop-thread-v" aria-hidden="true" focusable="false">' +
-        '<path d="M1.25 -216 V 2600" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="7 5"/></svg>';
-
-    var wireLoopThread = function () {
-        document.querySelectorAll('.home-loop').forEach(function (loop) {
-            if (loop.classList.contains('thread-animated')) return;
-            loop.classList.add('thread-animated');
-            loop.insertAdjacentHTML('afterbegin', threadSvg);
-            loop.insertAdjacentHTML('afterbegin', threadSvgV);
-        });
-    };
-
     // docmd rewrites links written in markdown, but links written as raw HTML
     // keep their source paths, e.g. "guide.md". Map those to the built routes
     // the same way the build would, so they work in the SPA and directly.
-    // The home page and the article cards on the articles index both write
-    // their links as raw HTML, so the fix runs wherever either appears.
     var fixMdLinks = function () {
         document.querySelectorAll('.home a[href], .article-cards a[href]').forEach(function (a) {
             var href = a.getAttribute('href');
@@ -176,28 +80,25 @@
         });
     };
 
-    // The install chip and the prompt box copy their command and say so
-    // for a moment.
+    // Read from the visible example so the clipboard cannot fall out of sync.
     var wireCopyButtons = function () {
-        document.querySelectorAll('.home-install[data-copy], .home-copy[data-copy]').forEach(function (btn) {
-            if (btn.dataset.wired) return;
-            btn.dataset.wired = '1';
-            btn.addEventListener('click', function () {
-                var hint = btn.querySelector('.home-install-hint');
-                var done = function () {
-                    if (!hint) return;
-                    hint.textContent = hint.dataset.copied || 'copied';
-                    hint.classList.add('is-copied');
-                    setTimeout(function () {
-                        hint.textContent = hint.dataset.idle || 'copy';
-                        hint.classList.remove('is-copied');
-                    }, 1600);
-                };
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(btn.dataset.copy).then(done, done);
-                } else {
-                    done();
+        if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+        document.querySelectorAll('.home-copy button[hidden]').forEach(function (button) {
+            var label = button.textContent;
+            var reset;
+            button.hidden = false;
+            button.setAttribute('aria-live', 'polite');
+            button.addEventListener('click', async function () {
+                var example = button.previousElementSibling;
+                try {
+                    await navigator.clipboard.writeText(example.textContent);
+                    button.textContent = 'Copied';
+                } catch {
+                    window.getSelection().selectAllChildren(example);
+                    button.textContent = 'Copy failed. Copy the selected text.';
                 }
+                clearTimeout(reset);
+                reset = setTimeout(function () { button.textContent = label; }, 2500);
             });
         });
     };

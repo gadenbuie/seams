@@ -83,7 +83,7 @@ The project measures its changes on a [public evaluation suite](https://github.c
 
 ## seams sorts the project's statements by weight
 
-seams is a set of conventions, [ten skills](../guide.md#the-skills), and an [optional command line tool](../cli.md), written by Garrick Aden-Buie.
+seams is a set of conventions, [ten skills](../guide/skills.md), and an [optional command line tool](../cli.md), written by Garrick Aden-Buie.
 The **operator** is the person who decides what to build and works with coding agents.
 
 seams starts from a different view of the same problem.
@@ -125,7 +125,7 @@ The separation also makes changes visible: a change to canon is easy to recogniz
 A question recorded on a work item stays with the project instead of disappearing into a conversation.
 
 seams does not mainly work by granting or denying permission.
-It leans into how coding agents already work: they act on what they read, so placement gives them a clearer signal about weight. seams calls that weight a statement's [**authority**](../guide.md#authority-says-how-much-weight-a-statement-carries), and it tracks separately how much the code backs the statement, which it calls [**grounding**](../guide.md#grounding-says-what-the-code-supports).
+It leans into how coding agents already work: they act on what they read, so placement gives them a clearer signal about weight. seams calls that weight a statement's [**authority**](../guide/decisions.md#canon-memory-and-reality), and it tracks separately how much the code backs the statement, which it calls [**grounding**](../guide/decisions.md#a-rule-can-be-ahead-of-the-code).
 Authority depends on the question.
 Canon carries the most weight for intent and constraints, an accepted proposal and its work items carry more weight within their selected scope, and code, tests, and runtime evidence decide what exists.
 A draft proposal, for example, is memory, while an accepted proposal is the selection that starts work.
@@ -162,7 +162,7 @@ For code review, the operator can use external tools rather than another seams w
 
 The operator can run `seams-route` to send each unit to a subagent in its own worktree, or let one agent carry a ready unit without orchestrating subagents.
 An agent acting as router follows one firm instruction: "You do not implement units yourself." The operator still decides when to merge the result.
-I find `seams-route` and `seams-work` to be useful, but you can skip their installation with [`--docs`](../guide.md#adoption-modes) if you would rather keep your own workflow process.
+I find `seams-route` and `seams-work` to be useful, but you can skip their installation with [`--docs`](../guide/setup.md) if you would rather keep your own workflow process.
 
 Canon also helps an agent handle consequential questions, such as those about product behavior, shared interfaces, or safety.
 Often the principles or invariants already answer the question, and the agent can decide it on its own by following them.
