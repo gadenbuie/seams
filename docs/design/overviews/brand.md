@@ -114,6 +114,9 @@ The build needs no graphics tools.
 - **Mermaid diagrams** are recolored by CSS overrides on the rendered SVG, because the renderer paints its own rainbow by node.
   Nodes sit in a soft sage wash with sage strokes, and the edges run in a sage stitch color.
   The overrides use `!important` because the renderer's own scoped rules would otherwise win.
+- **Skill group labels** name the group a guide step’s skills come from, at the end of the heading.
+  The label is a dashed hairline in quiet ink and takes no accent, which stays reserved for decisions the reader has to make.
+  Its text is generated from a data attribute, so the table of contents and the search index keep the plain heading.
 
 ## Motion
 

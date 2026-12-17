@@ -804,6 +804,38 @@ body.no-sidebar .page-navigation { display: none; }
 }
 
 /* ---------------------------------------------------------------------------
+   Skill group labels. A guide heading names the group its step’s skills come
+   from, in a quiet label after the heading text. The label text comes from
+   the data attribute through generated content, so the table of contents
+   and the search index see the heading text alone. The label takes no
+   accent, which stays reserved for decisions the reader has to make.
+   --------------------------------------------------------------------------- */
+
+/* A heading is a flex row, so the label would squeeze the heading text
+   instead of starting a new line when they don’t fit together. */
+h2:has(.skill-group),
+h3:has(.skill-group) {
+    flex-wrap: wrap;
+}
+
+.skill-group::after {
+    content: attr(data-group);
+    display: inline-block;
+    margin-left: 0.8em;
+    padding: 0 0.5em;
+    border: 1px dashed var(--home-border-strong);
+    border-radius: 3px;
+    font-family: var(--home-body);
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.7;
+    color: var(--home-muted);
+    vertical-align: 0.2em;
+    white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
    Callouts. docmd paints them from --callout-color: a hairline border and
    an 8% tint of the color behind ink text. The site palette supplies the
    colors, so a callout never arrives in out-of-town blue, green, or red.

@@ -1,6 +1,7 @@
 ---
 title: From proposal to review
 description: Separate the decisions in a plan from the instructions, decide when agents should ask for help, and use what you learn on the next change.
+headingIds: github
 ---
 
 # From proposal to review
@@ -37,7 +38,11 @@ A **proposal** gives you a place to decide what accepting an idea means.
 A **plan** gives agents the detail they need to carry it out.
 A long plan is fine when you don’t have to search it for the decisions that need you.
 
-## Decide what to build
+Each step below is marked with the [group](skills.md) its skills come from: shared foundation, documentation and planning, or implementation workflow.
+The first two groups are the core of seams.
+The implementation workflow is a suggestion that works well, and you’re welcome to replace it with your own preferred workflow.
+
+## Decide what to build <span class="skill-group" data-group="Documentation and planning"></span>
 
 Here’s a simplified example based on [the real seams updater](handover.md).
 Imagine you maintain a tool that installs files in other people’s projects.
@@ -62,7 +67,7 @@ A draft doesn’t authorize work.
 If you accept a principle that should guide other commands too, the agent records it in [canon](decisions.md) at acceptance.
 An agent planning another command can use that principle before anyone writes the updater.
 
-## Check the plan without reading every task
+## Check the plan without reading every task <span class="skill-group" data-group="Documentation and planning"></span>
 
 Give `/seams-plan` the accepted proposal’s path.
 The planner shows you how it will split the work, which parts depend on each other, and what you can try first.
@@ -93,17 +98,20 @@ For example, one item might include:
 A proposal that stops at “preserve local edits” may be enough for you to judge the direction.
 An implementer also needs to know what to compare and a reviewer needs a way to tell whether it worked.
 
-## Let agents do the work
+## Let agents do the work <span class="skill-group" data-group="Implementation workflow"></span>
 
 One agent can take a ready item with `seams-work`.
 For several items, give `/seams-route` the parent item’s tracker reference.
 The routing agent assigns independent work to agents in separate working copies, gets each change reviewed, and brings the changes together one at a time on an integration branch.
 You decide when to merge the result.
 
+If you already have a way to implement and review changes, [keep your implementation process](setup.md).
+Your agent writes ready items to your tracker, and your usual process takes it from there.
+
 Questions, answers, and evidence stay with each item.
 If someone else takes over halfway through, they can use the tracker, repository files, and commits to continue.
 
-### When the agent stops
+### When the agent stops <span class="skill-group" data-group="Shared foundation"></span>
 
 Suppose the agent finds files from before the installer kept track of what it wrote.
 You might get a question like this:
@@ -130,7 +138,7 @@ The boundary is what the choice changes: product behavior, stored data, a shared
 A local choice that’s easy to undo, like where to put a private helper, stays with the implementer.
 If the answer changes the agreed scope, revisit the proposal and update the affected work.
 
-## Try the result
+## Try the result <span class="skill-group" data-group="Shared foundation"></span>
 
 Run `/seams-review` with the proposal path or tracker reference.
 Reviewing each item separately can miss a gap between them.
@@ -174,7 +182,7 @@ Even with a single model, a fresh session benefits from a clear scope and checks
 For several similar changes, get the first one working and reviewed before other agents copy the pattern.
 Independent work can then proceed in parallel with a tested example to follow.
 
-## When to skip the proposal
+## When to skip the proposal <span class="skill-group" data-group="Documentation and planning"></span>
 
 If the updater reports the wrong file name, ask for the fix directly.
 A direct request authorizes the change.
