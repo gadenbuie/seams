@@ -11,10 +11,10 @@ For example, run `npx @grrrck/seams list` in your project.
 
 ## Find a decision
 
-Suppose you want to know what the project says about extensions.
+Suppose you want to know what the project says about preserving local edits.
 
 1. Run `seams list` to see the document types, titles, and descriptions.
-1. Run `seams find "extensions"` to see matching passages with file names and line numbers.
+1. Run `seams find "modified"` to see matching passages with file names and line numbers.
 1. Pick a document.
    Use `seams read outline <document>` to see its headings and `seams read <document> --section "<heading>"` to read one section.
    You can also request a range such as `--lines 10-20`.
@@ -22,7 +22,7 @@ Suppose you want to know what the project says about extensions.
 A search result tells you where the words appear.
 Check the document type and status before [deciding what they mean](decisions.md).
 General listings and searches skip local notes.
-Use `seams list --type notes` or `seams find "extensions" --type notes` to include only notes, or read one by path.
+Use `seams list --type notes` or `seams find "modified" --type notes` to include only notes, or read one by path.
 
 ### Read the status before you act
 
@@ -37,7 +37,7 @@ The tracker holds the evidence for each item.
 
 ### If a document is missing
 
-Try `seams find "extensions" --include-all` to search across document statuses, including drafts.
+Try `seams find "modified" --include-all` to search across document statuses, including drafts.
 If the document doesn’t appear in `seams list`, check `.agents/seams.json`.
 Without that manifest the CLI looks for canon and overviews in `docs/design/`, proposals in `.agents/proposals/`, and plans in `.agents/plans/`.
 It also finds an existing `_dev/notes/` when the manifest omits the notes setting.

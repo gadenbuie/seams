@@ -91,9 +91,10 @@
       "icon": "book-open",
       "collapsible": true,
       "children": [
-        { "title": "Try one feature", "path": "/guide/" },
+        { "title": "Try it on a plan", "path": "/guide/" },
         { "title": "From proposal to review", "path": "/guide/work/" },
-        { "title": "What a fresh agent reads", "path": "/guide/decisions/" },
+        { "title": "Project memory", "path": "/guide/decisions/" },
+        { "title": "Take over a project", "path": "/guide/handover/" },
         { "title": "Set up seams", "path": "/guide/setup/" },
         { "title": "Skills", "path": "/guide/skills/" },
         { "title": "Maintain a project", "path": "/guide/maintenance/" }
@@ -160,7 +161,7 @@
       "assistant": false
     },
     "seo": {
-      "defaultDescription": "seams is a set of conventions and agent skills for building software with coding agents.",
+      "defaultDescription": "seams helps you keep the decisions you make with coding agents in the project, where the next contributor can use them.",
       "image": "/assets/og-image.png"
     }
   },

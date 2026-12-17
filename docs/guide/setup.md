@@ -6,7 +6,8 @@ description: Choose which parts of your workflow to keep, install skills, and ag
 # Set up seams
 
 You can use seams in a project that already has years of decisions in issues and design docs.
-Start by choosing what you want your coding agent to do differently.
+You don’t have to convert every old issue or reconstruct every decision.
+Start with the records you already trust.
 You can keep your current tracker and review tools in every case.
 
 ## Choose where to start
@@ -115,4 +116,4 @@ If your agent can’t find a skill, run `npx @grrrck/seams skills check` in the 
 You may have started adoption without installing the skills.
 You can [install them separately](skills.md) without repeating setup.
 
-[Try the first feature](../guide.md) or [follow a worked example](work.md).
+[Try it on a plan](../guide.md) or [see what another maintainer would need](handover.md).

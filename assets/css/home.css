@@ -360,6 +360,7 @@ body.toc-disabled .main-content {
 }
 
 .home-hero, .home-start { align-items: center; }
+.home-hero { padding-block: clamp(2rem, 4.5vw, 4rem); }
 .home section { border-top: 1px dashed var(--home-border-strong); }
 
 .home h2 {
@@ -399,8 +400,19 @@ body.toc-disabled .main-content {
 }
 
 .home .home-lede {
-    font: 500 clamp(1.5rem, 2.5vw, 2rem)/1.2 var(--home-display);
+    font: 600 clamp(1.85rem, 3.4vw, 2.9rem)/1.1 var(--home-display);
+    letter-spacing: -0.02em;
     text-wrap: balance;
+}
+
+.home-lede em {
+    color: var(--home-accent);
+    font-weight: 500;
+}
+
+.home .home-problem {
+    padding-block: clamp(1.8rem, 3vw, 2.8rem);
+    align-items: start;
 }
 
 .home-actions {
@@ -465,7 +477,7 @@ body.toc-disabled .main-content {
 .home-division span {
     position: relative;
     z-index: 1;
-    padding: 1.4rem 15%;
+    padding: 1.4rem 12%;
     text-wrap: balance;
     transform: translateY(-8%);
 }
@@ -516,25 +528,92 @@ body.toc-disabled .main-content {
     border-bottom: 3px solid currentColor;
 }
 
+/* Overlap the panels to reserve the height of the longest answer.
+   Changing stages shouldn't move the diagram or the principle below. */
 .home-example {
     grid-column: 1 / -1;
     grid-row: 3;
+    padding-block: 2.25rem 1rem;
     visibility: hidden;
 }
+
+.home-example h2 { font-size: clamp(1.5rem, 2.35vw, 2rem); }
+.home-example p { margin-top: 0.6rem; }
+.home-record { color: var(--home-plum); }
+.home-record strong { font-size: 0.94rem; }
+.home-record p { font: italic 500 1.37rem/1.4 var(--home-display); }
 
 #stage-design:checked ~ #design-example,
 #stage-plan:checked ~ #plan-example,
 #stage-implement:checked ~ #implement-example,
 #stage-review:checked ~ #review-example { visibility: visible; }
 
-.home-example blockquote {
-    background: none;
-    padding: 0;
-    margin: 0.75rem 0 0;
-    border: 0;
-    color: var(--home-plum);
-    font: italic 500 1.28rem/1.42 var(--home-display);
+/* The return stitch points back from Review to Design. */
+.home-return {
+    grid-column: 1 / -1;
+    position: relative;
+    width: 76%;
+    margin: 0 auto;
+    padding-top: 1.35rem;
+    text-align: center;
+    font-weight: 600;
+    color: var(--home-muted);
 }
+
+.home-return svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 2.65rem;
+    fill: none;
+    stroke: var(--home-stitch);
+    stroke-width: 2;
+    stroke-dasharray: 7 5;
+    stroke-linecap: round;
+}
+
+.home-return::before {
+    content: "";
+    position: absolute;
+    inset: 0.16rem auto auto 0.25%;
+    width: 0.65rem;
+    height: 0.65rem;
+    border: solid var(--home-muted);
+    border-width: 2px 2px 0 0;
+    transform: translateX(-50%) rotate(-45deg);
+}
+
+.home-return span {
+    display: inline-block;
+    position: relative;
+    max-width: 85%;
+    padding-inline: 1rem;
+    background: var(--home-paper);
+}
+
+.home-principle {
+    max-width: 40rem;
+    margin: 1rem auto clamp(2rem, 4vw, 3.5rem);
+    text-align: center;
+    text-wrap: balance;
+}
+
+.home-principle p:first-child {
+    color: var(--home-accent-strong);
+    font: italic 500 clamp(1.5rem, 2.45vw, 2rem)/1.25 var(--home-display);
+}
+
+.home-principle p { text-wrap: balance; }
+.home-why details { margin-block: 1rem; }
+.home-why summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding-block: 0.45rem;
+    color: var(--home-ink);
+}
+
+.home-why summary:hover { text-decoration: underline; }
+.home-why summary:focus-visible { outline: 2px solid var(--home-accent); outline-offset: 3px; }
 
 .home-copy {
     display: flex;
@@ -582,7 +661,11 @@ body.toc-disabled .main-content {
 @media (max-width: 40rem) {
     .content-area { padding: 0 1.1rem 2.5rem !important; }
     .home-flow label { font-size: clamp(0.78rem, 3.6vw, 0.92rem); }
-    .home-division span { padding-inline: 8%; }
+    .home-division span { padding: 1rem 12%; }
+    .home-return { width: 88%; font-size: 0.875rem; line-height: 1.35; }
+    .home-return span { padding-inline: 0.5rem; }
+    .home-record p { font-size: 1.18rem; }
+    .home-lede em { white-space: nowrap; }
     .home .home-wordmark { font-size: 4rem; }
     .home-actions { gap: 0.75rem 1rem; font-size: 0.9rem; }
     .home .home-button-primary { padding-inline: 0.9rem; }

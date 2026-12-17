@@ -1,58 +1,102 @@
 ---
-title: Try seams on one feature
-description: Start with a plan you already have. Try a read-back, then choose how much of seams to use with your coding agent.
+title: Try seams on a plan
+description: Take a plan you’ve already worked on and find out which decisions would survive a change of agent or a handover to a colleague.
 ---
 
-# Try seams on one feature
+# Try seams on a plan
 
-Pick a feature where you care about the outcome but would happily leave most of the code to an agent.
-Find the plan you’d normally review, whether it’s a file, an issue, or the last message in a chat.
-You don’t need to install anything for this experiment.
+Find a plan you spent some time on with a coding agent.
+Pick one where you had to go back and forth a bit before you were happy with the result.
 
-## Ask for a read-back
+Now imagine someone else will do the work tomorrow.
+How much of today’s conversation will they need?
 
-Give your coding agent the plan and this prompt:
+You can try this with your usual tools, without installing anything.
+
+## Before you say “okay, go!”
+
+Ask the agent that wrote the plan:
 
 ```text
-Separate the decisions I need to make from the implementation plan.
-Tell me what I’ll be able to try first, what you’ll leave alone,
-and when you’ll stop and ask. Don’t start work yet.
+What am I agreeing to if I approve this plan?
+Tell me what I'll be able to try first, what you'll leave alone,
+and when you'll stop and ask. Don't start work yet.
 ```
 
+In seams, that answer is a **read-back**.
 Look for a sentence you’d want to correct.
-For instance, compare these two answers to a request for extensions:
+You can agree on “update the project files” and still have very different ideas about what should happen to a file you’ve edited.
 
-> I’ll implement extension support and add tests.
+If you have to read the plan line by line to find those decisions, the plan is doing two jobs.
+You need to decide what’s worth doing.
+The agent needs instructions for doing it.
+Those readers need different amounts of detail.
 
-> You’ll be able to try one extension that ships with the app.
-> I won’t make it possible to install someone else’s extension.
+[See how a proposal and a plan work together](guide/work.md). <a id="from-an-idea-to-reviewed-work"></a>
 
-The second answer starts a useful **read-back**.
-If the whole reason you wanted extensions was to install one a friend wrote, you’ve caught a difference that could change the whole plan.
+## Find one decision worth keeping
 
-## Give the next session a fair chance
+Think of a question you answered along the way.
+Would you give the same answer on a different feature?
 
-Save the agreed scope and how you’ll check it in one work item.
-Open a fresh session and ask what the item authorizes.
-If the answer depends on what you said in the first chat, that’s the part still missing from the record.
+> “Leave this file alone.
+> I’m still working on it.”
 
-The prompt gets you one read-back.
-The seams skills give agents instructions for doing this across a project, including how to handle a decision you didn’t see coming.
-In seams, the person who has the final say on what to build is the **operator**.
-That’s you.
+That answer belongs on the work item.
+Once you’re done editing the file, it may never matter again.
+
+> “I’d rather finish an update by hand than risk losing someone’s edits.”
+
+That’s a reason another contributor could use when deciding what an entirely different command should do.
+If you want the project to follow it, keep it with the project’s design principles.
+
+The person or team who decides what to build is the **operator**.
+Here, that’s you.
+An agent can notice a reason worth keeping and suggest how to write it down.
+You decide whether it should guide other work.
+
+[See where decisions live](guide/decisions.md). <a id="canon-memory-and-reality"></a>
+
+## Close the chat
+
+Put the agreed scope, the limits, and how you’ll check the result in one issue or Markdown file.
+Link to any project rules you used.
+That’s your work item.
+
+Start a fresh session in the project, or ask a colleague who wasn’t part of the discussion.
+Give them the work item, not your conversation.
+
+```text
+What can you decide from the project alone?
+Show me where you found each answer. What would you still
+need to ask me before you could start? Don't change anything.
+```
+
+Compare the two answers.
+If the second reader missed a decision, check whether you wrote it down, whether they could find it, and whether they could tell you’d agreed to it.
+Those are three different problems.
+
+If the new reader finds a question you hadn’t thought of, that’s a good reason to have the conversation.
+The point is to spend your time on that question instead of answering the first one again.
+
+[Try the same exercise as a new maintainer of seams](guide/handover.md).
 
 ## Where seams fits in your workflow
 
 <a id="the-boundary-between-documentation-and-implementation"></a>
 
-Your tracker is where planning meets implementation.
-You can use seams to get work ready for your own implementation process, or bring your own ready issues and use seams to carry them out.
-You can also use both halves.
+The prompts let you try the idea once.
+The **conventions** give each kind of decision a place to live in your project.
+The **skills** are instructions that tell your coding agent when to look there, when to ask you, and what to update before it finishes the work.
 
-- [Follow one extension from proposal to review](guide/work.md). See the decision you’d make, the work item an agent gets, and what to try before you expand the API. <a id="from-an-idea-to-reviewed-work"></a>
-- [See what a fresh agent reads](guide/decisions.md). Find out which records to trust when an old plan, an accepted rule, and a passing test disagree. <a id="canon-memory-and-reality"></a>
-- [Choose a setup](guide/setup.md) for a new or existing project, with or without the command line tool. <a id="adoption-modes"></a><a id="setting-up-seams-in-a-project"></a><a id="start-adoption-and-choose-whether-to-install-skills"></a>
-- [Find a skill](guide/skills.md) by what you want to do and see which ones your agent loads on its own. <a id="the-skills"></a>
-- [Update a project](guide/maintenance.md) and check which installed skills you’ve edited before replacing them. <a id="upgrading-a-project-to-a-new-release"></a>
+For example, you can use `/seams-propose` to work through an idea, `/seams-plan` to get a read-back and work items, and `/seams-review` to check the result against what you agreed to.
+
+Already have a process you like?
+Your tracker is where the two can meet.
+Use seams to prepare work for your usual implementation process, give the implementation skills work you’ve already planned, or use both.
+
+- [Set up seams](guide/setup.md) in a new or existing project. <a id="adoption-modes"></a><a id="setting-up-seams-in-a-project"></a><a id="start-adoption-and-choose-whether-to-install-skills"></a>
+- [Find a skill](guide/skills.md) for the work you want to do. <a id="the-skills"></a>
+- [Maintain a project](guide/maintenance.md) and update installed skills. <a id="upgrading-a-project-to-a-new-release"></a>
 
 [CLI reference](cli.md) · [Supporting ideas](supporting-ideas.md) · [Design documents](design/index.md) <a id="the-optional-command-line-tool"></a>

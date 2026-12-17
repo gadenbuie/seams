@@ -39,12 +39,12 @@ Every other rule in the file reads the tokens, so a new palette is a matter of r
 | `--home-border-strong` | `#cfc0b1` | `#4e423d` | Borders around examples and between sections.        |
 | `--home-accent`        | `#b7410e` | `#e5794e` | Rust. A decision only the operator can make.         |
 | `--home-accent-strong` | `#8f300a` | `#f2946e` | Hover and pressed state of the accent.               |
-| `--home-stitch`        | `#9ebc9f` | `#6f8a70` | Sage thread in Mermaid diagrams.                     |
+| `--home-stitch`        | `#9ebc9f` | `#6f8a70` | Sage thread in diagrams and the return stitch.       |
 | `--home-plum`          | `#66225c` | `#c993b8` | The agent’s reply and informational callouts.        |
 
 The accent carries one meaning.
 Rust marks the operator’s part in the work.
-On the home page it marks the work you do with a strong model, the question about approval, and the invitation to try a feature.
+On the home page it marks the work you do with your agent, the decision about a proposed principle, and the invitation to try seams on a plan.
 
 Dark mode is a re-lit version of the same palette, not an inversion.
 The paper stays warm, the accent and plum lighten so they keep their contrast, and sage deepens.
@@ -76,7 +76,8 @@ It appears in a small set of places, and each one means "a join":
   The path runs 216 units before the word and the box clips it, so fresh stitches enter from the left as the pattern slides right.
 - **On the main action.** An inset seam appears on hover and keyboard focus.
 - **Between sections.** The home page draws dashed borders between sections in place of rules under headings.
-- **In the work diagram.** A curved seam separates the work you do with a strong model from the work you give to other agents.
+- **In the work diagram.** A curved seam separates the work you do with your agent from the work agents can carry out from the plan.
+  A return stitch runs from review back to design because what you learn on one change can guide the next.
 - **In the favicon and the titlebar mark.** The lowercase Fraunces `s`, tilted a few degrees counter clockwise, on a dark square hemmed in a gradient stitch that runs from light to deep rust.
   The stitching stops short of the bottom right corner, like a seam left open to be finished.
   The titlebar copy of the mark reverses its palette in each theme, and `home-layout.js` inlines it.
@@ -116,7 +117,7 @@ At 56rem the home page text becomes a single column while the four stages stay t
 The menubar sits on `--home-surface`, one step above the paper, in both themes.
 At 768px and below, the five navigation links move to a second row so the search and theme controls stay in reach.
 
-The home page sets the opening sentence and the example read-back in Fraunces.
+The home page sets the opening question and the examples of what the project keeps in Fraunces.
 The selected stage uses a solid underline so the choice remains clear without color.
 
 ## Cautions

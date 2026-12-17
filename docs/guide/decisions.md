@@ -1,76 +1,105 @@
 ---
-title: What a fresh agent reads
-description: Decide where to keep rules, proposals, notes, and design explanations, and what to do when they disagree with the code.
+title: What the project remembers
+description: Learn what existing project records can tell you, what governs new work, and how to keep a decision useful after the original conversation ends.
 ---
 
-# What a fresh agent reads
+# What the project remembers
 
-Six months after you [tried one extension](work.md), you ask a new agent to add PDF export.
-It finds this sentence in an old plan:
+If you’ve ever run `git blame` to find a commit and then followed a link to the issue that explains it, you’ve used your project’s memory.
 
-> Long-term goal: a simple core, with as much as possible built as extensions.
+The interesting part is often in the last place you look.
+The code tells you what someone did.
+The discussion tells you they considered the change you’re about to make and had a good reason to turn it down.
+Does that reason still apply?
 
-You might have agreed to that goal, or just to trying one extension.
-The agent can search the whole repository and still not know which.
-Where would *you* look for the answer?
+seams starts with the records people already use.
+A new contributor and a new agent ought to be able to find the same answer, even when neither has access to the original chat.
+
+## What each record can tell you
+
+| If you want to know…                     | Start with…                                                                                     |
+| :--------------------------------------- | :---------------------------------------------------------------------------------------------- |
+| What’s this project for?                 | The vision and the criteria for judging whether a feature fits.                                 |
+| What would we do in a similar situation? | A principle that explains a tradeoff or an invariant that sets a limit.                         |
+| What did we agree to build?              | An accepted proposal or a direct request recorded on a work item.                               |
+| What’s left to do?                       | The tracker, including open questions, progress, and checks.                                    |
+| Why did this change?                     | Git history and the issue or proposal behind the change.                                        |
+| How does it work now?                    | User documentation and design overviews, checked against code, tests, and the running software. |
+
+A project can remember a lot and still be hard to work on.
+It matters whether you can tell which record to trust for the question you have.
 
 <a id="canon-memory-and-reality"></a>
 
 ## Canon, memory, and reality
 
-The answer depends on the question.
+In everyday language, all of these records help the project remember.
+When you need to settle a disagreement, seams makes a finer distinction.
 
-**Should we prefer extensions?** Look in **canon**, the project’s vision, principles, and invariants.
-If you accepted the preference as a principle, the agent can apply it to PDF export without asking you again.
-Only you can accept a change to canon.
+Suppose an old plan says to replace all installed files during an update.
+A design principle says to preserve local edits.
+A user reports that their changes disappeared.
+Which source should the agent believe?
 
-**What did we agree to build last time?** Look in **memory**.
-The accepted proposal and work items say what the experiment covered.
-The plan explains how the agent intended to do it.
-Finding a goal in that plan doesn’t make it a rule for PDF export.
+**What should happen?** The principle tells you what the project values.
+Your accepted vision, principles, and invariants make up **canon**.
+Only the operator, the person or team deciding what to build, can accept changes to it.
 
-**Can an extension produce a PDF today?** Check **reality**.
-Read the code, run the tests, and try it.
-A design overview can point the agent to the right interface.
-Even a very good overview can’t prove what the interface does.
+**What work did we authorize?** The plan is **memory**, along with proposals, work items, documentation, and notes.
+Look for the accepted proposal or direct request behind the plan.
+Only those can authorize work, and neither overrides canon.
+The plan alone doesn’t give an agent permission to replace edited files.
+
+**What happened to this user?** Check **reality**.
+Try to reproduce the problem with their version, inspect the code, and run the tests.
+A principle says what you intended.
+It can’t tell you whether the updater kept that promise.
 
 The weight a source carries for a particular question is its **authority**.
-Permission to act is a separate question.
-Only an accepted proposal or your direct request authorizes work, and neither can override canon.
+You can accept the user’s report, find that the plan is out of date, and keep the principle.
+There’s no single ranking that answers all three questions.
 
 <a id="what-belongs-in-canon"></a>
 
 ## What belongs in canon
 
-Keep the reasons you’d want an agent to apply to a *different* feature.
-The same project might say three different things about extensions:
+> Every time you work on your software, you should be teaching your project something about how you want it to be built.
 
-- **Vision:** “People can adapt their exports without maintaining a copy of the app.” This describes who the project helps and how you’ll judge new ideas.
-- **Principle:** “Prefer an extension even when adding a format directly to the app would take less code.” A principle says which of two good things you’d usually choose and what you’re willing to give up.
-- **Invariant:** “Extensions never receive messages from other conversations.” You’d reject any change that broke this rule, even if it made an important feature possible.
+Start with the reason you gave for a decision.
+If it could help with a different decision tomorrow, consider keeping it.
 
+- **Vision** describes who the project is for and what they should be able to do. “People can update their tools without learning how the installer works.”
+- **A principle** takes a side when two good things compete. “Prefer leaving an extra file behind to risking the loss of someone’s edits.” Another project might reasonably favor an exact copy of the latest release.
+- **An invariant** states a rule you’d reject a change for breaking. “An unattended update never overwrites a file the user has edited.”
+
+These are examples of different commitments.
 An invariant wins over a principle.
-Agents can suggest a rule when you explain a decision.
-If the reason only applies once, leave it on the work item.
+A one-time exception like “skip this file until I finish editing it” belongs on the work item.
+
+An agent can suggest a principle when you explain your choice.
+If you disagree, it stays out of canon.
+The number of times a suggestion turns up in a chat or plan makes no difference.
 
 <a id="a-rule-can-be-ahead-of-the-code"></a>
 
 ### A rule can be ahead of the code
 
-Acceptance changes intent.
-Implementation changes reality.
-If you approve a new invariant in a proposal, the agent records it in canon at acceptance, even if the code doesn’t meet it yet.
-Mark it **Planned** so everyone knows the gap is deliberate.
+Suppose you accept a new invariant and discover that the updater breaks it.
+The agent applies the approved change to canon at acceptance and marks the invariant **Planned**.
 New work must follow it immediately.
 
 How much support a statement has in the implementation is its **grounding**.
 A rule can be planned, applied in code, or enforced by a test or a lint check.
-A passing test adds evidence without changing who gets to set the rule.
+Acceptance changes intent.
+Implementation changes reality.
+
+<a id="where-the-records-live"></a>
 
 ## Where the records live
 
-Keep your existing locations if they work.
-Otherwise a project might start here:
+Keep useful locations you already have.
+The conventions tell agents how to treat what they find there.
+If you’re starting from scratch, here’s one layout:
 
 ```text
 AGENTS.md                  Where to look, how to test, which tracker to use
@@ -94,31 +123,28 @@ That can be GitHub issues, kata, Markdown files, or another tracker agents can r
 
 ### What to keep after the work lands
 
-The proposal explains why you chose a direction.
-The work item holds the checks and results.
-What should a maintainer read to understand how extensions work *now*?
+A proposal can explain why you chose a design years ago.
+A maintainer needs to know what survived the intervening changes.
 
-When the answer is hard to reconstruct, keep a **design overview**.
-It can say exactly what extensions receive, how errors propagate, and where to check the code and tests.
-It can even say “must” without becoming a rule you accepted for all future designs.
-A change to the contract still needs authorization.
+When that’s hard to reconstruct, keep a **design overview**.
+It can describe a contract between components in detail, including what each must do when something fails.
+It points to the code and tests you can use to check its claims.
+The word “must” in an overview doesn’t give it authority to change the contract.
 
 Agents update affected overviews and user documentation with the code.
 You can also ask for `/seams-overview` followed by a subject or a path.
 See [how seams organizes its own overviews](../design/overviews/index.md).
 
-Local notes are different.
-They’re a place for experiments, including ones you discard.
-If you act on an experiment, put the relevant finding in the proposal or work item so nobody needs your private notes to continue.
+Local notes hold experiments and background, including ideas you discard.
+If you act on a finding, put the relevant part in the proposal or work item so nobody needs your private notes to continue.
 
 ## Three kinds of seams
 
-The same file can be useful to one reader and misleading to another.
-The boundaries help you decide what to pass along.
+A seam is a boundary where you need to decide what carries over.
 
 - **Authority:** A goal in an old plan can inform a discussion.
   It can’t settle one the way an accepted principle can.
-- **Work:** The decision to try plain text export doesn’t authorize a PDF exporter.
+- **Work:** Agreeing to update installed files doesn’t authorize changing how the installer handles new projects.
 - **Context:** A reviewer needs the agreed scope, the rules, and the change.
   Leaving out the implementer’s scratch notes lets the reviewer form an independent opinion.
 
@@ -126,4 +152,4 @@ When the records and the software disagree without an agreed reason, seams calls
 Run `/seams-review` without an argument to look for drift in the records since the last review.
 For a specific change, give it a branch, a range, or a work item.
 
-[Set up these conventions in your project](setup.md) or [browse the records with the CLI](maintenance.md).
+[Take over a real part of seams](handover.md) or [browse project records with the CLI](maintenance.md).

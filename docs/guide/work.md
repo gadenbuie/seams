@@ -1,126 +1,97 @@
 ---
 title: From proposal to review
-description: Follow an extension through a proposal, a plan, a question during implementation, and a review of the working software.
+description: Separate the decisions in a plan from the instructions, decide when agents should ask for help, and use what you learn on the next change.
 ---
 
 # From proposal to review
 
-Suppose your chat app can export a conversation.
-You’d like to let people add their own export formats without changing the app.
-Your agent suggests an extension API.
+By the time you finish a long planning session, you may know exactly what you want.
+The plan is full of decisions you made along the way.
+Some will guide the project for years.
+Others won’t matter once the work is done.
 
-There’s a smaller idea worth trying first.
-Could one extension save just the final reply as plain text?
-You could learn what an extension needs from the app before promising other developers an API you’ll have to support.
+If another agent starts a related feature tomorrow, how will it know which is which?
 
-This example uses [all the skills](skills.md).
-If you already have a planning or implementation process you like, [choose where it takes over](setup.md).
+## Why separate the proposal from the plan?
 
-## Decide what to build
-
-Ask your agent:
-
-```text
-/seams-propose Should we let extensions export chat replies?
-```
-
-A **proposal** is a decision you can review separately from the instructions for building it.
-You and the agent consider alternatives, including keeping export in the app.
-The proposal spells out the costs of the choice and what you’d leave for later.
-Here’s the part you might agree to:
-
-> **Try one extension inside the app.** Give it the final assistant reply as plain text, without the app’s formatting tags.
-> Keep the existing conversation export.
->
-> We’ll have two export paths to maintain while we try this.
-> In return we can change the interface as we learn what an extension needs.
-> We won’t publish the API or load third party code.
-
-One more question deserves its own answer: should the project generally favor extensions over adding features to the core?
-You can say yes to the experiment and leave that question open.
-
-A draft doesn’t authorize work.
-You can **accept** the proposal, **reject** it, **defer** it until later, or **withdraw** it if the question no longer matters.
-When you accept, the agent applies any changes you approved to the project’s standing rules, called [canon](decisions.md), right away.
-The rest of the decision applies to this work alone.
-
-For a real example, look at [what accepting the seams CLI proposal selected](https://github.com/gadenbuie/seams/blob/main/.agents/proposals/0003-npm-cli.md#work-selected-by-acceptance).
-The public commands needed a decision.
-The choice of a test library could wait for the implementer.
-
-## Check the plan without reading every task
-
-Give `/seams-plan` the accepted proposal’s path.
-The planner breaks the work into parts that a fresh agent can finish in one session.
-It puts something you can use early in the sequence.
-
-Before creating the work items, the planner shows you an outline of what depends on what, along with a **read-back**:
-
-> First you’ll be able to save the final reply from a chat.
-> Try it in a conversation where the assistant used a tool.
-> The file should contain only the answer you saw, without formatting tags.
->
-> I’ll keep the old export and leave the API private.
-> If the extension needs earlier messages or tool results, I’ll stop and ask.
-
-Correct the read-back if it’s off.
-Once you confirm, the planner records it with the work in your tracker.
-The plan can be as detailed as the implementers need.
-
-### What one agent gets
-
-Here’s an excerpt from a possible work item:
-
-> **Scope:** Pass the final reply to the bundled text exporter as `turn.text`.
-> Keep the code that strips formatting tags inside the app.
->
-> **Check:** Run the exporter on a conversation with an earlier reply, a tool call, and a final reply containing known tags.
-> Compare the saved file with the final reply stripped of those tags.
-> Verify that the existing export still includes the whole conversation.
-> Update the export help with both choices.
-
-### Why separate the proposal from the plan?
-
-A colleague once sent me a thoughtful plan they’d worked out with several models.
+A colleague asked the author of seams to review a plan they’d worked out with several models.
+Here are two excerpts, with the project details left out.
 On line 96 of 497, a single checkbox said:
 
 > `turn.text`: the last assistant message's text without known tags; test with a tool call
 
-There’s a seam at the semicolon.
-Everything before it tells extension authors what they can count on.
-Everything after it tells an implementer how to check it.
-I want a say in the API.
-I’m happy to leave the test to the agent.
+A seam is a boundary where you decide what carries over.
+Here there’s one at the semicolon.
+The first half defines what extension authors can count on.
+That decision has to survive the end of this task.
+The second half tells an implementer how to check it.
 
 Line 424 raised a different question:
 
 > Long-term goal: a simple core, with as much as possible built as extensions.
 
-I could want one extension without wanting that to be the rule for the whole project.
-That’s why [standing decisions live apart from individual plans](decisions.md).
+You could want one extension without wanting that to be the rule for the whole project.
+If you say “looks good,” what have you agreed to?
 
-## Choose where to spend your tokens
+A **proposal** gives you a place to decide what accepting an idea means.
+A **plan** gives agents the detail they need to carry it out.
+A long plan is fine when you don’t have to search it for the decisions that need you.
 
-A strong model can help you reason through what an extension should be allowed to read.
-Once you’ve settled that, how many more times do you want to pay a model to think it through?
+## Decide what to build
 
-The planner recommends a model tier for each task.
-The routing agent matches those tiers to models your tools support.
-For example:
+Here’s a simplified example based on [the real seams updater](handover.md).
+Imagine you maintain a tool that installs files in other people’s projects.
+Some people edit those files.
+You want to offer an easy way to update them when you release a new version.
 
-- **Low:** Given sample conversations and the expected files, implement the text exporter and test that the files match.
-- **Medium:** Find where the app handles a failed export and fit the new exporter into that path.
-  The behavior is settled, but the agent has to work out how the existing code handles it.
-- **High:** Review a plan for opening the API to other developers.
-  Which parts of the conversation would each design expose?
+```text
+/seams-propose How should updates handle files people have edited?
+```
 
-The point of a more detailed task is to leave less for the next agent to infer.
-If the planner can settle a question once for several tasks, a cheaper model may be enough for each one.
-For a single obvious fix, writing a plan could cost more than doing the work.
+You and the agent compare options.
+Should an update bring every file up to date, leave edited files alone, or try to merge the changes?
+The proposal records what each choice would cost.
+Here’s the part you might agree to:
 
-Review is part of that cost too.
-If the cheaper model’s changes keep coming back for fixes, the routing agent can move more work to a stronger model.
-Even if you only use one model, the scope and checks still tell a fresh session what you meant.
+> Replace files we installed if we can tell they haven’t changed.
+> Keep edited files and list them so people can finish the update by hand.
+> We won’t try to merge changes for them.
+
+You can **accept**, **reject**, **defer**, or **withdraw** the proposal.
+A draft doesn’t authorize work.
+If you accept a principle that should guide other commands too, the agent records it in [canon](decisions.md) at acceptance.
+An agent planning another command can use that principle before anyone writes the updater.
+
+## Check the plan without reading every task
+
+Give `/seams-plan` the accepted proposal’s path.
+The planner shows you how it will split the work, which parts depend on each other, and what you can try first.
+It also gives you a **read-back**:
+
+> First you’ll be able to preview which files would change.
+> Then you can apply the update.
+> I’ll leave edited files alone and report them.
+> If we can’t tell who wrote a file, I’ll ask before going further with that case.
+
+Maybe you thought the command would show a comparison of each file, not just a list of names.
+This is a good time to say so.
+The planner creates the work items after you confirm the outline and read-back.
+
+### What one agent gets
+
+The tracker holds enough detail for a fresh agent to start without the conversation.
+For example, one item might include:
+
+> **Scope:** Add a check that the updater preserves local edits.
+> Use the existing update command.
+> Don’t change its public options.
+>
+> **Verify:** Install two files from an older release.
+> Edit the first and run the update.
+> Check that the first is unchanged and listed as skipped, and that the second matches the new release.
+
+A proposal that stops at “preserve local edits” may be enough for you to judge the direction.
+An implementer also needs to know what to compare and a reviewer needs a way to tell whether it worked.
 
 ## Let agents do the work
 
@@ -129,53 +100,84 @@ For several items, give `/seams-route` the parent item’s tracker reference.
 The routing agent assigns independent work to agents in separate working copies, gets each change reviewed, and brings the changes together one at a time on an integration branch.
 You decide when to merge the result.
 
-Suppose you later decide to add several similar exporters.
-Have one agent finish the first and get it reviewed before other agents copy the pattern.
-Independent tasks can then run in parallel without repeating the first mistake across every format.
-
-The tracker holds progress, decisions, open questions, and evidence for each item.
-A new agent can resume from the tracker, repository files, and commits.
-It doesn’t need a transcript or a message from the last agent.
+Questions, answers, and evidence stay with each item.
+If someone else takes over halfway through, they can use the tracker, repository files, and commits to continue.
 
 ### When the agent stops
 
-Suppose a tool call fails and the assistant never writes a final reply.
-Should the app save an empty file, show an error, or disable export?
-Reusing the previous reply could save the wrong answer.
+Suppose the agent finds files from before the installer kept track of what it wrote.
+You might get a question like this:
 
-The agent checks the project’s rules first.
-If they don’t settle it, the agent records the question on the work item and pauses the affected work.
-You get the options, the consequences, and a recommendation.
-You don’t get a question about where to put a private helper.
+> Should the fallback for a missing content hash compare against the current template or return an unknown state?
 
-That distinction applies to any unresolved choice about product behavior, stored data, public or shared interfaces, safety, or what counts as done.
-Known choices of that kind belong in the proposal or planning discussion before work starts.
+To answer, you have to work out what either choice would do to someone’s files.
+The agent already has the code in front of it.
+It can do that work for you:
 
-If you choose to disable export, the answer goes on the item.
-If you decide to export tool results too, that changes the scope.
-Revisit the proposal and update the affected work after you agree on the change.
-A reason that could guide other features may be worth [keeping as a principle](decisions.md#what-belongs-in-canon).
+> We can’t tell whether people edited some files from older versions.
+> I suggest we leave those files alone and list them.
+> Some people will have to finish the update by hand, but we won’t risk overwriting their work.
+> Is that the tradeoff you want?
+
+Better still, if your project already has a rule that settles the question, the agent can apply it.
+When the rules don’t answer a consequential question, the agent records it on the work item and stops the part of the work that depends on the answer.
+It can continue independent work.
+
+The boundary is what the choice changes: product behavior, stored data, a shared interface, safety, or what counts as done.
+A local choice that’s easy to undo, like where to put a private helper, stays with the implementer.
+If the answer changes the agreed scope, revisit the proposal and update the affected work.
 
 ## Try the result
 
 Run `/seams-review` with the proposal path or tracker reference.
-The review compares the whole change with what you accepted, including the read-back.
-It also checks whether the updated help and design explanations agree with the code and tests.
 Reviewing each item separately can miss a gap between them.
+The agent checks the whole change against the proposal and read-back, and checks the documentation against the code and tests.
 
-Now open a conversation, ask a follow-up question, and save the reply.
-Read the file on its own.
-Can you tell what question it answers?
+Now try the update on a disposable project where you’ve edited a file.
+The test can show that the updater left your work intact.
+Can you tell from the report what you have to do next?
 
-The file might contain exactly what you asked for and still be useless without the question.
-That’s something to learn with one extension, while you can still change your mind about the API.
+That’s something you can learn from the first usable version.
+You may decide the report needs a change, the instructions need an example, or the tradeoff itself needs another look.
+
+## What carries over
+
+Suppose the reason you accepted extra manual work was that people should feel safe running a command without first checking which files it might change.
+An agent can suggest keeping that reason as a principle.
+You decide.
+
+The next person adding a cleanup command has a different problem, but they can use the same judgment.
+They don’t even have to know there was an update plan.
+
+[See how that decision actually works in seams](handover.md).
+
+## Choose where to spend your tokens
+
+A strong model can help you think through a difficult design choice.
+Once you’ve settled it, how many more times do you want to pay a model to reason it out?
+
+The planner recommends a model tier for each task.
+The routing agent matches those tiers to models your tools support.
+
+- **Low:** Add the specific test described in the work item above.
+- **Medium:** Fit a new check into an unfamiliar update path, following behavior you’ve already agreed on.
+- **High:** Review the design for cases where an update could lose someone’s work.
+
+A clear task can make a faster, cheaper model a good fit.
+Review is part of the cost.
+If changes keep coming back for fixes, the routing agent can move more work to a stronger model.
+Even with a single model, a fresh session benefits from a clear scope and checks.
+
+For several similar changes, get the first one working and reviewed before other agents copy the pattern.
+Independent work can then proceed in parallel with a tested example to follow.
 
 ## When to skip the proposal
 
-If the exporter includes a formatting tag you already agreed to remove, ask for the fix directly.
+If the updater reports the wrong file name, ask for the fix directly.
 A direct request authorizes the change.
-The agent still records it in the tracker, checks the result, and keeps the documentation accurate.
+The agent still records the work, checks the result, and keeps the documentation accurate.
 A single clear task doesn’t need a separate plan or a team of agents.
 
-Use a proposal when you’re changing the project’s direction or rules, coordinating across several parts of the design, or still deciding what the change should mean.
-If you already know what you want but need to split up the work, start with `/seams-plan`.
+Use a proposal when the work changes project rules, crosses several areas of the design, or leaves you unsure what to build.
+If you know what you want but need to split up the work, start with `/seams-plan`.
+If you already have a way to do that, [keep your planning process](setup.md).
