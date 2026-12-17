@@ -14,6 +14,9 @@
 
 :root {
     --home-paper: #fafaf9;
+    --home-linen: #fbf1d9;
+    --home-night: #321728;
+    --home-thread: #f6ad80;
     --home-surface: #ffffff;
     --home-ink: #2a1a24;
     --home-muted: #6d5e66;
@@ -110,13 +113,6 @@ h6 {
     font-family: var(--home-display);
     font-weight: 600;
     letter-spacing: -0.01em;
-}
-
-/* The canvas sits on the paper through the tokens above. */
-
-body.no-sidebar .content-area {
-    max-width: 70rem;
-    padding: 0 1.5rem 3rem;
 }
 
 /* docmd paints a blue radial wash on the content area in dark mode;
@@ -254,11 +250,6 @@ body.no-sidebar .docmd-breadcrumbs-row {
     display: none;
 }
 
-/* The guide link at the bottom repeats the hero call to action. */
-body.no-sidebar .next-page {
-    display: none;
-}
-
 /* A page that leaves out the table of contents, like the changelog, gives
    its text the full row. Pull it back to the site's reading measure, and
    keep it aligned with the content's left edge. */
@@ -273,402 +264,455 @@ body.toc-disabled .main-content {
     letter-spacing: normal;
 }
 
-.home-wordmark {
-    font-family: var(--home-display);
-    font-weight: 600;
-    font-size: clamp(4.2rem, 11vw, 7.5rem);
-    line-height: 0.95;
-    letter-spacing: -0.03em;
-    color: var(--home-ink);
-    margin: 0;
-    /* The wordmark shrinks to its glyphs, so the stitch below can span
-       exactly the word, whatever size the viewport gives it. */
-    width: fit-content;
+/* The homepage is a continuous story. Only its backgrounds go to the
+   edges of the window. Reading pages keep docmd's measure. */
+body.no-sidebar .content-area {
+    max-width: none;
+    padding: 0;
 }
 
-.home-stitch {
-    display: block;
-    width: 100%;
-    height: 12px;
-    margin: 0.9rem 0 0 0.25rem;
+body.no-sidebar .menubar-brand-text {
+    font-size: 1.3rem;
+    letter-spacing: -0.025em;
 }
 
-.home-stitch path {
-    stroke: var(--home-accent);
-}
+body.no-sidebar .page-footer-actions,
+body.no-sidebar .page-navigation { display: none; }
 
-/* The stitch runs once on load, about five and a half seconds, and
-   then sits still. Hovering the wordmark keeps it running forever;
-   moving off lets it stop at the end of the current stitch. Both
-   transitions stay quiet: the whole line of stitches slides right one
-   stitch at a time, like stitches feeding through a sewing machine.
-   Each move holds for half of its slice, then slides a full stitch (a
-   seven unit dash and a five unit gap, twelve units) over the other
-   half, so the slide itself is what you see; a discrete jump of a
-   whole period cannot look like movement at all, because a periodic
-   pattern shifted a full period renders as itself. The path runs 216
-   units before the word, so fresh stitches enter from the left as the
-   pattern travels right, and the box clips them at the wordmark, so
-   the seam is always exactly as wide as the word. Eighteen moves cover 216
-   units, eighteen whole periods, so the state where the run ends
-   renders exactly like the state where it began. */
-@keyframes home-stitch-run {
-    0%, 2.778% { transform: translateX(0); }
-    5.556%, 8.333% { transform: translateX(12px); }
-    11.111%, 13.889% { transform: translateX(24px); }
-    16.667%, 19.444% { transform: translateX(36px); }
-    22.222%, 25% { transform: translateX(48px); }
-    27.778%, 30.556% { transform: translateX(60px); }
-    33.333%, 36.111% { transform: translateX(72px); }
-    38.889%, 41.667% { transform: translateX(84px); }
-    44.444%, 47.222% { transform: translateX(96px); }
-    50%, 52.778% { transform: translateX(108px); }
-    55.556%, 58.333% { transform: translateX(120px); }
-    61.111%, 63.889% { transform: translateX(132px); }
-    66.667%, 69.444% { transform: translateX(144px); }
-    72.222%, 75% { transform: translateX(156px); }
-    77.778%, 80.556% { transform: translateX(168px); }
-    83.333%, 86.111% { transform: translateX(180px); }
-    88.889%, 91.667% { transform: translateX(192px); }
-    94.444%, 97.222% { transform: translateX(204px); }
-    100% { transform: translateX(216px); }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .home-stitch path {
-        animation: home-stitch-run 5.4s ease-out 1;
-    }
-
-    .home-wordmark:hover .home-stitch path {
-        animation-iteration-count: infinite;
-    }
-}
-
-/* The opening and the example share the same reading columns. */
 .home {
+    --gutter: clamp(1.25rem, 6vw, 6rem);
+    --space: clamp(4.75rem, 9vw, 9rem);
+    --panel: color-mix(in srgb, var(--home-paper) 48%, var(--mark-square));
+    --stitch-line: color-mix(in srgb, var(--home-stitch) 67%, var(--home-ink));
+    font: clamp(1.02rem, 1.32vw, 1.2rem)/1.58 var(--home-body);
     color: var(--home-ink);
-    font: 1rem/1.65 var(--home-body);
     overflow-wrap: anywhere;
 }
 
-.home-hero, .home-example, .home section {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 1.5rem clamp(2rem, 5vw, 5rem);
-    padding: clamp(2rem, 4vw, 3.5rem) 0;
-    scroll-margin-top: calc(var(--menubar-h) + 1rem);
+.home-measure {
+    width: min(77rem, 100% - 2 * var(--gutter));
+    margin-inline: auto;
 }
 
-.home-hero, .home-start { align-items: center; }
-.home-hero { padding-block: clamp(2rem, 4.5vw, 4rem); }
-.home section { border-top: 1px dashed var(--home-border-strong); }
-
-.home h2 {
+.home :is(h1, h2, h3) {
     margin: 0;
     padding: 0;
-    color: var(--home-ink);
-    font: 600 clamp(1.8rem, 3vw, 2.35rem)/1.14 var(--home-display);
+    color: inherit;
+    font: 600 clamp(2.4rem, 4.6vw, 4.45rem)/1.06 var(--home-display);
+    letter-spacing: -0.028em;
     text-wrap: balance;
+    border: none;
 }
 
-.home h2 em {
-    color: var(--home-accent);
+.home :is(h1,h2) em {
     font-weight: 500;
+    color: var(--home-accent);
+}
+
+.home h3 {
+    font-size: clamp(1.45rem, 2.2vw, 1.95rem);
+    letter-spacing: -0.012em;
 }
 
 .home p {
-    font-size: inherit;
-    line-height: inherit;
-    margin: 1rem 0 0;
+    font: inherit;
+    margin: 1.2em 0 0;
     text-wrap: pretty;
 }
 
-.home p:first-child {
-    margin-top: 0;
-}
-
 .home a {
-    text-underline-offset: 0.2em;
-    text-decoration: underline;
-}
-
-.home a:focus-visible,
-.home button:focus-visible,
-.home-flow input:focus-visible + label {
-    outline: 2px solid var(--home-accent);
-    outline-offset: 3px;
-}
-
-.home .home-lede {
-    font: 600 clamp(1.85rem, 3.4vw, 2.9rem)/1.1 var(--home-display);
-    letter-spacing: -0.02em;
-    text-wrap: balance;
-}
-
-.home-lede em {
-    color: var(--home-accent);
     font-weight: 500;
+    text-underline-offset: 0.23em;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
 }
 
-.home .home-problem {
-    padding-block: clamp(1.8rem, 3vw, 2.8rem);
-    align-items: start;
+.home p + a { display: inline-block; margin-top: 1.25rem; }
+.home a:hover { text-decoration-thickness: 2px; }
+.home :is(a,button,summary):focus-visible { outline: 3px solid var(--home-accent); outline-offset: 5px; }
+.home img { display: block; margin: 0; height: auto; border-radius: 0; }
+.home :is(dl,dd) { margin: 0; }
+
+.home-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 3%;
+    align-items: center;
+    padding-block: clamp(4rem, 7.25vw, 8rem);
 }
 
+.home-hero h1 {
+    font-size: clamp(3.4rem, 5.85vw, 5.55rem);
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    text-wrap: initial;
+}
+
+.home-hero h1 em { white-space: nowrap; }
+.home-hero h1 span { position: relative; display: inline-block; }
+
+.home-stitch {
+    position: absolute;
+    inset: auto 0 -0.13em 0.02em;
+    width: 100%;
+    height: 0.15em;
+    stroke: var(--home-accent);
+}
+
+/* Draw a single line of stitches once. No content depends on motion. */
+@media (prefers-reduced-motion: no-preference) {
+    .home-stitch { animation: feed-thread 1.2s steps(18, end) both; }
+    @keyframes feed-thread {
+        from { clip-path: inset(0 100% 0 0); }
+        to { clip-path: inset(0); }
+    }
+}
+
+.home-hero p { max-width: 43ch; margin-top: 1.8rem; }
+.home-folder { width: 100%; }
 .home-actions {
     display: flex;
-    flex-wrap: wrap;
-    gap: 1rem 1.6rem;
-    margin-top: 1.8rem;
     align-items: center;
-    font-weight: 500;
+    gap: 1rem clamp(1.4rem, 2.25vw, 2.2rem);
+    flex-wrap: wrap;
+    font-size: 1.04rem;
+    margin-top: 2rem;
 }
 
 .home .home-button-primary {
     position: relative;
-    padding: 0.65rem 1.25rem;
-    background: var(--home-accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.88rem 1.5rem;
     color: var(--home-paper);
-    text-decoration: none;
+    background: var(--home-accent);
     border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
 }
 
-.home .home-button-primary:hover {
-    background: var(--home-accent-strong);
-}
-
+.home .home-button-primary:hover { background: var(--home-accent-strong); }
 .home-button-primary::after {
     content: "";
     position: absolute;
     inset: 5px;
     border: 1px dashed currentColor;
-    border-radius: 3px;
-    opacity: 0;
+    border-radius: 4px;
+    opacity: 0.65;
 }
 
-.home-button-primary:is(:hover, :focus-visible)::after {
-    opacity: 0.7;
-}
-
-/* One seam runs between the two areas of responsibility. The labels
-   stay in HTML so they can wrap independently of the drawing. */
-.home-flow {
+/* Contrast the private conversation with the open project below it. */
+.home-problem {
     position: relative;
+    background: var(--home-night);
+    color: var(--home-linen);
+    padding-block: clamp(3rem, 6vw, 6rem);
+}
+
+.home-problem::before, .home-problem::after {
+    position: absolute;
+    inset: 0.7rem 0 auto;
+    content: "";
+    border-top: 2px dashed var(--home-thread);
+    opacity: 0.56;
+}
+
+.home-problem::after { top: auto; bottom: 0.7rem; }
+.home-problem .home-measure, .home-start .home-measure {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    min-inline-size: 0;
-    padding: 0;
-    margin: 0;
-    border: 0;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 8%;
 }
 
-.home-division {
+.home-problem img { width: 100%; max-width: 32rem; justify-self: center; }
+.home-problem h2 { max-width: 14ch; }
+.home-problem h2 em { color: var(--home-thread); }
+.home-problem p { max-width: 46ch; }
+
+/* Four patches, read left to right as one stitched strip. */
+.home-memory, .home-process {
+    padding-block: var(--space);
+    text-align: center;
+}
+
+.home-memory > p, .home-lesson p, .home-process > p {
+    margin-inline: auto;
+    max-width: 56ch;
+    text-wrap: balance;
+}
+
+.home .home-sampler {
+    margin: clamp(2.2rem, 4vw, 4rem) auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
     position: relative;
-    grid-column: 1 / -1;
+    --patch: clamp(7rem, 11vw, 10rem);
+}
+
+.home-sampler::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--patch) / 2) 12.5% auto;
+    border-top: 2px dashed var(--stitch-line);
+}
+
+.home-sampler > div { position: relative; }
+.home-sampler img {
+    width: var(--patch);
+    margin: 0 auto 1rem;
+}
+
+.home-sampler dt {
+    font: 600 clamp(1.46rem, 2vw, 1.92rem)/1.15 var(--home-display);
+    letter-spacing: -0.025em;
+}
+
+.home-sampler dd { font-size: 0.95em; color: var(--home-muted); padding: 0.4em; }
+.home-memory a, .home-lesson a { font-size: 1.03rem; }
+
+/* One answer, different lifetimes. The star on the thread is the same
+   star as the design principle above and on the project folder. */
+.home-lesson, .home-start { background: var(--panel); padding-block: var(--space); }
+.home-lesson { text-align: center; }
+.home-lesson h2, .home-process h2 { max-width: 23ch; margin-inline: auto; }
+.home-choices {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    min-height: 6rem;
-    align-items: center;
-    text-align: center;
-    font: 600 clamp(0.9rem, 1.6vw, 1.1rem)/1.3 var(--home-body);
-    color: var(--home-accent-strong);
+    margin: clamp(2.5rem, 5vw, 4.5rem) auto 0;
+    max-width: 68rem;
 }
 
-.home-division span {
-    position: relative;
-    z-index: 1;
-    padding: 1.4rem 12%;
+.home-choices > div { padding-inline: 8%; }
+.home-choices > div + div { border-left: 2px dashed var(--home-border-strong); }
+.home-choices h3 { color: var(--home-muted); font: 600 0.95rem/1.45 var(--home-body); letter-spacing: 0; }
+.home-choices blockquote {
+    border: none;
+    padding: 0;
+    margin: 0.8rem 0 0;
     text-wrap: balance;
-    transform: translateY(-8%);
-}
-
-.home-division span + span {
+    background: none;
+    font: italic 500 clamp(1.6rem, 2.55vw, 2.5rem)/1.25 var(--home-display);
     color: var(--home-plum);
-    transform: translateY(8%);
 }
 
-.home-division svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-}
+.home-choices > div:last-child blockquote { color: var(--home-accent-strong); }
+.home-lesson img { width: min(80%, 39rem); margin: 1rem auto 0; }
+.home-lesson p + p { margin-top: 0.8rem; }
 
-.home-intent { fill: color-mix(in srgb, var(--home-accent) 12%, var(--home-paper)); }
-.home-work { fill: color-mix(in srgb, var(--home-plum) 13%, var(--home-paper)); }
-.home-handoff {
-    fill: none;
-    stroke: var(--home-muted);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-dasharray: 7 5;
-}
-
-.home-flow input, .home-flow legend {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-}
-
-.home-flow label {
-    padding: 0.85rem 0;
-    cursor: pointer;
-    text-align: center;
-    color: var(--home-muted);
-    font: 600 clamp(0.92rem, 2vw, 1.42rem)/1.3 var(--home-display);
-    border-bottom: 1px solid var(--home-border-strong);
-}
-
-.home-flow label:hover { color: var(--home-ink); background: var(--home-surface); }
-.home-flow input:checked + label {
-    color: var(--home-ink);
-    background: var(--home-surface);
-    border-bottom: 3px solid currentColor;
-}
-
-/* Overlap the panels to reserve the height of the longest answer.
-   Changing stages shouldn't move the diagram or the principle below. */
-.home-example {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    padding-block: 2.25rem 1rem;
-    visibility: hidden;
-}
-
-.home-example h2 { font-size: clamp(1.5rem, 2.35vw, 2rem); }
-.home-example p { margin-top: 0.6rem; }
-.home-record { color: var(--home-plum); }
-.home-record strong { font-size: 0.94rem; }
-.home-record p { font: italic 500 1.37rem/1.4 var(--home-display); }
-
-#stage-design:checked ~ #design-example,
-#stage-plan:checked ~ #plan-example,
-#stage-implement:checked ~ #implement-example,
-#stage-review:checked ~ #review-example { visibility: visible; }
-
-/* The return stitch points back from Review to Design. */
-.home-return {
-    grid-column: 1 / -1;
+/* Keep all four stages visible. Supporting example text is opt-in. */
+.home-ribbon {
     position: relative;
-    width: 76%;
-    margin: 0 auto;
-    padding-top: 1.35rem;
-    text-align: center;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: clamp(2.5rem, 5vw, 4rem) auto 0;
+    min-height: clamp(5.5rem, 8vw, 7rem);
+    color: var(--home-linen);
+    background: var(--home-night) url('../patchwork/ribbon.webp') no-repeat center / 100% 100%;
+    border-radius: 5px;
+    align-items: center;
+    text-wrap: balance;
+    font-size: clamp(1rem, 1.65vw, 1.36rem);
     font-weight: 600;
-    color: var(--home-muted);
+    line-height: 1.2;
 }
 
-.home-return svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 2.65rem;
-    fill: none;
-    stroke: var(--home-stitch);
-    stroke-width: 2;
-    stroke-dasharray: 7 5;
-    stroke-linecap: round;
+.home-ribbon span { transform: translateY(-0.37em); padding-right: 6%; }
+.home-ribbon span + span { transform: translateY(0.37em); padding: 0 0 0 6%; }
+.home .home-stages {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    margin: 1.8rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.home .home-stages li { padding: 0 8%; margin: 0; }
+.home-stages p { margin-top: 0.65rem; font-size: 0.93em; line-height: 1.5; text-wrap: balance; }
+.home-process .home-return {
+    position: relative;
+    max-width: none;
+    width: 75%;
+    margin: 0 auto;
+    font-weight: 500;
+    font-style: italic;
+    color: var(--home-plum);
+    font-family: var(--home-display);
+    font-size: clamp(1.25rem, 2.4vw, 1.8rem);
+    padding-top: 0.9rem;
 }
 
 .home-return::before {
     content: "";
     position: absolute;
-    inset: 0.16rem auto auto 0.25%;
-    width: 0.65rem;
-    height: 0.65rem;
-    border: solid var(--home-muted);
+    inset: 0 0 auto;
+    height: 1.6em;
+    border: 2px dashed var(--stitch-line);
+    border-top: 0;
+    border-radius: 0 0 1.3em 1.3em;
+}
+
+.home-return::after {
+    content: "";
+    position: absolute;
+    inset: 0.1rem auto auto 1px;
+    width: 0.75rem;
+    height: 0.75rem;
+    border: solid var(--stitch-line);
     border-width: 2px 2px 0 0;
     transform: translateX(-50%) rotate(-45deg);
 }
 
-.home-return span {
-    display: inline-block;
-    position: relative;
-    max-width: 85%;
-    padding-inline: 1rem;
-    background: var(--home-paper);
+.home-return span { position: relative; padding: 0 0.6em; background: var(--home-paper); }
+.home-example {
+    margin: 2.5rem auto 0;
+    max-width: 46rem;
+    font-size: 1.05rem;
+    text-align: left;
 }
 
-.home-principle {
-    max-width: 40rem;
-    margin: 1rem auto clamp(2rem, 4vw, 3.5rem);
+.home-example summary {
+    padding: 0.8rem 0;
     text-align: center;
-    text-wrap: balance;
-}
-
-.home-principle p:first-child {
-    color: var(--home-accent-strong);
-    font: italic 500 clamp(1.5rem, 2.45vw, 2rem)/1.25 var(--home-display);
-}
-
-.home-principle p { text-wrap: balance; }
-.home-why details { margin-block: 1rem; }
-.home-why summary {
-    cursor: pointer;
+    color: var(--home-accent);
     font-weight: 600;
-    padding-block: 0.45rem;
-    color: var(--home-ink);
+    cursor: pointer;
 }
 
-.home-why summary:hover { text-decoration: underline; }
-.home-why summary:focus-visible { outline: 2px solid var(--home-accent); outline-offset: 3px; }
+.home-example summary:hover { text-decoration: underline; text-underline-offset: 0.22em; }
+.home-example dl > div {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    gap: 0.5rem 1rem;
+    border-top: 1px dashed var(--home-border-strong);
+    padding: 1rem 0;
+}
 
+.home-example dt { font-weight: 600; }
+.home-start { padding-block: calc(var(--space) * 0.8); }
+.home-start .home-measure { grid-template-columns: 1fr 0.88fr; }
+.home-start p { max-width: 44ch; }
+.home-start h2 { font-size: clamp(2.4rem, 4vw, 3.75rem); }
+.home-start #start-a-project { font-size: 1.025rem; }
 .home-copy {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
-    margin: 1.2rem 0;
-    padding: 1.2rem;
-    background: var(--home-surface);
-    border: 1px dashed var(--home-border-strong);
+    padding: 1rem 1.25rem;
+    gap: 0.6rem;
+    background: var(--home-night);
+    border-radius: 8px;
+    color: var(--home-linen);
 }
 
 .home-copy code {
+    font: 500 clamp(0.94rem, 1.32vw, 1.09rem)/1.5 var(--home-mono);
+    color: inherit;
     user-select: all;
     padding: 0;
     background: none;
-    font-size: 0.94rem;
     white-space: normal;
 }
 
 .home-copy button {
     margin-inline-start: auto;
-    padding: 0.5rem 0.7rem;
+    padding: 0.48rem 0.68rem;
+    background: none;
+    color: inherit;
     font: 500 0.9rem/1.4 var(--home-body);
-    background: var(--home-paper);
-    color: var(--home-accent);
-    border: 1px solid var(--home-border-strong);
-    border-radius: 5px;
+    border: 1px dashed currentColor;
+    border-radius: 4px;
     cursor: pointer;
 }
 
-.home-copy button:hover { border-color: currentColor; }
+.home-copy button:hover { color: var(--home-thread); }
 
-@media (max-width: 56rem) {
-    .home { max-width: 40rem; margin: auto; }
-    .home-hero, .home-example, .home section {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 1rem;
+@media (max-width: 62rem) {
+    .home { --gutter: 5vw; }
+    .home-hero { grid-template-columns: 1.07fr 1fr; gap: 0; }
+    .home-hero h1 { font-size: 6.05vw; }
+    .home-sampler dd { font-size: 0.95rem; }
+    .home .home-stages li { padding-inline: 0.65rem; }
+    .home-start .home-measure { gap: 5%; }
+    .home-start .home-actions { gap: 1rem; }
+}
+
+@media (max-width: 48rem) {
+    .home { --gutter: clamp(1.25rem, 6vw, 2.6rem); --space: 4.5rem; }
+    .home-hero, .home-problem .home-measure, .home-start .home-measure {
+        grid-template-columns: minmax(0,1fr);
+        gap: 1.65rem;
+        max-width: 33rem;
     }
-    .home-flow { grid-template-columns: 1fr 0.8fr 1.45fr 1fr; }
-    .home-flow label { font-family: var(--home-body); }
-    .home-example { grid-template-rows: auto 1fr; }
+    .home-hero { padding-block: 3rem 1.8rem; }
+    .home-hero h1 { font-size: clamp(2.25rem, 10.7vw, 4.1rem); text-wrap: balance; }
+    .home-hero p { margin-top: 1.3rem; }
+    .home-folder { width: min(90%, 25rem); justify-self: center; }
+    .home-problem { padding-block: 3.5rem; }
+    .home-problem img { width: min(74%, 19rem); }
+    .home-problem h2 { max-width: none; }
+    .home .home-sampler {
+        grid-template-columns: 1fr 1fr;
+        row-gap: 1.6rem;
+        --patch: 6.5rem;
+    }
+    .home-sampler::before { content: none; }
+    .home-sampler img { margin-bottom: 0.4rem; }
+    .home-sampler dt { font-size: clamp(1.2rem, 4.7vw, 1.48rem); text-wrap: balance; }
+    .home-sampler dd { text-wrap: balance; }
+    .home-choices { grid-template-columns: 1fr; gap: 1.7rem; }
+    .home-choices > div { padding-inline: 0; }
+    .home-choices > div + div { border: none; }
+    .home-lesson img { width: 100%; }
+    .home-ribbon { font-size: 0.88rem; background-image: url('../patchwork/ribbon-small.webp'); }
+    .home-ribbon span, .home-ribbon span + span { padding-inline: 9%; }
+    .home .home-stages { grid-template-columns: 1fr; text-align: left; gap: 0; margin-bottom: 0; }
+    .home .home-stages li { position: relative; padding: 0 0 1.75rem 2rem; }
+    .home-stages li::before {
+        content: "";
+        position: absolute;
+        top: 0.45rem;
+        left: 0;
+        width: 0.8rem;
+        height: 0.8rem;
+        border-radius: 50%;
+        background: var(--home-accent);
+    }
+    .home-stages li:nth-child(n+3)::before { background: var(--home-plum); }
+    .home-stages li::after {
+        content: "";
+        position: absolute;
+        top: 1.5rem;
+        bottom: -0.15rem;
+        left: calc(0.4rem - 1px);
+        border-left: 2px dashed var(--stitch-line);
+    }
+    .home-stages p { margin-top: 0.35rem; text-wrap: pretty; font-size: 1rem; }
+    .home-process .home-return { width: 100%; text-align: left; padding: 0 0 0 2rem; }
+    .home-return span { padding: 0; }
+    .home-return::before { width: 1.15rem; height: 0.9rem; left: calc(0.4rem - 1px); border-right: none; border-radius: 0 0 0 10px; }
+    .home-return::after { top: 0.67rem; left: 1.4rem; transform: translateX(-50%) rotate(45deg); width: 0.52rem; height: 0.52rem; }
+    .home-example { margin-top: 1.5rem; }
+    .home-example dl > div { grid-template-columns: 1fr; }
+    .home-start .home-measure { gap: 2.5rem; }
+    .home-copy { padding: 0.85rem; }
+    .home-actions { font-size: 0.98rem; gap: 0.8rem 1.3rem; margin-top: 1.6rem; }
+    .home .home-button-primary { padding-inline: 1.15rem; }
 }
 
 @media (max-width: 40rem) {
-    .content-area { padding: 0 1.1rem 2.5rem !important; }
-    .home-flow label { font-size: clamp(0.78rem, 3.6vw, 0.92rem); }
-    .home-division span { padding: 1rem 12%; }
-    .home-return { width: 88%; font-size: 0.875rem; line-height: 1.35; }
-    .home-return span { padding-inline: 0.5rem; }
-    .home-record p { font-size: 1.18rem; }
-    .home-lede em { white-space: nowrap; }
-    .home .home-wordmark { font-size: 4rem; }
-    .home-actions { gap: 0.75rem 1rem; font-size: 0.9rem; }
-    .home .home-button-primary { padding-inline: 0.9rem; }
+    body:not(.no-sidebar) .content-area { padding: 0 1.1rem 2.5rem !important; }
+}
+
+@media (max-width: 23rem) {
+    .home-hero .home-actions { gap: 0.85rem; font-size: 0.92rem; }
+    .home .home-button-primary { padding-inline: 0.9rem; gap: 0.65rem; }
+}
+
+@media (forced-colors: active) {
+    .home-ribbon { background-image: none; }
+    .home .home-button-primary { border: 1px solid ButtonText; }
 }
 
 /* ---------------------------------------------------------------------------

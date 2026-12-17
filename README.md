@@ -1,11 +1,15 @@
 # seams
 
+<img src="docs/assets/patchwork/project.webp" width="220" align="right" alt="A patchwork project folder holds a conversation, code, and checks together.">
+
 **When the chat ends, what does your project remember?**
 
 seams is a set of Markdown conventions and skills for coding agents.
-Your agents keep the decisions you make together in the project, where the next person or agent can use them.
+Keep the decisions you make together where the next contributor can use them.
 
 [Try it on a plan](docs/guide.md) · [Set up seams](docs/guide/setup.md)
+
+<br clear="right">
 
 ## “Didn’t we just decide that?”
 
@@ -15,60 +19,63 @@ Later, in the diff, you find a decision you wish the agent had asked you about.
 
 A plan can record every choice you made and still leave you as the only person who knows how to make the next one.
 
-## What passes from one stage to the next?
-
-Here’s an example based on the seams updater.
-
-**Design.** Decide what to build before getting into how to build it.
-
-> Let people update the files we installed without losing their edits.
-> We’ll leave merging their changes for later.
-
-**Plan.** Check the agent’s [read-back](docs/guide/work.md) before it writes the tasks.
-
-> I’ll update the files we installed.
-> If you’ve edited one, I’ll leave it alone and tell you what I skipped.
-
-**Implement.** Once you’ve decided the behavior, a faster, cheaper model can write the test.
-
-> Install two files.
-> Edit one. Run the update.
-> Check that only the untouched file changed and the report names the other one.
-
-**Review.** A reviewer checks the work against the proposal.
-You try it and notice a case you missed.
-
-> We can’t tell who wrote some older files.
-> Should we skip those too, even if that leaves more work for you?
-
-Your answer might give the agent a reason to suggest a principle:
-
-> **When in doubt, preserve the user’s work.**
-
-If you accept that principle, the next person writing an *uninstaller* has a reason to keep files you edited.
-You never had to discuss an uninstaller.
-
 ## Your project already remembers
 
-Git remembers what changed.
-Tests record what you expect.
-Your docs explain how things work.
-A teammate taking over tomorrow needs to know which decisions still stand, too.
-
+A teammate taking over tomorrow would look in a few familiar places.
 With coding agents, that handover happens every time you start a fresh session.
-A **seam** is a boundary where you decide what carries over.
 
-“Leave this file alone” belongs on one issue.
-A principle that should guide every change belongs with the project’s design.
+| Record            | Question                  |
+| :---------------- | :------------------------ |
+| Git history       | What changed?             |
+| Tests             | What should still work?   |
+| Documentation     | How does it fit together? |
+| Design principles | Why do it this way?       |
 
-The skills tell agents to check the rules before asking you, record your answer on the work item, and update the docs with the code.
-They can suggest a new rule, but only you can accept it.
+seams builds on the records you already keep.
+Its skills tell agents where to look, which decisions still apply, and what to update as they work.
 
-[See what a new maintainer inherits](docs/guide/handover.md)
+[See where each decision lives](docs/guide/decisions.md)
+
+## What carries over to the next change?
+
+On one work item:
+
+> “Leave this file alone.
+> I’m still editing it.”
+
+In the project’s principles:
+
+> “I’d rather finish an update by hand than risk losing someone’s edits.”
+
+That’s a **seam** between a decision about one task and a reason that might guide many.
+Your agent can suggest a principle.
+You decide whether to keep it.
+
+If you do, someone writing an *uninstaller* knows why they should preserve local edits.
+You never had to discuss an uninstaller.
+
+[Take over a real part of seams](docs/guide/handover.md)
+
+## Spend your time on the decisions that need you
+
+Agree on what to build before you get into how to build it.
+The more precisely you can describe a task, the easier it is to give it to a faster, cheaper model and check the result.
+
+1. **Design.** Review a proposal that says what you’d be agreeing to and what can wait.
+1. **Plan.** The agent tells you what it understood.
+   You check it before the agent writes the tasks.
+1. **Implement.** Agents follow the project’s rules and ask when those rules leave a big decision open.
+1. **Review.** An independent reviewer checks the change.
+   You try it and decide what’s right.
+
+What you learn can guide the next design.
+
+[See an example update plan](docs/guide/work.md)
 
 ## Keep your workflow
 
-Use seams to plan work for your existing process, bring your own ready tasks, or use both halves.
+Use seams for planning, implementation, or both.
+Keep your coding agent and tracker.
 
 ```sh
 npx @grrrck/seams init
@@ -77,7 +84,7 @@ npx @grrrck/seams init
 Run this in your project and give the output to your agent.
 It proposes [where to keep decisions](docs/guide/decisions.md#where-the-records-live) before changing files.
 
-[Choose a setup](docs/guide/setup.md) · [Browse the skills](docs/guide/skills.md) · [CLI](docs/cli.md) · [Supporting ideas](docs/supporting-ideas.md)
+[Try it without installing](docs/guide.md) · [Choose a setup](docs/guide/setup.md) · [Browse the skills](docs/guide/skills.md) · [CLI](docs/cli.md) · [Supporting ideas](docs/supporting-ideas.md)
 
 ## Work on seams itself
 
