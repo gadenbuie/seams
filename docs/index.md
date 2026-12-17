@@ -51,7 +51,7 @@ description: Keep the decisions you make with coding agents in the project, wher
 </section>
 <section class="home-process home-measure">
 <h2 id="from-design-to-review">Spend your time on the decisions <em>that need you.</em></h2>
-<p>Agree on what to build before you get into how to build it. The more precisely you can describe a task, the easier it is to give it to a faster, cheaper model and check the result.</p>
+<p>Agree on what to build before you get into how to build it. The clearer the project’s vision and the principles that matter, the more precisely an agent can plan the work. You find out when a feature contradicts the vision before you agree to it.</p>
 <div class="home-ribbon"><span>You and your agent</span><span>Agents working from the plan</span></div>
 <ol class="home-stages">
 <li><h3>Design</h3><p>Review a proposal that says what you’d be agreeing to and what can wait.</p></li>
@@ -59,16 +59,16 @@ description: Keep the decisions you make with coding agents in the project, wher
 <li><h3>Implement</h3><p>Agents follow the project’s rules and ask when those rules leave a big decision open.</p></li>
 <li><h3>Review</h3><p>An independent reviewer checks the change. You try it and decide what’s right.</p></li>
 </ol>
-<p class="home-return"><span>What you learn can guide the next design.</span></p>
+<p class="home-return"><span>Some contradictions only show up once work starts. Agents raise them, you decide, and the project learns.</span></p>
 <details class="home-example">
-<summary>See an example update plan</summary>
+<summary>See an example retry plan</summary>
 <dl>
-<div><dt>Proposal</dt><dd>Let people update the files we installed without losing their edits. We’ll leave merging their changes for later.</dd></div>
-<div><dt>Read-back</dt><dd>“I’ll update the files we installed. If you’ve edited one, I’ll leave it alone and tell you what I skipped.”</dd></div>
-<div><dt>Work item</dt><dd>Install two files. Edit one. Run the update. Check that only the untouched file changed and the report names the other one.</dd></div>
-<div><dt>Question in review</dt><dd>“We can’t tell who wrote some older files. Should we skip those too, even if that leaves more work for you?”</dd></div>
+<div><dt>Vision</dt><dd>Every command finishes in a few seconds, so our users can run it in a loop.</dd></div>
+<div><dt>Proposal</dt><dd>Retry a download when the connection drops. We’ll leave resuming a partial file for later.</dd></div>
+<div><dt>Read-back</dt><dd>“I’ll try a dropped download again. If the server says the file is gone, I’ll stop and tell you what it said.”</dd></div>
+<div><dt>Question in the work</dt><dd>“Three tries with a growing wait can take a minute. Our vision says commands finish in seconds. Should a retry wait, or give up straight away?”</dd></div>
 </dl>
-<a href="guide/work.md">Follow the full example</a>
+<a href="guide/work.md">Follow a full walkthrough</a>
 </details>
 </section>
 <section class="home-start" id="try-it">
@@ -85,7 +85,6 @@ description: Keep the decisions you make with coding agents in the project, wher
 <button type="button" hidden>Copy prompt</button>
 </div>
 <p>Your agent proposes <a href="guide/decisions.md#where-the-records-live">where to keep decisions</a> before changing files.</p>
-<a href="guide/skills.md">Browse the skills</a>
 </div>
 </div>
 </section>

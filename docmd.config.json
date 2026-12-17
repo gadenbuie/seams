@@ -57,7 +57,7 @@
     },
     "footer": {
       "style": "minimal",
-      "content": "\u00a9 2026 Garrick Aden-Buie.",
+      "content": "\u00a9 2026 [Garrick Aden-Buie](https://garrickadenbuie.com).",
       "branding": false
     }
   },

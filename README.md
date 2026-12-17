@@ -65,7 +65,8 @@ Anyone can see how the project’s principles evolved.
 ## Spend your time on the decisions that need you
 
 Agree on what to build before you get into how to build it.
-The more precisely you can describe a task, the easier it is to give it to a faster, cheaper model and check the result.
+The clearer the project’s vision and the principles that matter, the more precisely an agent can plan the work.
+You find out when a feature contradicts the vision before you agree to it.
 
 1. **Design.** Review a proposal that says what you’d be agreeing to and what can wait.
 1. **Plan.** The agent tells you what it understood.
@@ -74,7 +75,8 @@ The more precisely you can describe a task, the easier it is to give it to a fas
 1. **Review.** An independent reviewer checks the change.
    You try it and decide what’s right.
 
-What you learn can guide the next design.
+Some contradictions only show up once work starts.
+Agents raise them, you decide, and the project learns.
 
 [See an example update plan](docs/guide/work.md)
 
@@ -91,7 +93,7 @@ Run npx @grrrck/seams init to set up seams in this project. Work with me as you 
 
 Your agent proposes [where to keep decisions](docs/guide/decisions.md#where-the-records-live) before changing files.
 
-[Try it without installing](docs/guide.md) · [Choose a setup](docs/guide/setup.md) · [Browse the skills](docs/guide/skills.md) · [CLI](docs/cli.md) · [Supporting ideas](docs/supporting-ideas.md)
+[Try it without installing](docs/guide.md) · [Choose a setup](docs/guide/setup.md) · [CLI](docs/cli.md) · [Supporting ideas](docs/supporting-ideas.md)
 
 ## Work on seams itself
 

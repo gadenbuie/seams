@@ -793,6 +793,16 @@ body.no-sidebar .page-navigation { display: none; }
     border-top: 1px dashed var(--border-color);
 }
 
+/* One line of credit sits centered, with no room reserved for a branding
+   block the site turns off. */
+.page-footer .footer-content {
+    justify-content: center;
+}
+
+.page-footer .user-footer {
+    text-align: center;
+}
+
 /* ---------------------------------------------------------------------------
    Callouts. docmd paints them from --callout-color: a hairline border and
    an 8% tint of the color behind ink text. The site palette supplies the
