@@ -52,7 +52,7 @@ Each answers a different question.
 
 ### The project should learn from working with you
 
-> Every time you work on your software, you should be teaching your project something about how you want it to be built.
+> Every time you plan a change or settle a decision about your project, you’re also teaching it something about how you want it to be built.
 
 A plan can record your choice without recording the judgment that would let someone make the next choice.
 A reason that applies to other work may be worth keeping as a principle.

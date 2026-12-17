@@ -5,14 +5,14 @@ description: Learn what existing project records can tell you, what governs new 
 
 # What the project remembers
 
-If you’ve ever run `git blame` to find a commit and then followed a link to the issue that explains it, you’ve used your project’s memory.
+If you’ve ever run `git blame` to find a commit and then followed a link to the issue that explains it, you’ve used parts of your project’s memory.
 
-The interesting part is often in the last place you look.
 The code tells you what someone did.
+Git tells you when it changed.
 The discussion tells you they considered the change you’re about to make and had a good reason to turn it down.
 Does that reason still apply?
 
-seams starts with the records people already use.
+seams builds on the records you already use in your projects, and adds just a couple more files to keep track of the project’s vision.
 A new contributor and a new agent ought to be able to find the same answer, even when neither has access to the original chat.
 
 ## What each record can tell you
@@ -25,9 +25,6 @@ A new contributor and a new agent ought to be able to find the same answer, even
 | What’s left to do?                       | The tracker, including open questions, progress, and checks.                                    |
 | Why did this change?                     | Git history and the issue or proposal behind the change.                                        |
 | How does it work now?                    | User documentation and design overviews, checked against code, tests, and the running software. |
-
-A project can remember a lot and still be hard to work on.
-It matters whether you can tell which record to trust for the question you have.
 
 <a id="canon-memory-and-reality"></a>
 
@@ -63,7 +60,7 @@ There’s no single ranking that answers all three questions.
 
 ## What belongs in canon
 
-> Every time you work on your software, you should be teaching your project something about how you want it to be built.
+> Every time you plan a change or settle a decision about your project, you’re also teaching it something about how you want it to be built.
 
 Start with the reason you gave for a decision.
 If it could help with a different decision tomorrow, consider keeping it.
@@ -77,12 +74,17 @@ An invariant wins over a principle.
 A one-time exception like “skip this file until I finish editing it” belongs on the work item.
 
 An agent can suggest a principle when you explain your choice.
-If you disagree, it stays out of canon.
+If you disagree, or think of your choice as a one-time decision, it stays out of canon.
 The number of times a suggestion turns up in a chat or plan makes no difference.
 
 <a id="a-rule-can-be-ahead-of-the-code"></a>
 
 ### A rule can be ahead of the code
+
+You can settle a decision about the vision, a principle, or an invariant while you’re planning a change.
+Once you accept it, it applies to all future work at once, including work you already planned and work in flight.
+It may also contradict code the project already has.
+The decision stands and new work follows it, so the code is what changes.
 
 Suppose you accept a new invariant and discover that the updater breaks it.
 The agent applies the approved change to canon at acceptance and marks the invariant **Planned**.
