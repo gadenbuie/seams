@@ -7,7 +7,7 @@ created: 2026-11-24
 
 # Proposal: Documentation as part of project memory
 
-- **Related:** [Canon, memory, and reality](../../docs/guide.md#canon-memory-and-reality),
+- **Related:** [Canon, memory, and reality](../../docs/guide/decisions.md#canon-memory-and-reality),
   [invariant 1](../../docs/design/invariants.md#1-each-statement-lives-in-the-home-that-matches-its-type),
   and
   [supporting evidence for canon and memory](../../docs/supporting-evidence.md#2-canon-memory-and-drift)
