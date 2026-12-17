@@ -12,7 +12,16 @@ You can keep your current tracker and review tools in every case.
 
 ## Choose where to start
 
-Run **one** of these commands from your project with Node.js 22.20 or later and npm.
+The easiest start is to ask your coding agent to set it up:
+
+```text
+Run npx @grrrck/seams init to set up seams in this project. Work with me as you go, and check in with me before you move or rewrite anything.
+```
+
+The agent runs the command and follows the instructions it prints.
+It proposes [where to keep decisions](decisions.md#where-the-records-live) before changing files.
+
+To choose the setup yourself, run **one** of these commands from your project with Node.js 22.20 or later and npm.
 Give the output to your coding agent, or ask the agent to run the command and follow the instructions it prints.
 Add `--dry-run` to preview the selection without writing files.
 
