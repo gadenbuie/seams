@@ -119,6 +119,9 @@ It can do that work for you:
 > Some people will have to finish the update by hand, but we won’t risk overwriting their work.
 > Is that the tradeoff you want?
 
+The [`seams-orient` skill](skills.md) tells the agent to bring the question to you this way.
+It starts from what people who use the software see, and ties the choice to the project’s vision and intent, so you weigh in on the decision rather than on implementation details you would have to reconstruct first.
+
 Better still, if your project already has a rule that settles the question, the agent can apply it.
 When the rules don’t answer a consequential question, the agent records it on the work item and stops the part of the work that depends on the answer.
 It can continue independent work.
