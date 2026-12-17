@@ -5,7 +5,7 @@
 **When the chat ends, what does your project remember?**
 
 seams is a set of Markdown conventions and skills for coding agents.
-Keep the decisions you make together where the next contributor can use them.
+Keep the decisions you make together where the next contributor (you, your agents, or your colleagues) can use them.
 
 [Try it on a plan](docs/guide.md) · [Set up seams](docs/guide/setup.md)
 
@@ -19,7 +19,7 @@ Later, in the diff, you find a decision you wish the agent had asked you about.
 
 A plan can record every choice you made and still leave you as the only person who knows how to make the next one.
 
-seams helps agents tell which decisions you’ve already made and which ones still need you.
+seams help agents know which problems can be solved from decisions you’ve already made and which problems still need you.
 
 ## Your project already remembers
 
@@ -34,27 +34,31 @@ With coding agents, that handover happens every time you start a fresh session.
 | Design principles | Why do it this way?       |
 
 seams builds on the records you already keep.
-Its skills tell agents where to look, which decisions still apply, and what to update as they work.
+Its skills help agents see your vision, know what’s important, and keep documentation up-to-date.
 
 [See where each decision lives](docs/guide/decisions.md)
 
 ## What carries over to the next change?
 
-On one work item:
+Advice you give on one work item:
 
-> “Leave this file alone.
-> I’m still editing it.”
+> “Don’t retry that call.
+> A local file read fails the same way every time.”
 
-In the project’s principles:
+The project’s principle:
 
-> “I’d rather finish an update by hand than risk losing someone’s edits.”
+> “Retry a failure from an external system.
+> When the failure is ours, fail fast and say what broke.”
 
-That’s a **seam** between a decision about one task and a reason that might guide many.
-Your agent can suggest a principle.
-You decide whether to keep it.
+That’s a **seam**: a decision for one task becomes a principle that might guide many.
+Agents notice when a principle is new, changing, or out of date, and they draft it.
+You decide whether it stays.
 
-If you do, someone writing an *uninstaller* knows why they should preserve local edits.
-You never had to discuss an uninstaller.
+If you keep it, whoever writes an *uploader* knows to retry a dropped connection and to stop on a file it can’t read.
+You never discussed an uploader.
+
+Principles live in the project’s files, so git shows how they arrived and changed.
+Anyone can see how the project’s principles evolved.
 
 [Take over a real part of seams](docs/guide/handover.md)
 

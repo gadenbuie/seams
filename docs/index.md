@@ -7,7 +7,7 @@ description: Keep the decisions you make with coding agents in the project, wher
 <header class="home-hero home-measure">
 <div>
 <h1 id="seams">When the chat ends, what does <em>your project</em> <span>remember?<svg class="home-stitch" viewBox="0 0 220 12" preserveAspectRatio="none" aria-hidden="true"><path d="M3 6 H217" fill="none" stroke-linecap="round" stroke-width="2.4" stroke-dasharray="6 6"/></svg></span></h1>
-<p><strong>seams</strong> is a set of Markdown conventions and skills for coding agents. Keep the decisions you make together where the next contributor can use them.</p>
+<p><strong>seams</strong> is a set of Markdown conventions and skills for coding agents. Keep the decisions you make together where the next contributor (you, your agents, or your colleagues) can use them.</p>
 <div class="home-actions"><a class="home-button-primary" href="guide.md">Try it on a plan <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></a><a href="guide/setup.md">Set up seams</a></div>
 </div>
 <img class="home-folder" src="assets/patchwork/project.webp" alt="A patchwork project folder holds a conversation, code, and checks together." width="1360" height="1304" fetchpriority="high">
@@ -19,7 +19,7 @@ description: Keep the decisions you make with coding agents in the project, wher
 <h2 id="didnt-we-just-decide-that">“Didn’t we <em>just</em> decide that?”</h2>
 <p>You spend an hour planning a change with your agent. You say “okay, go!” The first question back is one you thought you’d settled. Later, in the diff, you find a decision you wish the agent had asked you about.</p>
 <p>A plan can record every choice you made and still leave you as the only person who knows how to make the next one.</p>
-<p><strong>seams</strong> helps agents tell which decisions you’ve already made and which ones still need you.</p>
+<p><strong>seams</strong> help agents know which problems can be solved from decisions you’ve already made and which problems still need you.</p>
 </div>
 </div>
 </section>
@@ -32,19 +32,20 @@ description: Keep the decisions you make with coding agents in the project, wher
 <div><dt><img src="assets/patchwork/docs.webp" width="288" height="288" loading="lazy" alt="">Documentation</dt><dd>How does it fit together?</dd></div>
 <div><dt><img src="assets/patchwork/principle.webp" width="288" height="288" loading="lazy" alt="">Design principles</dt><dd>Why do it this way?</dd></div>
 </dl>
-<p>seams builds on the records you already keep. Its skills tell agents where to look, which decisions still apply, and what to update as they work.</p>
+<p>seams builds on the records you already keep. Its skills help agents see your vision, know what’s important, and keep documentation up-to-date.</p>
 <a href="guide/decisions.md">See where each decision lives</a>
 </section>
 <section class="home-lesson">
 <div class="home-measure">
 <h2 id="what-carries-over">What carries over <em>to the next change?</em></h2>
 <div class="home-choices">
-<div><h3>On one work item</h3><blockquote>“Leave this file alone. I’m still editing it.”</blockquote></div>
-<div><h3>In the project’s principles</h3><blockquote>“I’d rather finish an update by hand than risk losing someone’s edits.”</blockquote></div>
+<div><h3>Advice you give on one work item</h3><blockquote>“Don’t retry that call. A local file read fails the same way every time.”</blockquote></div>
+<div><h3>The project’s principle</h3><blockquote>“Retry a failure from an external system. When the failure is ours, fail fast and say what broke.”</blockquote></div>
 </div>
 <img src="assets/patchwork/carry.webp" alt="" width="1100" height="293" loading="lazy">
-<p>That’s a <strong>seam</strong> between a decision about one task and a reason that might guide many. Your agent can suggest a principle. You decide whether to keep it.</p>
-<p>If you do, someone writing an <em>uninstaller</em> knows why they should preserve local edits. You never had to discuss an uninstaller.</p>
+<p>That’s a <strong>seam</strong>: a decision for one task becomes a principle that might guide many. Agents notice when a principle is new, changing, or out of date, and they draft it. You decide whether it stays.</p>
+<p>If you keep it, whoever writes an <em>uploader</em> knows to retry a dropped connection and to stop on a file it can’t read. You never discussed an uploader.</p>
+<p>Principles live in the project’s files, so git shows how they arrived and changed. Anyone can see how the project’s principles evolved.</p>
 <a href="guide/handover.md">Take over a real part of seams</a>
 </div>
 </section>
